@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="noite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alvorada · componentes</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@700;800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@300;400;600&display=swap">
+<link rel="stylesheet" href="../css/alvorada.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .pagina { max-width: 1100px; margin: 0 auto; padding: 0 var(--space-8) var(--space-8); display: flex; flex-direction: column; gap: var(--space-7); }
+  .secao { display: flex; flex-direction: column; gap: var(--space-4); }
+  .linha { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-5); }
+  .topo { display: flex; justify-content: space-between; align-items: center; padding: var(--space-5) 0; }
+  .logo-noite { display: block; } .logo-dia { display: none; }
+  [data-theme="dia"] .logo-noite { display: none; } [data-theme="dia"] .logo-dia { display: block; }
+  @media (max-width: 640px) { .pagina { padding: 0 var(--space-4) var(--space-7); } .alv-display-xl { font-size: 48px; } }
+</style>
+</head>
+<body>
+<nav class="alv-barra" aria-label="Seções">
+  <a class="alv-barra__chip" href="#">[jp]</a>
+  <a class="alv-barra__janela" href="#" aria-current="page">0:sobre</a>
+  <a class="alv-barra__janela" href="#">1:projetos</a>
+  <a class="alv-barra__janela" href="#">2:stack</a>
+  <a class="alv-barra__janela" href="#">3:contato</a>
+  <span class="alv-barra__local">cidade, país · coordenada</span>
+</nav>
+
+<main class="pagina">
+  <header class="topo">
+    <img class="logo-noite" src="../assets/logos/assinatura-linha-escuro.svg" alt="joão pedro gonçalves." height="40">
+    <img class="logo-dia" src="../assets/logos/assinatura-linha-claro.svg" alt="joão pedro gonçalves." height="40">
+    <button class="alv-btn alv-btn--secundario alv-borda alv-borda--p" data-borda="acao" id="tema" type="button">tema: noite</button>
+  </header>
+
+  <section class="alv-singularidade" id="cena" style="height: 420px" aria-label="Cena 3D"></section>
+
+  <section class="secao">
+    <div class="alv-prompt"><span class="alv-prompt__usuario">usuario@host</span> :~$ <span class="alv-prompt__comando">whoami</span></div>
+    <h1 class="alv-display-xl">Título de exemplo<span class="alv-ponto">.</span></h1>
+    <p class="alv-body-mono" style="color: var(--texto-2); max-width: 60ch">Texto corrido com voz de terminal. No site e no portfólio, o texto usa Geist Mono; nos apps, Geist.</p>
+  </section>
+
+  <section class="secao">
+    <span class="alv-label">Botões</span>
+    <div class="linha">
+      <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><a class="alv-btn alv-btn--primario" href="#">ação principal →</a></span>
+      <a class="alv-btn alv-btn--secundario alv-borda alv-borda--p" data-borda="acao" href="#">acao-secundaria.sh</a>
+      <button class="alv-btn alv-btn--texto" type="button">ação de texto ↗</button>
+    </div>
+  </section>
+
+  <section class="secao">
+    <span class="alv-label">Tags de filtro</span>
+    <div class="alv-tags">
+      <span class="alv-tag alv-tag--filtro alv-borda alv-borda--pp" data-borda="selecao" role="button" tabindex="0" aria-pressed="false">Linguagem</span>
+      <span class="alv-tag alv-tag--filtro alv-borda alv-borda--pp" data-borda="selecao" role="button" tabindex="0" aria-pressed="false">Framework</span>
+      <span class="alv-tag alv-tag--filtro alv-borda alv-borda--pp" data-borda="selecao" role="button" tabindex="0" aria-pressed="false">Banco de dados</span>
+    </div>
+  </section>
+
+  <section class="secao">
+    <h2 class="alv-heading">Projetos<span class="alv-ponto">.</span></h2>
+    <div class="grade">
+      <article class="alv-card alv-borda" data-borda="selecao" role="button" tabindex="0" aria-pressed="false">
+        <div class="alv-card__cabecalho"><span>~/projetos/nome-do-projeto</span><span>zsh</span></div>
+        <div class="alv-card__corpo">
+          <h3 class="alv-card__titulo"><span class="alv-card__indice">[1]</span>Nome do projeto</h3>
+          <p class="alv-card__descricao">Descrição curta do projeto em duas ou três linhas: o problema que resolve e como resolve.</p>
+          <div class="alv-tags"><span class="alv-tag">Linguagem</span><span class="alv-tag">Framework</span></div>
+        </div>
+      </article>
+      <article class="alv-card alv-borda" data-borda="selecao" role="button" tabindex="0" aria-pressed="false">
+        <div class="alv-card__cabecalho"><span>~/projetos/outro-projeto</span><span>zsh</span></div>
+        <div class="alv-card__corpo">
+          <h3 class="alv-card__titulo"><span class="alv-card__indice">[2]</span>Outro projeto</h3>
+          <p class="alv-card__descricao">Mais uma descrição curta, para ver dois cards lado a lado.</p>
+          <div class="alv-tags"><span class="alv-tag">Infraestrutura</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="secao">
+    <span class="alv-label">Terminal</span>
+    <code class="alv-comando alv-borda alv-borda--p"><span class="alv-comando__cifrao">$ </span>comando --opcao valor</code>
+  </section>
+
+  <section class="secao alv-app" style="max-width: 440px">
+    <span class="alv-label">App · formulário</span>
+    <div class="alv-campo">
+      <label class="alv-campo__rotulo" for="campo1">Rótulo do campo</label>
+      <span class="alv-campo__moldura alv-borda alv-borda--p" data-borda="foco"><input class="alv-campo__entrada" id="campo1" placeholder="exemplo.local:8080"></span>
+      <span class="alv-campo__ajuda">Texto de ajuda que explica o que preencher.</span>
+    </div>
+    <div class="alv-campo alv-campo--erro">
+      <label class="alv-campo__rotulo" for="campo2">Campo com erro</label>
+      <span class="alv-campo__moldura alv-borda alv-borda--p" data-borda="foco"><input class="alv-campo__entrada" id="campo2" value="valor inválido" aria-describedby="erro2" aria-invalid="true"></span>
+      <span class="alv-campo__ajuda" id="erro2">Mensagem que explica o erro e como corrigir.</span>
+    </div>
+    <span class="alv-status"><span class="alv-status__ponto" aria-hidden="true"></span>Ativo · mensagem de status</span>
+    <div class="linha">
+      <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><button class="alv-btn alv-btn--primario" type="button">Ação principal</button></span>
+      <button class="alv-btn alv-btn--secundario alv-borda alv-borda--p" data-borda="acao" type="button">Ação secundária</button>
+    </div>
+  </section>
+
+  <footer class="alv-meta" style="color: var(--texto-3)">joão pedro gonçalves<span class="alv-ponto">.</span></footer>
+</main>
+
+<script type="module">
+  import { aplicarBorda, montarSingularidade, temaAtual, definirTema } from '../js/alvorada.js';
+  aplicarBorda();
+  montarSingularidade(document.getElementById('cena'), {
+    fallback: { noite: '../assets/singularidade-escuro.svg', dia: '../assets/singularidade-claro.svg' }
+  });
+  const botao = document.getElementById('tema');
+  botao.addEventListener('click', () => {
+    definirTema(temaAtual() === 'noite' ? 'dia' : 'noite');
+    botao.firstChild.textContent = 'tema: ' + temaAtual();
+  });
+</script>
+</body>
+</html>

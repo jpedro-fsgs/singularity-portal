@@ -1,0 +1,24 @@
+/* Alvorada — base. Fontes: carregue Funnel Display, Geist e Geist Mono (ver README). */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--fundo); color: var(--texto); -webkit-font-smoothing: antialiased; }
+body { margin: 0; font-family: var(--font-mono); font-size: 15px; line-height: 1.75; font-weight: 300; }
+.alv-app { font-family: var(--font-sans); font-size: 16px; line-height: 1.6; font-weight: 400; }  /* contexto de app: texto em Geist */
+h1, h2, h3, h4 { margin: 0; color: var(--texto); }
+p { margin: 0; }
+a { color: var(--acento); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+::selection { background: var(--marca); color: var(--sobre-marca); }
+:focus-visible { outline: none; box-shadow: var(--foco); }
+.alv-borda:focus-visible, .alv-borda :focus-visible { box-shadow: none; }  /* a Borda já mostra o foco */
+
+/* O ponto final carmesim: <h1>Projetos<span class="alv-ponto">.</span></h1> */
+.alv-ponto, .alv-sinal { color: var(--sinal); }
+
+/* Utilitários */
+.alv-pontilhado { background-image: radial-gradient(var(--pontilhado) 1px, transparent 1px); background-size: var(--space-5) var(--space-5); }
+.alv-superficie { background-color: var(--superficie); }
+.alv-eco { box-shadow: var(--eco); }
+.alv-eco-forte { box-shadow: var(--eco-forte); }
+.alv-aura { box-shadow: var(--aura); }
+.alv-brilho-sinal { box-shadow: var(--brilho-sinal); }
+.alv-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; } }

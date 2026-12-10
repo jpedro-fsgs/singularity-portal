@@ -1,0 +1,62 @@
+/* Alvorada — componentes. Use junto com tokens.css, base.css e borda.css (ou só alvorada.css). */
+
+/* ── Botão ─────────────────────────────────────────────── */
+.alv-btn { display: inline-flex; align-items: center; gap: var(--space-2); font: inherit; font-family: var(--font-mono); font-size: 13px; font-weight: 400; line-height: 1.2; padding: 14px 22px; border: 0; border-radius: var(--radius-0); background: none; color: var(--texto); text-decoration: none; cursor: pointer; }
+.alv-btn--primario { background: var(--marca); color: var(--sobre-marca); }
+.alv-btn--secundario { background-color: transparent; }            /* use com: class="alv-btn alv-btn--secundario alv-borda alv-borda--p" */
+.alv-btn--texto { color: var(--acento); padding: 14px 4px; }
+.alv-btn-moldura { display: inline-block; padding: 4px; }           /* use com: class="alv-btn-moldura alv-borda alv-borda--p" envolvendo o primário */
+.alv-btn-moldura > .alv-btn { display: flex; }
+.alv-app .alv-btn { font-family: var(--font-sans); font-size: 14px; font-weight: 500; padding: 11px 18px; }
+.alv-app .alv-btn-moldura { padding: 3px; }
+.alv-btn[disabled], .alv-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+
+/* ── Tag ───────────────────────────────────────────────── */
+.alv-tag { display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; color: var(--tag-texto); padding: 5px 10px; border: 1px solid var(--tag-borda); }
+.alv-tag--filtro { border: 0; cursor: pointer; }                    /* use com: alv-borda alv-borda--pp + data-borda="selecao" */
+.alv-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* ── Card de projeto ───────────────────────────────────── */
+.alv-card { display: flex; flex-direction: column; background-color: var(--superficie); color: inherit; text-decoration: none; }   /* use com: alv-borda + data-borda="selecao" ou um <a> */
+.alv-card__cabecalho { display: flex; justify-content: space-between; gap: var(--space-4); padding: 12px 18px; margin: 0 1px; border-bottom: 1px solid var(--linha); font-family: var(--font-mono); font-size: 12px; color: var(--texto-3); }
+.alv-card__corpo { display: flex; flex-direction: column; gap: 14px; padding: 22px 18px; }
+.alv-card__titulo { font-family: var(--font-display); font-size: 22px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; color: var(--texto); }
+.alv-card__indice { font-family: var(--font-mono); font-size: 15px; font-weight: 400; color: var(--acento); margin-right: .5em; }
+.alv-card__descricao { font-family: var(--font-mono); font-size: 13px; line-height: 1.7; font-weight: 300; color: var(--texto-2); }
+
+/* ── Campo de formulário ───────────────────────────────── */
+.alv-campo { display: flex; flex-direction: column; gap: 6px; font-family: var(--font-sans); }
+.alv-campo__rotulo { font-size: 13px; font-weight: 500; color: var(--texto); }
+.alv-campo__moldura { display: block; background-color: var(--superficie); }   /* use com: alv-borda alv-borda--p + data-borda="foco" */
+.alv-campo__entrada { display: block; width: 100%; font-family: var(--font-mono); font-size: 14px; color: var(--texto); background: transparent; border: 0; padding: 12px 13px; outline: none; }
+.alv-campo__entrada::placeholder { color: var(--texto-3); }
+.alv-campo__entrada:focus-visible { box-shadow: none; }
+textarea.alv-campo__entrada { min-height: 96px; resize: vertical; font-family: var(--font-sans); line-height: 1.55; }
+.alv-campo__ajuda { font-size: 14px; line-height: 1.55; color: var(--texto-3); }
+.alv-campo--erro .alv-campo__moldura { --linha: var(--sinal); }
+.alv-campo--erro .alv-campo__ajuda { color: var(--sinal); }
+
+/* ── Status ────────────────────────────────────────────── */
+.alv-status { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--texto-2); }
+.alv-status__ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--sinal); flex: none; }
+.alv-status--ok .alv-status__ponto { background: var(--acento); }   /* nada de verde */
+
+/* ── Prompt e bloco de comando ─────────────────────────── */
+.alv-prompt { font-family: var(--font-mono); font-size: 13px; color: var(--texto-3); }
+.alv-prompt__usuario { color: var(--acento); }
+.alv-prompt__comando { color: var(--texto); }
+.alv-comando { display: block; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--texto-2); background-color: var(--superficie-baixa); padding: 12px 14px; overflow-x: auto; white-space: pre; }   /* use com: alv-borda alv-borda--p */
+.alv-comando__cifrao { color: var(--acento); user-select: none; }
+
+/* ── Barra de status (navegação estilo tmux) ───────────── */
+.alv-barra { display: flex; align-items: center; gap: 20px; height: 40px; padding: 0 var(--space-4); background: var(--superficie-baixa); border-top: 1px solid var(--linha); font-family: var(--font-mono); font-size: 12px; color: var(--texto-3); white-space: nowrap; }
+.alv-barra__chip { background: var(--marca); color: var(--sobre-marca); padding: 3px 8px; text-decoration: none; }
+.alv-barra__janela { color: var(--texto-3); text-decoration: none; }
+.alv-barra__janela:hover { color: var(--texto); }
+.alv-barra__janela[aria-current="page"] { color: var(--sinal); }
+.alv-barra__janela[aria-current="page"]::after { content: "*"; }
+.alv-barra__local { margin-left: auto; }
+@media (max-width: 640px) { .alv-barra { overflow-x: auto; } .alv-barra__local { display: none; } }
+
+/* ── Singularidade (cena 3D) ───────────────────────────── */
+.alv-singularidade { position: relative; overflow: hidden; background: var(--fundo); min-height: 360px; }

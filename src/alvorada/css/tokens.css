@@ -1,0 +1,123 @@
+/* Alvorada — tokens. Gerado a partir de tokens/tokens.json. Não edite à mão: edite o JSON e regenere. */
+
+/* Tema Noite (padrão) */
+:root,
+:root[data-theme="noite"] {
+  color-scheme: dark;
+  --fundo: #07060D;
+  --superficie: #0F0D1A;
+  --superficie-baixa: #0C0A16;
+  --pontilhado: #1A1630;
+  --linha: #241F3A;
+  --linha-forte: #3A3260;
+  --grade: #2E2650;
+  --texto: #ECE8F5;
+  --texto-2: #B4AECB;
+  --texto-3: #9C96B3;
+  --marca: #7C3AED;
+  --acento: #A07BFF;
+  --tag-texto: #B89BFF;
+  --tag-borda: #3A2E66;
+  --marca-profunda: #2A1060;
+  --sinal: #F23D5C;
+  --ponte: #A3348F;
+  --ponte-escura: #3A1F4A;
+  --sobre-marca: #FFFFFF;
+  --sombra-nenhuma: none;
+  --eco: 4px 4px 0 0 #241F3A;
+  --eco-forte: 8px 8px 0 0 #2A1060;
+  --aura: 0 0 48px -8px rgba(124,58,237,0.55);
+  --brilho-sinal: 0 0 18px -4px rgba(242,61,92,0.55);
+  --foco: 0 0 0 2px #07060D, 0 0 0 3px #A07BFF;
+}
+
+/* Tema Dia */
+:root[data-theme="dia"] {
+  color-scheme: light;
+  --fundo: #F5F3FA;
+  --superficie: #FFFFFF;
+  --superficie-baixa: #ECE9F4;
+  --pontilhado: #DCD7EA;
+  --linha: #DDD8EB;
+  --linha-forte: #B9B1D4;
+  --grade: #CFC6EA;
+  --texto: #14111F;
+  --texto-2: #3E3854;
+  --texto-3: #5E5878;
+  --marca: #6D28D9;
+  --acento: #5B2BC8;
+  --tag-texto: #5B2BC8;
+  --tag-borda: #CDBFF2;
+  --marca-profunda: #EDE6FF;
+  --sinal: #CC1A40;
+  --ponte-escura: #E7D3EC;
+  --eco: 4px 4px 0 0 #DDD8EB;
+  --eco-forte: 8px 8px 0 0 #EDE6FF;
+  --aura: 0 0 40px -10px rgba(109,40,217,0.30);
+  --brilho-sinal: 0 0 14px -4px rgba(204,26,64,0.35);
+  --foco: 0 0 0 2px #F5F3FA, 0 0 0 3px #5B2BC8;
+}
+
+/* Sem data-theme: segue o sistema operacional */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --fundo: #F5F3FA;
+    --superficie: #FFFFFF;
+    --superficie-baixa: #ECE9F4;
+    --pontilhado: #DCD7EA;
+    --linha: #DDD8EB;
+    --linha-forte: #B9B1D4;
+    --grade: #CFC6EA;
+    --texto: #14111F;
+    --texto-2: #3E3854;
+    --texto-3: #5E5878;
+    --marca: #6D28D9;
+    --acento: #5B2BC8;
+    --tag-texto: #5B2BC8;
+    --tag-borda: #CDBFF2;
+    --marca-profunda: #EDE6FF;
+    --sinal: #CC1A40;
+    --ponte-escura: #E7D3EC;
+    --eco: 4px 4px 0 0 #DDD8EB;
+    --eco-forte: 8px 8px 0 0 #EDE6FF;
+    --aura: 0 0 40px -10px rgba(109,40,217,0.30);
+    --brilho-sinal: 0 0 14px -4px rgba(204,26,64,0.35);
+    --foco: 0 0 0 2px #F5F3FA, 0 0 0 3px #5B2BC8;
+  }
+}
+
+/* Espaçamento, raios e famílias */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 36px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --radius-0: 0;
+  --radius-1: 2px;
+  --radius-2: 4px;
+  --radius-sol: 50%;
+  --font-display: "Funnel Display", "Arial Black", sans-serif;
+  --font-sans: Geist, "Geist Sans", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --alv-d: .36s;   /* crescimento da Borda */
+  --alv-dr: .14s;  /* recolhimento da ação da Borda */
+}
+
+/* Estilos de texto */
+.alv-display-xl { font-family: var(--font-display); font-size: 74px; line-height: 0.98; font-weight: 800; letter-spacing: -0.02em; }
+.alv-display-l { font-family: var(--font-display); font-size: 44px; line-height: 1.02; font-weight: 800; letter-spacing: -0.02em; }
+.alv-heading { font-family: var(--font-display); font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.015em; }
+.alv-title { font-family: var(--font-display); font-size: 22px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.alv-ui-body { font-family: var(--font-sans); font-size: 16px; line-height: 1.6; font-weight: 400; }
+.alv-ui-body-s { font-family: var(--font-sans); font-size: 14px; line-height: 1.55; font-weight: 400; }
+.alv-ui-label { font-family: var(--font-sans); font-size: 13px; line-height: 1.4; font-weight: 500; }
+.alv-ui-strong { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; font-weight: 600; }
+.alv-body-mono { font-family: var(--font-mono); font-size: 15px; line-height: 1.75; font-weight: 300; }
+.alv-code { font-family: var(--font-mono); font-size: 13px; line-height: 1.6; font-weight: 400; }
+.alv-meta { font-family: var(--font-mono); font-size: 12px; line-height: 1.5; font-weight: 400; }
+.alv-label { font-family: var(--font-mono); font-size: 11px; line-height: 1.4; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--acento); }

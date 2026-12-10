@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>joão pedro gonçalves. · Singularity Portal</title>
+<meta name="description" content="Portfólio de João Pedro Gonçalves: IA, ML e MLOps. Um sistema 3D onde você cria objetos em órbita de uma singularidade.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="/src/alvorada/assets/favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="joão pedro gonçalves.">
+<meta property="og:image" content="/og/singularidade-escuro.svg">
+<script>
+  // Tema salvo antes de pintar, para não piscar. Sem escolha salva, segue o sistema.
+  try { const t = localStorage.getItem('sp:tema'); if (t === 'dia' || t === 'noite') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<a class="pular alv-btn alv-btn--texto" href="#nave" data-i18n="pular"></a>
+
+<!-- fundo: cena 3D (versão completa) ou imagem estática (versão leve) -->
+<div class="fundo" id="cena" aria-hidden="false"></div>
+<div class="fundo fundo--leve" id="leve" hidden>
+  <img class="leve__img leve__img--noite" src="/src/alvorada/assets/singularidade-escuro.svg" alt="">
+  <img class="leve__img leve__img--dia" src="/src/alvorada/assets/singularidade-claro.svg" alt="">
+</div>
+<!-- 3ª tela: o vidro levemente fosco da janela da nave -->
+<div class="vidro alv-pontilhado" aria-hidden="true"><span class="vidro__moldura alv-borda"></span></div>
+
+<main id="conteudo">
+  <!-- 1ª tela: o sistema -->
+  <section class="tela tela--sistema" id="sistema" aria-labelledby="saudacao">
+    <div class="sistema__texto">
+      <div class="alv-prompt"><span class="alv-prompt__usuario">jp@singularidade</span> :~$ <span class="alv-prompt__comando">whoami</span></div>
+      <h1 class="alv-display-xl saudacao" id="saudacao">
+        <span class="alv-sr-only" data-i18n="saudacaoCompleta"></span>
+        <span aria-hidden="true"><span class="saudacao__glitch" id="saudacao-glitch"></span> <span class="saudacao__nome">João Pedro</span><span class="alv-ponto" data-i18n="ponto"></span></span>
+      </h1>
+      <p class="alv-body-mono sistema__tagline" data-i18n="tagline"></p>
+      <span class="alv-status sessao" id="status-sessao" hidden><span class="alv-status__ponto" aria-hidden="true"></span><span id="status-texto"></span></span>
+      <button class="alv-btn alv-btn--texto carregar" id="carregar" type="button" hidden data-i18n="carregarMesmoAssim"></button>
+    </div>
+    <a class="sistema__rolar alv-meta" href="#que-haja"><span data-i18n="rolar"></span> ↓</a>
+  </section>
+
+  <!-- 2ª tela: "Que haja…" -->
+  <section class="tela tela--criar" id="que-haja" aria-labelledby="desejo-rotulo">
+    <form class="criar" id="criar" novalidate>
+      <div class="alv-campo criar__campo" id="criar-campo">
+        <label class="alv-display-l criar__rotulo" id="desejo-rotulo" for="desejo"><span data-i18n="campo"></span><span class="alv-ponto">…</span></label>
+        <div class="criar__linha">
+          <span class="alv-campo__moldura alv-borda alv-borda--p criar__moldura" data-borda="foco">
+            <input class="alv-campo__entrada alv-title criar__entrada" id="desejo" name="desejo" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="desejo-ajuda">
+          </span>
+          <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><button class="alv-btn alv-btn--primario criar__botao" id="criar-botao" type="submit" data-i18n="criar"></button></span>
+        </div>
+        <span class="alv-campo__ajuda" id="desejo-ajuda" data-i18n="campoAjuda"></span>
+      </div>
+      <button class="alv-btn alv-btn--texto criar__dispensar" id="dispensar" type="button" data-i18n="dispensar"></button>
+    </form>
+
+    <div class="propaganda" id="propaganda" hidden>
+      <p class="alv-title propaganda__texto" id="propaganda-texto" tabindex="-1"></p>
+      <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><a class="alv-btn alv-btn--primario" href="#contato"><span data-i18n="botaoContato"></span> →</a></span>
+    </div>
+  </section>
+
+  <!-- 3ª tela: a janela da nave -->
+  <div class="tela--nave" id="nave">
+    <section class="nave__secao" id="projetos" aria-labelledby="projetos-titulo">
+      <div class="alv-prompt"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">ls ~/projetos</span></div>
+      <h2 class="alv-heading" id="projetos-titulo"><span data-i18n="secoes.projetos"></span><span class="alv-ponto">.</span></h2>
+      <div class="nave__grade" id="lista-projetos"></div>
+    </section>
+
+    <section class="nave__secao nave__secao--sobre" id="sobre" aria-labelledby="sobre-titulo">
+      <div class="sobre__texto">
+        <div class="alv-prompt"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">cat sobre.md</span></div>
+        <h2 class="alv-heading" id="sobre-titulo"><span data-i18n="secoes.sobre"></span><span class="alv-ponto">.</span></h2>
+        <div class="sobre__paragrafos" id="sobre-paragrafos"></div>
+      </div>
+      <div class="sobre__assinatura">
+        <img class="logo-noite" src="/src/alvorada/assets/logos/assinatura-empilhada-escuro.svg" alt="joão pedro gonçalves." width="240">
+        <img class="logo-dia" src="/src/alvorada/assets/logos/assinatura-empilhada-claro.svg" alt="joão pedro gonçalves." width="240">
+      </div>
+    </section>
+
+    <section class="nave__secao" id="stack" aria-labelledby="stack-titulo">
+      <div class="alv-prompt"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">which --all</span></div>
+      <h2 class="alv-heading" id="stack-titulo"><span data-i18n="secoes.stack"></span><span class="alv-ponto">.</span></h2>
+      <div class="alv-tags" id="lista-stack"></div>
+    </section>
+
+    <section class="nave__secao" id="contato" aria-labelledby="contato-titulo">
+      <div class="alv-prompt"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">./contato.sh</span></div>
+      <h2 class="alv-display-l" id="contato-titulo"><span data-i18n="secoes.contato"></span><span class="alv-ponto">.</span></h2>
+      <p class="alv-body-mono contato__texto" data-i18n="contatoTexto"></p>
+      <div class="contato__links" id="contato-links"></div>
+    </section>
+
+    <footer class="rodape alv-meta">
+      <img class="logo-noite" src="/src/alvorada/assets/logos/jp-escuro.svg" alt="" height="20">
+      <img class="logo-dia" src="/src/alvorada/assets/logos/jp-claro.svg" alt="" height="20">
+      <span>joão pedro gonçalves<span class="alv-ponto">.</span></span>
+    </footer>
+  </div>
+</main>
+
+<nav class="alv-barra barra" aria-label="Seções" id="barra">
+  <a class="alv-barra__chip" href="#sistema">[jp]</a>
+  <a class="alv-barra__janela" href="#sistema" data-janela="0"></a>
+  <a class="alv-barra__janela" href="#que-haja" data-janela="1"></a>
+  <a class="alv-barra__janela" href="#projetos" data-janela="2"></a>
+  <a class="alv-barra__janela" href="#sobre" data-janela="3"></a>
+  <a class="alv-barra__janela" href="#contato" data-janela="4"></a>
+  <span class="alv-barra__local" data-i18n="local"></span>
+  <button class="alv-barra__janela barra__tema" id="tema" type="button"></button>
+</nav>
+
+<dialog class="captcha alv-borda" id="captcha"></dialog>
+</body>
+</html>

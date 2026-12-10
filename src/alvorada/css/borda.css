@@ -1,0 +1,22 @@
+/* Alvorada — Borda de colchetes. As camadas internas são inseridas por aplicarBorda() / prepararBorda() de js/alvorada.js. */
+.alv-borda{--alv-l:12px;position:relative;background-repeat:no-repeat;
+  background-image:linear-gradient(var(--acento),var(--acento)),linear-gradient(var(--acento),var(--acento)),linear-gradient(var(--acento),var(--acento)),linear-gradient(var(--acento),var(--acento)),linear-gradient(var(--acento),var(--acento)),linear-gradient(var(--acento),var(--acento)),linear-gradient(var(--linha),var(--linha)),linear-gradient(var(--linha),var(--linha)),linear-gradient(var(--linha),var(--linha)),linear-gradient(var(--linha),var(--linha));
+  background-size:var(--alv-l) 1px,1px var(--alv-l),var(--alv-l) 1px,1px var(--alv-l),var(--alv-l) 1px,1px var(--alv-l),100% 1px,100% 1px,1px 100%,1px 100%;
+  background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,0 0,0 100%,0 0,100% 0}
+.alv-borda--p{--alv-l:7px}.alv-borda--pp{--alv-l:5px}
+.alv-borda>.alv-b{position:absolute;background:var(--sinal);pointer-events:none;transition-property:width,height,opacity;transition-duration:var(--alv-d);transition-timing-function:cubic-bezier(.3,.6,.3,1)}
+.alv-borda>.alv-hb{bottom:0;right:0;height:1px;width:var(--alv-l)}
+.alv-borda>.alv-hr{bottom:0;right:0;width:1px;height:var(--alv-l)}
+.alv-borda:hover>.alv-hb,.alv-borda:focus-visible>.alv-hb{width:calc(100% - var(--alv-l))}
+.alv-borda:hover>.alv-hr,.alv-borda:focus-visible>.alv-hr{height:calc(100% - var(--alv-l))}
+.alv-borda>.alv-ac{top:0;left:0;width:var(--alv-l);height:var(--alv-l);background:none;box-sizing:border-box;border-top:1px solid var(--sinal);border-left:1px solid var(--sinal);opacity:0;transition-duration:.12s}
+.alv-borda>.alv-at{top:0;left:0;height:1px;width:0;transition-duration:var(--alv-dr);transition-delay:0s}
+.alv-borda>.alv-al{top:0;left:0;width:1px;height:0;transition-duration:var(--alv-dr);transition-delay:0s}
+.alv-borda>.alv-ar{top:0;right:0;width:1px;height:0;transition-duration:var(--alv-dr);transition-delay:0s}
+.alv-borda>.alv-ab{bottom:0;left:0;height:1px;width:0;transition-duration:var(--alv-dr);transition-delay:0s}
+.alv-borda.alv-ativo>.alv-ac{opacity:1}
+.alv-borda.alv-ativo>.alv-at{width:100%;transition-duration:var(--alv-d);transition-delay:0s}
+.alv-borda.alv-ativo>.alv-al{height:100%;transition-duration:var(--alv-d);transition-delay:0s}
+.alv-borda.alv-ativo>.alv-ar{height:100%;transition-duration:var(--alv-d);transition-delay:var(--alv-d)}
+.alv-borda.alv-ativo>.alv-ab{width:100%;transition-duration:var(--alv-d);transition-delay:var(--alv-d)}
+@media (prefers-reduced-motion:reduce){.alv-borda>.alv-b{transition:none!important}}

@@ -1,0 +1,5 @@
+/* Alvorada — tudo em um arquivo. Importe este, ou os quatro separadamente. */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("./borda.css");
+@import url("./componentes.css");
