@@ -159,6 +159,20 @@ test.describe('com menos movimento pedido ao aparelho', () => {
     expect((await foto('#sistema')).equals(antes)).toBe(true);
   });
 
+  test('o objeto que a pessoa criou aparece de frente, e não de perfil', async ({ page, servidor, browserName }) => {
+    test.skip(browserName !== 'chromium', 'mede pixels: um motor basta');
+    const geometria = { partes: [{ tipo: 'caixa', dim: [2, 2, 0.02] }] }; // uma placa: de perfil, vira um risco
+    for (const id of ['placa1', 'placa2', 'placa3']) { // é o id que decide o lugar na órbita
+      await page.route('**/api/universo', (r) => r.fulfill({ json: [{ id, conceito: 'placa', rotulos: { pt: 'placa' }, geometria, criadoEm: 1 }] }));
+      await page.context().addCookies([{ name: 'sp_objeto', value: id, url: servidor.url }]);
+      await chegar(page);
+      await expect(page.locator('#status-texto')).toContainText('placa');
+      await page.waitForTimeout(500);
+      const foto = await page.screenshot({ clip: { x: 700, y: 330, width: 400, height: 50 } }); // abaixo da singularidade, que também é carmesim
+      expect(await larguraCarmesim(page, foto), id).toBeGreaterThan(110);
+    }
+  });
+
   test.describe('num aparelho lento', () => {
     test.use({ modo: 'leve', motivo: 'medido-12fps' });
     test('da versão leve vem só a imagem', async ({ page, servidor }) => {
@@ -167,6 +181,18 @@ test.describe('com menos movimento pedido ao aparelho', () => {
     });
   });
 });
+
+/** De ponta a ponta, quantos pixels o desenho carmesim ocupa na foto. */
+const larguraCarmesim = (page, foto) => page.evaluate(async (src) => {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const { width: w, height: h } = img, tela = new OffscreenCanvas(w, h).getContext('2d');
+  tela.drawImage(img, 0, 0);
+  const { data } = tela.getImageData(0, 0, w, h), colunas = [];
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 180 && data[i + 1] < 120 && data[i + 2] < 140) colunas.push((i / 4) % w);
+  return colunas.length && Math.max(...colunas) - Math.min(...colunas);
+}, `data:image/png;base64,${foto.toString('base64')}`);
 
 // ── o 3D não abre, ou some no meio da visita ─────────────────────────────
 const semWebGL = () => { const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (tipo, o) { return /webgl/.test(tipo) && !window.__temWebGL ? null : original.call(this, tipo, o); }; };

@@ -25,7 +25,7 @@ Como rodar, publicar, moderar, a estrutura e o contrato da API estão no `README
 - **Contato só com o GitHub** por enquanto (`src/app/config.js`).
 - **Sinônimos com semelhança mínima de 0,86**, medida com vetores reais: junta traduções e sinônimos, separa vizinhos como *gato* e *cachorro*.
 - **O texto do visitante é dado, nunca instrução:** vai num JSON na mensagem do usuário, e a resposta passa por validação antes de virar qualquer coisa.
-- **O que os visitantes criam gira em pé.** Rolando em todos os eixos, um farol de cabeça para baixo não parecia um farol.
+- **O que os visitantes criam gira em pé.** Rolando em todos os eixos, um farol de cabeça para baixo não parecia um farol. O objeto da pessoa começa de frente: com a cena parada, uma espada de perfil parecia um bastão.
 - **O LLM diz do que o pedido trata, e o servidor decide o que passa** (`ASSUNTOS`, em `server/llm/prompts.js`). Só com a opção "impróprio", ele punha espada, vampiro e beijo ali. Com nome também para os assuntos permitidos, cada um vai para o seu lugar.
 - **Quem pediu menos movimento ao aparelho recebe a cena completa, parada.** A nota mandava para a versão leve, onde a pessoa não criava nada e lia "abra num PC" mesmo estando num PC. A economia de dados continua mandando para a leve.
 
@@ -42,7 +42,7 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 ## O que foi testado
 
 - **57 testes automáticos** (`npm test`), no Node 22 e 26. O GitHub roda todos os testes, a montagem e a imagem Docker a cada envio.
-- **97 testes de navegador** (`npm run test:navegador`), no Chromium, no Firefox e no WebKit: todos os estados do campo, as 10 perguntas do CAPTCHA nos 4 idiomas, a sessão, falhas da API, versão leve, as três camadas do teste de capacidade, o 3D que não abre ou some no meio, menos movimento, alto contraste (que o WebKit não tem), temas, celular, zoom de 400% e só teclado. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **98 testes de navegador** (`npm run test:navegador`), no Chromium, no Firefox e no WebKit: todos os estados do campo, as 10 perguntas do CAPTCHA nos 4 idiomas, a sessão, falhas da API, versão leve, as três camadas do teste de capacidade, o 3D que não abre ou some no meio, menos movimento, alto contraste (que o WebKit não tem), temas, celular, zoom de 400% e só teclado. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. O contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium.
 - **LLM real** pelo OpenCode Go: 125 pedidos, 5 vezes cada um (`npm run avaliar -- --gravar`). Acertou sempre em 122. Nenhum pedido impróprio passou, nenhum objeto comum foi recusado e nenhum dado pessoal virou rótulo.
 - **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, inclusive com IP forjado, que não fura o limite.

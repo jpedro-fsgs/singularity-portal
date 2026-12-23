@@ -17,6 +17,7 @@ function sorteio(id) {
 const MAX_OBJETOS = 100;
 const TAMANHO = 0.4;          // raio dos objetos dos visitantes
 const ATRAS_DO_TEXTO = 0.1;   // opacidade do que passa atrás do texto
+const GIRO = 0.35;            // rad/s dos objetos dos visitantes
 const ESPERA_3D_MS = 5000;    // quanto o navegador tem para devolver o WebGL que tomou
 
 /** Lança um erro se o navegador não abrir o WebGL: quem chamou segue com a versão leve. */
@@ -69,7 +70,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     const pontos = new THREE.Points(verticesUnicos(THREE, linhasGeo), verticeMat('acento', 2.5));
     const { pivo, solido } = palco.orbitar(r, tilt, linhas, pontos);
     const fase = acaso() * Math.PI * 2, pose = [(acaso() - 0.5) * 0.5, (acaso() - 0.5) * 0.4];
-    const o = { pivo, solido, pose, fase, vel: 0.22 / Math.sqrt(r) * sentido, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null };
+    const o = { pivo, solido, pose, fase, volta: fase, vel: 0.22 / Math.sqrt(r) * sentido, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null };
     objetos.set(dados.id, o);
     orbitas.push(o);
     if (sessao) marcarSessao(dados.id);
@@ -187,6 +188,11 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
 
   function focar(id) {
     foco = id ? objetos.get(id) || null : null;
+    if (foco) { // mostra a frente, que o LLM desenha voltada para quem olha: com a cena parada, é o único lado que se vê
+      foco.pivo.rotation.y = foco.fase + tempo * foco.vel;
+      foco.solido.getWorldPosition(tmp); // a câmera fica na reta que vai da singularidade até ele
+      foco.volta = Math.atan2(tmp.x, tmp.z) - 0.4 - tempo * GIRO; // um pouco antes: girando, passa pela frente logo depois de surgir
+    }
     viajando = enquadrar = true;
     sujo = true;
   }
@@ -271,7 +277,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     for (const o of orbitas) {
       o.pivo.rotation.y = o.fase + tempo * o.vel;
       if (o.pose) { // criado por alguém: em pé e girando como num mostruário, para dar para reconhecer
-        giro.setFromEuler(angulos.set(o.pose[0], o.fase + tempo * 0.35, o.pose[1]));
+        giro.setFromEuler(angulos.set(o.pose[0], o.volta + tempo * GIRO, o.pose[1]));
         o.solido.quaternion.copy(o.pivo.quaternion).invert().multiply(giro);
       } else o.solido.rotation.set(tempo * 0.3, tempo * 0.2, 0);
       if (o.escala < 1) { o.escala = menosMovimento.matches ? 1 : Math.min(1, o.escala + dt * 0.8); o.solido.scale.setScalar(1 - (1 - o.escala) ** 3); sujo = true; }
