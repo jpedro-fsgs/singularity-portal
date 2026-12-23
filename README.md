@@ -72,7 +72,7 @@ npm run moderar
 npm run moderar -- bloquear "conceito"
 ```
 
-`bloquear` tira de órbita e recusa daí em diante, inclusive sinônimos, mesmo que ninguém tenha pedido ainda. `liberar` desfaz, e `apagar` faz o próximo pedido gerar outro modelo. O conceito é o nome em inglês que aparece na lista. No Docker, troque `npm run moderar --` por `docker compose exec portal node server/moderar.js`.
+`bloquear` tira o conceito de órbita e passa a recusá-lo, junto com os sinônimos. Se ninguém pediu o conceito ainda, o bloqueio vale só para o nome exato. `liberar` desfaz, e `apagar` faz o próximo pedido gerar outro modelo. O conceito é o nome em inglês que aparece na lista. No Docker, troque `npm run moderar --` por `docker compose exec portal node server/moderar.js`.
 
 ## Estrutura
 

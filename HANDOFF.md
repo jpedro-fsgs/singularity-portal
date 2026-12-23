@@ -37,7 +37,7 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 ## O que foi testado
 
-- **45 testes automáticos** (`npm test`), no Node 22, 24 e 26. O GitHub roda os testes, a montagem e a imagem Docker a cada envio.
+- **46 testes automáticos** (`npm test`), no Node 22, 24 e 26. O GitHub roda os testes, a montagem e a imagem Docker a cada envio.
 - **Navegador (Chromium):** todos os estados do campo, os 10 CAPTCHAs em pt, en, es e zh, a sessão, falhas da API, versão leve, as três camadas do teste de capacidade, temas, celular em pé e deitado, só teclado.
 - **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas. O contraste foi medido nos pixels, com 100 objetos em órbita.
 - **LLM real** pelo OpenCode Go: 45 de 47 pedidos bem interpretados, e criação pelo navegador em três idiomas.

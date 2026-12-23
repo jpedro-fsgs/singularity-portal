@@ -50,6 +50,15 @@ test('sinônimo com vetor parecido usa o mesmo modelo e fica lembrado', async ()
   assert.equal((await s.criar('cadeira')).status, 'ok');
 });
 
+test('bloquear um conceito já criado recusa também os sinônimos', async () => {
+  const s = montar({ provedor: provedorFalso({ vetores: (t) => (t.includes('sofa') ? [1, 0] : t.includes('couch') ? [0.95, Math.sqrt(1 - 0.95 ** 2)] : [0, 1]) }) });
+  await s.criar('sofa');
+  s.banco.bloquear('sofa', 1);
+  assert.deepEqual(await s.criar('couch'), { status: 'obsceno' });
+  assert.equal((await s.criar('chair')).status, 'ok');
+  assert.deepEqual(s.provedor.chamadas.gerar, ['sofa', 'chair'], 'o sinônimo bloqueado não gasta geração');
+});
+
 test('a mesma palavra em outro idioma é interpretada de novo', async () => {
   const s = montar();
   await s.criar('manga', undefined, 'pt'); await s.criar('manga', undefined, 'en'); await s.criar('manga', undefined, 'en');
