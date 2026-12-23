@@ -17,12 +17,15 @@ import { decidirModo, salvarResultado } from './app/capacidade.js';
 import { api } from './app/api.js';
 import { lerSessao, gravarSessao, limparSessao } from './app/sessao.js';
 import { abrirCaptcha } from './app/captcha.js';
+import { criarLeve } from './app/leve.js';
 import { CONTATO, LINKS_PROJETOS } from './app/config.js';
 
 const $ = (s) => document.querySelector(s);
 const idioma = detectarIdioma();
 const t = textos(idioma);
-let cena = null; // só existe na versão completa
+let modo = 'completa'; // ou 'leve'
+let cena = null;       // só na versão completa
+let leve = null;       // só na versão leve
 
 // ── textos ───────────────────────────────────────────────────────────────
 document.documentElement.lang = t.htmlLang;
@@ -72,7 +75,7 @@ observarBordas();
 
 // ── tema ─────────────────────────────────────────────────────────────────
 const botaoTema = $('#tema');
-const rotularTema = () => { botaoTema.textContent = t.tema[temaAtual()]; };
+const rotularTema = () => { botaoTema.textContent = t.tema[temaAtual()]; leve?.atualizar(); };
 botaoTema.addEventListener('click', () => {
   const novo = temaAtual() === 'noite' ? 'dia' : 'noite';
   definirTema(novo);
@@ -84,20 +87,26 @@ rotularTema();
 
 // ── movimento: quem quiser pausa as órbitas (ou o vídeo da versão leve) ──
 const botaoMovimento = $('#movimento');
-let pausado = matchMedia('(prefers-reduced-motion: reduce)').matches;
-try { const m = localStorage.getItem('sp:movimento'); if (m) pausado = m === 'pausado'; } catch { /* fica o padrão do sistema */ }
+let movimento = null; // escolha do visitante: 'ligado' | 'pausado'. Sem escolha, valem as preferências do aparelho
+try { movimento = localStorage.getItem('sp:movimento'); } catch { /* sem storage */ }
+function pausado() {
+  if (movimento) return movimento === 'pausado';
+  return matchMedia('(prefers-reduced-motion: reduce)').matches || (modo === 'leve' && !!navigator.connection?.saveData);
+}
 function aplicarMovimento() {
-  botaoMovimento.textContent = t.movimento[pausado ? 'pausado' : 'ligado'];
-  cena?.pausar(pausado);
+  botaoMovimento.textContent = t.movimento[pausado() ? 'pausado' : 'ligado'];
+  cena?.pausar(pausado());
+  leve?.pausar(pausado());
 }
 botaoMovimento.addEventListener('click', () => {
-  pausado = !pausado;
-  try { localStorage.setItem('sp:movimento', pausado ? 'pausado' : 'ligado'); } catch { /* segue sem lembrar */ }
+  movimento = pausado() ? 'ligado' : 'pausado';
+  try { localStorage.setItem('sp:movimento', movimento); } catch { /* segue sem lembrar */ }
   aplicarMovimento();
 });
+aplicarMovimento();
 
 // ── saudação com glitch ──────────────────────────────────────────────────
-const intro = glitch($('#saudacao-glitch'), t.saudacao, { parado: pausado });
+const intro = glitch($('#saudacao-glitch'), t.saudacao, { parado: pausado() });
 
 // ── scroll: barra, aproximação da câmera e vidro da nave ─────────────────
 const janelas = [...document.querySelectorAll('[data-janela]')];
@@ -174,17 +183,14 @@ function statusSessao(rotulo) {
 }
 
 // ── modos: completa ou leve ──────────────────────────────────────────────
-let modo = 'completa';
-aplicarMovimento();
-
 function entrarModoLeve(motivo) {
   modo = 'leve';
   document.documentElement.classList.add('modo-leve');
   cena?.destroy(); cena = null;
   $('#cena').hidden = true;
   $('#leve').hidden = false;
-  $('#leve').setAttribute('role', 'img');
-  $('#leve').setAttribute('aria-label', t.leveRotulo);
+  leve = criarLeve($('#leve'), { pausada: pausado(), aoSerBarrado: () => { movimento = 'pausado'; aplicarMovimento(); } });
+  aplicarMovimento();
   $('#carregar').hidden = false;
   statusSessao(null);
   console.info('[singularity] versão leve:', motivo);
@@ -194,9 +200,11 @@ function entrarModoLeve(motivo) {
 $('#carregar').addEventListener('click', async () => {
   salvarResultado('completa', 'forcado');
   document.documentElement.classList.remove('modo-leve');
+  leve?.destroy(); leve = null;
   $('#leve').hidden = true; $('#cena').hidden = false;
   $('#carregar').hidden = true;
   modo = 'completa';
+  aplicarMovimento();
   await montarCompleta({ forcado: true });
 });
 
@@ -205,7 +213,7 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
   cena = criarCena($('#cena'), {
     rotulo: t.cenaRotulo,
     ajustes,
-    pausada: pausado,
+    pausada: pausado(),
     aoRebaixar: (degrau) => { if (degrau >= 2) document.documentElement.classList.add('sem-blur'); },
     aoLeve: (fps) => { if (!forcado) { salvarResultado('leve', `monitor-${Math.round(fps)}fps`); entrarModoLeve('monitor'); } },
   });

@@ -7,20 +7,23 @@
 <meta name="description" content="Portfólio de João Pedro Gonçalves: IA, ML e MLOps. Um sistema 3D onde você cria objetos em órbita de uma singularidade.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="/src/alvorada/assets/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
 <meta property="og:title" content="joão pedro gonçalves.">
-<meta property="og:image" content="/og/singularidade-escuro.svg">
+<meta property="og:description" content="IA, ML e MLOps, do modelo ao contêiner. E um universo onde você cria alguma coisa.">
+<meta property="og:image" content="%URL_DO_SITE%/og/singularity-portal.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A assinatura joão pedro gonçalves ao lado de uma singularidade carmesim com objetos em órbita">
+<meta name="twitter:card" content="summary_large_image">
 <script src="/tema.js"></script>
 <script type="module" src="/src/main.js"></script>
 </head>
 <body>
 <a class="pular alv-btn alv-btn--texto" href="#nave" data-i18n="pular"></a>
 
-<!-- fundo: cena 3D (versão completa) ou imagem estática (versão leve) -->
-<div class="fundo" id="cena" aria-hidden="false"></div>
-<div class="fundo fundo--leve" id="leve" hidden>
-  <img class="leve__img leve__img--noite" src="/src/alvorada/assets/singularidade-escuro.svg" alt="">
-  <img class="leve__img leve__img--dia" src="/src/alvorada/assets/singularidade-claro.svg" alt="">
-</div>
+<!-- fundo: cena 3D (versão completa) ou vídeo em loop (versão leve) -->
+<div class="fundo" id="cena"></div>
+<div class="fundo" id="leve" role="img" data-i18n-rotulo="leveRotulo" hidden></div>
 <!-- 3ª tela: o vidro levemente fosco da janela da nave -->
 <div class="vidro alv-pontilhado" aria-hidden="true"><span class="vidro__moldura alv-borda"></span></div>
 

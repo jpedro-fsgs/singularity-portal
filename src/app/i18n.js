@@ -63,7 +63,7 @@ const T = {
     movimento: { ligado: 'movimento: ligado', pausado: 'movimento: pausado' },
     local: 'goiânia, br · 16°41′S 49°16′W',
     cenaRotulo: 'Singularidade carmesim com objetos em wireframe em órbita',
-    leveRotulo: 'Versão leve: imagem estática da singularidade',
+    leveRotulo: 'Versão leve: vídeo curto da singularidade com sólidos em órbita',
     secoes: { projetos: 'Projetos', sobre: 'Sobre', stack: 'Stack', contato: 'Fale comigo' },
     projetos: [
       { slug: 'singularity-portal', titulo: 'Singularity Portal', descricao: 'Este site. Um LLM gera geometria em JSON declarativo, embeddings juntam sinônimos e um teste invisível escolhe a versão certa para o seu aparelho.', tags: ['Three.js', 'LLM', 'Embeddings', 'WebGL'] },
@@ -118,7 +118,7 @@ const T = {
     movimento: { ligado: 'motion: on', pausado: 'motion: paused' },
     local: 'goiânia, br · 16°41′S 49°16′W',
     cenaRotulo: 'Crimson singularity with wireframe objects in orbit',
-    leveRotulo: 'Light version: still image of the singularity',
+    leveRotulo: 'Light version: short video of the singularity with solids in orbit',
     secoes: { projetos: 'Projects', sobre: 'About', stack: 'Stack', contato: 'Talk to me' },
     projetos: [
       { slug: 'singularity-portal', titulo: 'Singularity Portal', descricao: 'This site. An LLM generates geometry as declarative JSON, embeddings merge synonyms and an invisible test picks the right version for your device.', tags: ['Three.js', 'LLM', 'Embeddings', 'WebGL'] },
@@ -173,7 +173,7 @@ const T = {
     movimento: { ligado: 'movimiento: activo', pausado: 'movimiento: en pausa' },
     local: 'goiânia, br · 16°41′S 49°16′W',
     cenaRotulo: 'Singularidad carmesí con objetos en wireframe en órbita',
-    leveRotulo: 'Versión ligera: imagen fija de la singularidad',
+    leveRotulo: 'Versión ligera: video corto de la singularidad con sólidos en órbita',
     secoes: { projetos: 'Proyectos', sobre: 'Sobre mí', stack: 'Stack', contato: 'Hablemos' },
     projetos: [
       { slug: 'singularity-portal', titulo: 'Singularity Portal', descricao: 'Este sitio. Un LLM genera geometría en JSON declarativo, los embeddings juntan sinónimos y una prueba invisible elige la versión adecuada para tu dispositivo.', tags: ['Three.js', 'LLM', 'Embeddings', 'WebGL'] },
@@ -228,7 +228,7 @@ const T = {
     movimento: { ligado: '动效：开', pausado: '动效：暂停' },
     local: 'goiânia, br · 16°41′S 49°16′W',
     cenaRotulo: '深红色奇点，周围有线框物体在轨道上运行',
-    leveRotulo: '轻量版：奇点的静态图片',
+    leveRotulo: '轻量版：奇点与环绕它运行的几何体的短视频',
     secoes: { projetos: '项目', sobre: '关于', stack: '技术栈', contato: '联系我' },
     projetos: [
       { slug: 'singularity-portal', titulo: 'Singularity Portal', descricao: '就是这个网站。LLM 以声明式 JSON 生成几何体，嵌入向量合并同义词，一个看不见的测试为你的设备选择合适的版本。', tags: ['Three.js', 'LLM', 'Embeddings', 'WebGL'] },

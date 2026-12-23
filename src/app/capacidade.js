@@ -1,5 +1,5 @@
 // Teste de capacidade invisível, em 3 camadas (ver nota "Dispositivos lentos").
-// 1. porteiro (<5 ms) · 2. tier da GPU (detect-gpu) · 3. medição real durante a intro (em cena.js).
+// 1. porteiro: preferências e WebGL2 (<5 ms) · 2. tier da GPU (detect-gpu) · 3. medição real durante a intro (em cena.js).
 // O resultado vai para o localStorage: o teste completo roda só na primeira visita.
 
 const CHAVE = 'sp:capacidade';
@@ -16,17 +16,20 @@ export function salvarResultado(modo, motivo) {
   try { localStorage.setItem(CHAVE, JSON.stringify({ versao: VERSAO, modo, motivo, em: Date.now() })); } catch { /* sem storage: testa de novo na próxima */ }
 }
 
-/** Camada 1: síncrona. Devolve o motivo para ir à versão leve, ou null. */
-export function porteiro() {
+/** Camada 1a: o que o visitante pediu ao aparelho. Vale na hora e nunca fica salvo, porque ele pode mudar. */
+function preferencia() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 'reduced-motion';
   if (navigator.connection?.saveData) return 'save-data';
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-    if (!gl) return 'sem-webgl2';
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-  } catch { return 'sem-webgl2'; }
   return null;
+}
+
+/** Camada 1b: tem WebGL2 de verdade, sem emulação por software? */
+function temWebGL2() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  } catch { return false; }
 }
 
 /** Camada 2: tier 0–3 por benchmark. É só uma pista (Safari diz "Apple GPU", base parou em dez/2025). */
@@ -42,9 +45,10 @@ export async function tierDaGpu(limiteMs = 1500) {
 /** Decide o modo inicial. 'completa' | 'leve', com um ajuste para tier 2. */
 export async function decidirModo() {
   const salvo = resultadoSalvo();
+  const prefere = salvo?.motivo === 'forcado' ? null : preferencia(); // "carregar mesmo assim" vence a preferência
+  if (prefere) return { modo: 'leve', motivo: prefere, medir: false };
   if (salvo) return { modo: salvo.modo, motivo: salvo.motivo, medir: false, ajustes: salvo.modo === 'completa' && salvo.motivo === 'tier-2' };
-  const barrado = porteiro();
-  if (barrado) { salvarResultado('leve', barrado); return { modo: 'leve', motivo: barrado, medir: false }; }
+  if (!temWebGL2()) { salvarResultado('leve', 'sem-webgl2'); return { modo: 'leve', motivo: 'sem-webgl2', medir: false }; }
   const gpu = await tierDaGpu();
   const tipo = gpu?.type;
   // FALLBACK/WEBGL_UNSUPPORTED → sem pista confiável: deixa a medição real decidir

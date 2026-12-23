@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Página de gravação da versão leve. Só existe em desenvolvimento: ver scripts/gravar-leve.js -->
+<html lang="pt-BR" data-theme="noite">
+<meta charset="utf-8">
+<link rel="stylesheet" href="/src/alvorada/css/alvorada.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fundo); }
+  canvas { display: block; }
+  .cartao { position: fixed; inset: 0; display: none; align-items: center; padding-left: 72px; }
+  .cartao img { height: 138px; }
+  .com-cartao .cartao { display: flex; }
+</style>
+<div class="cartao"><img src="/src/alvorada/assets/logos/assinatura-empilhada-escuro.svg" alt=""></div>
+<script type="module" src="./gravacao.js"></script>

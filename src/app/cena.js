@@ -1,15 +1,11 @@
-// A cena do Singularity Portal, seguindo as regras de guia/componentes/singularidade.md:
-// singularidade carmesim com aura púrpura, sólidos só com arestas e vértices em órbita,
-// anéis finos e poeira estelar. Estende montarSingularidade() do Alvorada com o que o portal
-// precisa: objetos criados pelos visitantes, câmera que viaja até um objeto e o acompanha,
-// enquadramento que respeita o texto, pausa, medição de desempenho e rebaixamento em degraus.
+// A cena do site: o palco do Alvorada mais o que o portal precisa. Objetos criados pelos visitantes,
+// câmera que viaja até um objeto e o acompanha, enquadramento que respeita o texto, pausa,
+// medição de desempenho e rebaixamento em degraus.
 import * as THREE from 'three';
-import { temaAtual } from '../alvorada/js/alvorada.js';
 import { montarLinhas, verticesUnicos, validarGeometria } from './geometria.js';
 import { LIMIARES, ehCelular } from './capacidade.js';
+import { CAM_ABERTA, SOLIDOS, abertura, criarPalco, recuoPara } from './palco.js';
 
-const css = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-const rgba = (hex, a) => { const c = new THREE.Color(hex); return `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${a})`; };
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** Sorteio com semente: o mesmo id dá sempre a mesma órbita, em qualquer navegador. */
 function sorteio(id) {
@@ -18,7 +14,6 @@ function sorteio(id) {
   return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-const CAM_ABERTA = new THREE.Vector3(0, 2.6, 14);
 const MAX_OBJETOS = 100;
 const TAMANHO = 0.4;          // raio dos objetos dos visitantes
 const ATRAS_DO_TEXTO = 0.1;   // opacidade do que passa atrás do texto
@@ -34,7 +29,8 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   let dpr = Math.min(devicePixelRatio, ajustes ? Math.min(1.25, dprMax) : dprMax);
   renderer.setPixelRatio(dpr);
 
-  const scene = new THREE.Scene();
+  const palco = criarPalco();
+  const { scene, sistema, linhaMat, verticeMat } = palco;
   const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
   camera.position.copy(CAM_ABERTA);
   const alvoOlhar = new THREE.Vector3();
@@ -44,66 +40,15 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   let pausado = pausada; // órbitas congeladas pelo visitante
   let sujo = true;
 
-  // Materiais por papel de cor, para trocar de tema sem reconstruir a cena.
-  const papeis = { acento: [], sinal: [], grade: [], ponteEsc: [], texto3: [] };
-  let cores = null; // papel → cor do tema atual
-  const mat = (papel, m) => { papeis[papel].push(m); if (cores) m.color.set(cores[papel]); return m; };
-  const linhaMat = (papel, extra = {}) => mat(papel, new THREE.LineBasicMaterial({ transparent: true, ...extra }));
-  const pontoMat = (papel, size = 0.06) => mat(papel, new THREE.PointsMaterial({ size, transparent: true }));
-  // vértices dos sólidos: tamanho fixo em pixels, para não virar quadrado grande quando a câmera chega perto
-  const verticeMat = (papel, px) => mat(papel, new THREE.PointsMaterial({ size: px * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true }));
-
-  // ── singularidade ────────────────────────────────────────────────────────
-  const sistema = new THREE.Group();
-  scene.add(sistema);
-  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, transparent: true }));
-  aura.scale.set(7.5, 7.5, 1);
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, transparent: true }));
-  halo.scale.set(1.1, 1.1, 1);
-  const nucleo = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), new THREE.MeshBasicMaterial());
-  sistema.add(aura, halo, nucleo);
-
-  function brilho(stops) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    return new THREE.CanvasTexture(c);
-  }
-
-  const anel = (r, papel, tilt) => {
-    const pts = []; for (let i = 0; i <= 128; i++) { const a = i / 128 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); }
-    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), linhaMat(papel, { opacity: 0.8 }));
-    l.rotation.x = tilt[0]; l.rotation.z = tilt[1];
-    return l;
-  };
-
-  // ── sólidos do sistema (os do Alvorada) ──────────────────────────────────
+  // ── sólidos do sistema ───────────────────────────────────────────────────
   const orbitas = [];
-  const geos = [new THREE.IcosahedronGeometry(0.42), new THREE.OctahedronGeometry(0.36), new THREE.TetrahedronGeometry(0.34), new THREE.DodecahedronGeometry(0.38), new THREE.BoxGeometry(0.42, 0.42, 0.42)];
-  const raios = [2.0, 2.8, 3.6, 4.4, 5.2];
-  let octaPontos = null;
-  geos.forEach((geo, i) => {
-    const tilt = [0.32 + i * 0.07, (i % 2 ? -1 : 1) * (0.18 + i * 0.05)];
-    sistema.add(anel(raios[i], i % 2 ? 'ponteEsc' : 'grade', tilt));
-    const pivo = new THREE.Group(); pivo.rotation.x = tilt[0]; pivo.rotation.z = tilt[1];
-    const solido = new THREE.Group();
-    solido.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), linhaMat('acento')));
-    const pts = new THREE.Points(geo, verticeMat(i === 1 ? 'sinal' : 'acento', 3));
-    if (i === 1) octaPontos = pts;
-    solido.add(pts);
-    solido.position.x = raios[i]; pivo.add(solido); sistema.add(pivo);
-    orbitas.push({ pivo, solido, vel: 0.22 / Math.sqrt(raios[i]) * (i % 2 ? -1 : 1), fase: i * 1.7, escala: 1, visao: 1, tamanho: 0.42 });
+  let octaPontos = null; // sem objeto da sessão, o octaedro é o único sólido com vértices em sinal
+  SOLIDOS.forEach((s, i) => {
+    const geo = s.geo(), pontos = new THREE.Points(geo, verticeMat(i === 1 ? 'sinal' : 'acento', 3));
+    if (i === 1) octaPontos = pontos;
+    const { pivo, solido } = palco.orbitar(s.raio, s.inclinacao, new THREE.LineSegments(new THREE.EdgesGeometry(geo), linhaMat('acento')), pontos);
+    orbitas.push({ pivo, solido, vel: 0.22 / Math.sqrt(s.raio) * (i % 2 ? -1 : 1), fase: i * 1.7, escala: 1, visao: 1, tamanho: 0.42 });
   });
-
-  // ── poeira estelar: 80% neutra, o resto acento, ~4% sinal ─────────────────
-  function poeira(n, papel, rMin = 14, rMax = 40) {
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const r = rMin + Math.random() * (rMax - rMin), t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1); pos.set([r * Math.sin(p) * Math.cos(t), r * Math.cos(p), r * Math.sin(p) * Math.sin(t)], i * 3); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const m = pontoMat(papel, 0.06); m.opacity = 0.8;
-    sistema.add(new THREE.Points(g, m));
-  }
-  poeira(600, 'texto3'); poeira(120, 'acento'); poeira(30, 'sinal');
 
   // ── objetos dos visitantes ───────────────────────────────────────────────
   const objetos = new Map(); // id → { orbita, linhas, pontos, anel, dados }
@@ -117,13 +62,10 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     const r = Math.sqrt(2.4 ** 2 + acaso() * (8.6 ** 2 - 2.4 ** 2)); // 2,4 a 8,6, com a mesma densidade por área
     const tilt = [0.1 + acaso() * 0.6, (acaso() - 0.5) * 0.8];
     const sentido = acaso() < 0.5 ? -1 : 1;
-    const pivo = new THREE.Group(); pivo.rotation.x = tilt[0]; pivo.rotation.z = tilt[1];
-    const solido = new THREE.Group();
     const linhasGeo = montarLinhas(THREE, valida, TAMANHO);
     const linhas = new THREE.LineSegments(linhasGeo, linhaMat('acento'));
     const pontos = new THREE.Points(verticesUnicos(THREE, linhasGeo), verticeMat('acento', 2.5));
-    solido.add(linhas, pontos);
-    solido.position.x = r; pivo.add(solido); sistema.add(pivo);
+    const { pivo, solido } = palco.orbitar(r, tilt, linhas, pontos);
     const o = { pivo, solido, vel: 0.22 / Math.sqrt(r) * sentido, fase: acaso() * Math.PI * 2, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null };
     objetos.set(dados.id, o);
     orbitas.push(o);
@@ -133,33 +75,34 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     return o;
   }
 
-  function trocarPapel(m, de, para) { papeis[de] = papeis[de].filter((x) => x !== m); mat(para, m); }
-
   function marcarSessao(id) {
     if (idSessao && objetos.has(idSessao)) {
       const ant = objetos.get(idSessao);
-      trocarPapel(ant.linhas.material, 'sinal', 'acento'); trocarPapel(ant.pontos.material, 'sinal', 'acento');
-      if (ant.anel) { sistema.remove(ant.anel); ant.anel.geometry.dispose(); ant.anel = null; }
+      palco.trocarPapel(ant.linhas.material, 'acento'); palco.trocarPapel(ant.pontos.material, 'acento');
+      removerAnel(ant);
     }
     idSessao = id;
     const o = id && objetos.get(id);
     if (o) {
       // só o objeto da sessão ganha cor de destaque; ele passa a ser o único sólido com vértices em sinal
-      trocarPapel(o.linhas.material, 'acento', 'sinal'); trocarPapel(o.pontos.material, 'acento', 'sinal');
-      o.anel = anel(o.raio, 'ponteEsc', o.tilt); sistema.add(o.anel);
-      if (octaPontos) trocarPapel(octaPontos.material, 'sinal', 'acento');
-    } else if (octaPontos && !papeis.sinal.includes(octaPontos.material)) {
-      trocarPapel(octaPontos.material, 'acento', 'sinal');
+      palco.trocarPapel(o.linhas.material, 'sinal'); palco.trocarPapel(o.pontos.material, 'sinal');
+      o.anel = palco.anel(o.raio, 'ponteEsc', o.tilt);
     }
+    palco.trocarPapel(octaPontos.material, o ? 'acento' : 'sinal');
     sujo = true;
+  }
+
+  function removerAnel(o) {
+    if (!o.anel) return;
+    sistema.remove(o.anel); o.anel.geometry.dispose(); palco.largar(o.anel.material); o.anel.material.dispose();
+    o.anel = null;
   }
 
   function removerObjeto(id) {
     const o = objetos.get(id);
     if (!o) return;
-    sistema.remove(o.pivo); o.anel && sistema.remove(o.anel);
-    o.linhas.geometry.dispose(); o.pontos.geometry.dispose();
-    for (const m of [o.linhas.material, o.pontos.material]) { m.dispose(); for (const k in papeis) papeis[k] = papeis[k].filter((x) => x !== m); }
+    sistema.remove(o.pivo); removerAnel(o);
+    for (const parte of [o.linhas, o.pontos]) { parte.geometry.dispose(); palco.largar(parte.material); parte.material.dispose(); }
     objetos.delete(id);
     orbitas.splice(orbitas.indexOf(o), 1);
     if (id === idSessao) { idSessao = null; marcarSessao(null); }
@@ -176,24 +119,8 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     lista.forEach((o, i) => { o.pivo.visible = i >= ocultar || o.dados.id === idSessao; });
   }
 
-  // ── cores e tema ─────────────────────────────────────────────────────────
-  function aplicarCores() {
-    const dia = temaAtual() === 'dia';
-    const C = { fundo: css('fundo'), marca: css('marca'), acento: css('acento'), sinal: css('sinal'), ponte: css('ponte'), grade: css('grade'), ponteEsc: css('ponte-escura'), texto3: css('texto-3') };
-    cores = C;
-    scene.background = new THREE.Color(C.fundo);
-    for (const [papel, lista] of Object.entries(papeis)) for (const m of lista) m.color.set(C[papel]);
-    aura.material.map?.dispose();
-    aura.material.map = brilho([[0, rgba(C.ponte, dia ? 0.45 : 0.55)], [0.2, rgba(C.marca, dia ? 0.4 : 0.6)], [0.5, rgba(C.marca, dia ? 0.12 : 0.22)], [1, rgba(C.marca, 0)]]);
-    aura.material.blending = dia ? THREE.NormalBlending : THREE.AdditiveBlending;
-    aura.material.needsUpdate = true;
-    halo.material.map?.dispose();
-    halo.material.map = brilho([[0, rgba(C.sinal, 1)], [0.3, rgba(C.sinal, 0.7)], [1, rgba(C.sinal, 0)]]);
-    halo.material.needsUpdate = true;
-    nucleo.material.color.set(dia ? '#ffffff' : '#FFE0E8'); // núcleo quase branco, como em montarSingularidade()
-    sujo = true;
-  }
-  aplicarCores();
+  // ── tema ─────────────────────────────────────────────────────────────────
+  const aplicarCores = () => { palco.aplicarCores(); sujo = true; };
   const mo = new MutationObserver(aplicarCores);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const mq = matchMedia('(prefers-color-scheme: light)');
@@ -206,10 +133,8 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     largura = box.clientWidth || 1; altura = box.clientHeight || 1;
     renderer.setSize(largura, altura, false);
     camera.aspect = largura / altura;
-    camera.fov = largura < altura ? 58 : 42;
-    // em tela estreita, recua até as órbitas do meio caberem na largura
-    const pxPorUnidade = altura / 2 / (CAM_ABERTA.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    recuo = Math.max(1, pxPorUnidade / (largura / 2 / 4.8));
+    camera.fov = abertura(largura, altura);
+    recuo = recuoPara(largura, altura);
     sujo = true;
   }
   tamanho();
@@ -263,9 +188,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   function atualizarCamera(dt, t) {
     if (foco) {
       foco.solido.getWorldPosition(tmp);
-      radial.copy(tmp).setY(0);
-      if (radial.lengthSq() < 1e-4) radial.set(0, 0, 1);
-      radial.normalize();
+      radial.copy(tmp).normalize(); // na reta singularidade → objeto, para ela aparecer sempre ao fundo
       desejoPos.copy(tmp).addScaledVector(radial, 3.2 + nave * 1.8).add({ x: 0, y: 0.9 + nave * 0.6, z: 0 });
       desejoOlhar.copy(tmp);
     } else {
@@ -344,7 +267,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
       o.solido.rotation.x = tempo * 0.3; o.solido.rotation.y = tempo * 0.2;
       if (o.escala < 1) { o.escala = parado ? 1 : Math.min(1, o.escala + dt * 0.8); o.solido.scale.setScalar(1 - (1 - o.escala) ** 3); sujo = true; }
     }
-    halo.scale.setScalar(1.1 + Math.sin(tempo * 1.4) * 0.07);
+    palco.pulsar(tempo * 1.4);
     atualizarCamera(dt, tempo);
     for (const o of orbitas) {
       const visao = visaoDe(o);
@@ -379,7 +302,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', visibilidade);
       ro.disconnect(); mo.disconnect(); mq.removeEventListener('change', mqFn);
-      scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+      palco.dispose();
       renderer.dispose();
       canvas.remove();
     },
