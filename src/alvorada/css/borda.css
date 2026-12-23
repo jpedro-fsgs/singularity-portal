@@ -9,6 +9,8 @@
 .alv-borda>.alv-hr{bottom:0;right:0;width:1px;height:var(--alv-l)}
 .alv-borda:hover>.alv-hb,.alv-borda:focus-visible>.alv-hb{width:calc(100% - var(--alv-l))}
 .alv-borda:hover>.alv-hr,.alv-borda:focus-visible>.alv-hr{height:calc(100% - var(--alv-l))}
+.alv-borda:has(>:focus-visible)>.alv-hb{width:calc(100% - var(--alv-l))}
+.alv-borda:has(>:focus-visible)>.alv-hr{height:calc(100% - var(--alv-l))}
 .alv-borda>.alv-ac{top:0;left:0;width:var(--alv-l);height:var(--alv-l);background:none;box-sizing:border-box;border-top:1px solid var(--sinal);border-left:1px solid var(--sinal);opacity:0;transition-duration:.12s}
 .alv-borda>.alv-at{top:0;left:0;height:1px;width:0;transition-duration:var(--alv-dr);transition-delay:0s}
 .alv-borda>.alv-al{top:0;left:0;width:1px;height:0;transition-duration:var(--alv-dr);transition-delay:0s}

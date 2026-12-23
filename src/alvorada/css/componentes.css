@@ -1,7 +1,7 @@
 /* Alvorada — componentes. Use junto com tokens.css, base.css e borda.css (ou só alvorada.css). */
 
 /* ── Botão ─────────────────────────────────────────────── */
-.alv-btn { display: inline-flex; align-items: center; gap: var(--space-2); font: inherit; font-family: var(--font-mono); font-size: 13px; font-weight: 400; line-height: 1.2; padding: 14px 22px; border: 0; border-radius: var(--radius-0); background: none; color: var(--texto); text-decoration: none; cursor: pointer; }
+.alv-btn { display: inline-flex; align-items: center; gap: var(--space-2); font: inherit; font-family: var(--font-mono); font-size: 13px; font-weight: 400; line-height: 1.2; padding: 14px 22px; border: 0; border-radius: var(--radius-0); background-color: transparent; color: var(--texto); text-decoration: none; cursor: pointer; }
 .alv-btn--primario { background: var(--marca); color: var(--sobre-marca); }
 .alv-btn--secundario { background-color: transparent; }            /* use com: class="alv-btn alv-btn--secundario alv-borda alv-borda--p" */
 .alv-btn--texto { color: var(--acento); padding: 14px 4px; }
