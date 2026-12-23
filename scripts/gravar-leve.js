@@ -1,6 +1,6 @@
 // npm run gravar-leve: grava o vídeo em loop da versão leve e a imagem de prévia de links (og:image).
 // Só é preciso rodar de novo se o visual da cena mudar: o resultado fica em public/ e vai para o git.
-// Pede ffmpeg (com libx264 e libwebp) e o Playwright com o Chromium instalados na máquina.
+// Pede ffmpeg (com libx264 e libwebp) e o Chromium do Playwright (npx playwright install chromium).
 //   node scripts/gravar-leve.js                 tudo
 //   node scripts/gravar-leve.js --amostra pasta só o quadro 0 de cada versão, em PNG
 import { spawn } from 'node:child_process';

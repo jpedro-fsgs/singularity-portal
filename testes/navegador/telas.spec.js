@@ -1,0 +1,136 @@
+// Idiomas, tamanhos de tela, rolagem e movimento.
+import { criarSimulado } from '../../server/llm/simulado.js';
+import { textos } from '../../src/app/i18n.js';
+import { abrir, chegar, desejar, esperarCriado, expect, pt, responder, test } from './apoio.js';
+
+const rolaDeLado = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+const irPara = (page, alvo) => page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+
+// ── idiomas: o do navegador escolhe, e o que não existe cai no inglês ────
+for (const [locale, lang] of [['pt-PT', 'pt-BR'], ['en-GB', 'en'], ['es-MX', 'es'], ['zh-HK', 'zh-Hans'], ['fr-FR', 'en']]) {
+  test.describe(`navegador em ${locale}`, () => {
+    test.use({ locale });
+    test(`página em ${lang}, sem texto faltando e sem rolar de lado`, async ({ page }) => {
+      await chegar(page);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      const vazios = await page.locator('[data-i18n], [data-janela], #tema, #movimento, .alv-card__titulo, .alv-card__descricao').evaluateAll((n) => n.filter((e) => !e.textContent.trim()).map((e) => e.outerHTML));
+      expect(vazios).toEqual([]);
+      await expect(page.locator('body')).not.toContainText(/undefined|null|NaN|\[object/);
+      expect(await rolaDeLado(page)).toBe(false);
+      await page.setViewportSize({ width: 360, height: 640 });
+      expect(await rolaDeLado(page)).toBe(false);
+    });
+  });
+}
+
+// ── barra de baixo ───────────────────────────────────────────────────────
+for (const idioma of ['pt', 'en', 'es', 'zh']) {
+  test(`a barra em ${idioma} cabe ou rola em qualquer largura, com a janela atual à vista`, async ({ page }) => {
+    await chegar(page, `/?lang=${idioma}`);
+    const barra = page.locator('#barra');
+    for (const width of [1280, 1061, 1060, 844, 768, 641, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      const cortada = await barra.evaluate((b) => b.scrollWidth > b.clientWidth && getComputedStyle(b).overflowX !== 'auto');
+      expect(cortada, `${width} px`).toBe(false);
+    }
+    await irPara(page, '#contato');
+    const atual = page.locator('[aria-current]');
+    await expect(atual).toHaveAttribute('href', '#contato');
+    await expect(atual).toBeInViewport({ ratio: 1 });
+  });
+}
+
+// ── tamanhos ─────────────────────────────────────────────────────────────
+for (const [zoom, width, height] of [['200%', 640, 360], ['400%', 320, 256]]) {
+  test(`com zoom de ${zoom} nada rola de lado e dá para criar`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await chegar(page);
+    for (const alvo of ['#sistema', '#que-haja', '#projetos', '#sobre', '#contato']) {
+      await irPara(page, alvo);
+      expect(await rolaDeLado(page), alvo).toBe(false);
+    }
+    await desejar(page, 'uma melancia');
+    await responder(page);
+    await esperarCriado(page);
+  });
+}
+
+test.describe('num celular', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, tema: 'dia' });
+  test('dá para criar só com toques', async ({ page }) => {
+    await chegar(page);
+    await page.locator('#desejo').fill('uma melancia');
+    await page.locator('#criar-botao').tap();
+    await expect(page.locator('#captcha')).toBeVisible();
+    await page.locator('#captcha').locator('.captcha__bonde button, button[type=submit]').tap();
+    await esperarCriado(page);
+    await expect(page.locator('#propaganda-texto')).toBeInViewport();
+    expect(await rolaDeLado(page)).toBe(false);
+  });
+});
+
+test('a cena vai do topo da tela até a barra, mesmo depois de rolar', async ({ page }) => {
+  await chegar(page);
+  for (const alvo of ['#sistema', '#que-haja', '#contato']) {
+    await irPara(page, alvo);
+    const sobra = await page.evaluate(() => { const c = document.querySelector('#cena canvas').getBoundingClientRect(), b = document.querySelector('#barra').getBoundingClientRect(); return [c.left, c.top, innerWidth - c.right, Math.round(b.top - c.bottom)]; });
+    expect(sobra, alvo).toEqual([0, 0, 0, 0]);
+  }
+});
+
+// ── rolagem depois de criar ──────────────────────────────────────────────
+test('quem criou com a 2ª tela pela metade vê a mensagem inteira', async ({ page, servidor }) => {
+  await servidor.criar('uma melancia');
+  await chegar(page);
+  await page.evaluate(() => scrollTo({ top: innerHeight * 0.45, behavior: 'instant' }));
+  await page.locator('#desejo').evaluate((e) => { e.value = 'melancia'; e.form.requestSubmit(); }); // sem clique, para a rolagem não ajudar
+  await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda.cache);
+  await expect(page.locator('#propaganda')).toBeInViewport({ ratio: 1 });
+});
+
+test.describe('resposta demorada', () => {
+  test.use({ provedor: async ({}, use) => { await use(criarSimulado({ atrasoMs: 5000 })); } }); // 1 s para interpretar
+  test('quem já desceu para os projetos não é puxado de volta', async ({ page }) => {
+    await chegar(page);
+    await irPara(page, '#que-haja');
+    await desejar(page, 'pornô');
+    await irPara(page, '#projetos');
+    const altura = await page.evaluate(() => scrollY);
+    await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda.obsceno);
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(() => scrollY)).toBe(altura);
+  });
+});
+
+// ── movimento e endereços ────────────────────────────────────────────────
+test.describe('saudação', () => {
+  test.use({ movimento: 'ligado', modo: 'leve' });
+  // Lacuna conhecida: a saudação muda de largura a cada idioma e empurra o nome. Quando for corrigida,
+  // o Playwright acusa que o teste passou, e é só tirar o test.fail().
+  test('"João Pedro" fica parado enquanto a saudação passa pelos idiomas', async ({ page }) => {
+    test.fail();
+    await page.addInitScript(() => {
+      window.__lugares = new Set();
+      const olhar = () => {
+        const nome = document.querySelector('.saudacao__nome')?.getBoundingClientRect();
+        const comecou = document.querySelector('#saudacao-glitch')?.textContent && document.fonts.check('800 1em "Funnel Display"');
+        if (nome?.width && comecou) window.__lugares.add(`${Math.round(nome.left)},${Math.round(nome.top)}`);
+        requestAnimationFrame(olhar);
+      };
+      requestAnimationFrame(olhar);
+    });
+    await chegar(page);
+    await expect(page.locator('.glitchando')).toHaveCount(0);
+    await expect(page.locator('#saudacao-glitch')).toHaveText(pt.saudacao);
+    expect(await page.evaluate(() => [...window.__lugares])).toHaveLength(1);
+  });
+});
+
+test('um endereço que não existe responde 404 e mostra o portfólio funcionando', async ({ page, erros }) => {
+  const resposta = await abrir(page, '/blog/antigo');
+  expect(resposta.status()).toBe(404);
+  await expect(page.locator('#cena canvas')).toBeVisible();
+  await expect(page.locator('#lista-projetos .alv-card')).toHaveCount(pt.projetos.length);
+  expect(erros.filter((e) => !/404/.test(e))).toEqual([]);
+  erros.length = 0; // o próprio 404 da página aparece no console
+});

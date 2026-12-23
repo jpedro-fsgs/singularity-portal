@@ -27,6 +27,29 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # um motor quebrado não esconde os outros
+      matrix:
+        motor: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.motor }}
+      - run: xvfb-run --auto-servernum npm run test:navegador -- --project=${{ matrix.motor }}
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: navegador-${{ matrix.motor }}
+          path: playwright-report/
+          retention-days: 14
+
   imagem:
     runs-on: ubuntu-latest
     steps:
