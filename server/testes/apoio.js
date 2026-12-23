@@ -12,7 +12,7 @@ export const ok = (conceito, rotulos = {}) => ({ status: 'ok', conceito, rotulos
 export function provedorFalso({ respostas = {}, gerar = () => CAIXA, vetores = null, custo = 0.0001, custoMaximo = 0.001 } = {}) {
   const chamadas = { normalizar: [], gerar: [], vetor: [] };
   return {
-    nome: 'falso', vetorModelo: vetores ? 'vetor-falso' : null, chamadas,
+    nome: 'falso', versao: 'v1', vetorModelo: vetores ? 'vetor-falso' : null, chamadas,
     custoMaximo: { normalizar: custoMaximo, gerar: custoMaximo, vetor: 0 },
     async normalizar(texto, _idioma) { chamadas.normalizar.push(texto); return { json: respostas[texto] ?? ok(texto.toLowerCase()), custo }; },
     async gerar(conceito) { chamadas.gerar.push(conceito); return { json: await gerar(conceito, chamadas.gerar.length), custo }; },

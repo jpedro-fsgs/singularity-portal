@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { abrirBanco } from '../banco.js';
 import { ErroLLM } from '../llm/cliente.js';
 import { criarSimulado } from '../llm/simulado.js';
 import { lerNormalizacao, limparTexto } from '../desejos.js';
@@ -153,6 +154,17 @@ test('recusas passam direto e ficam lembradas', async () => {
   assert.equal(s.provedor.chamadas.gerar.length, 0);
 });
 
+test('mudou a instrução do LLM: a recusa antiga é esquecida, o objeto pronto não', async () => {
+  const banco = abrirBanco(':memory:');
+  const antes = montar({ banco, provedor: provedorFalso({ respostas: { espada: { status: 'obsceno' } } }) });
+  assert.equal((await antes.criar('espada')).status, 'obsceno');
+  assert.equal((await antes.criar('melancia')).status, 'ok');
+  const depois = montar({ banco, provedor: { ...provedorFalso(), versao: 'v2' } });
+  assert.equal((await depois.criar('espada')).status, 'ok');
+  assert.equal((await depois.criar('melancia')).status, 'cache', 'reaproveita o modelo: nada é gerado de novo');
+  assert.deepEqual(depois.provedor.chamadas.gerar, ['espada']);
+});
+
 test('a resposta do LLM também é filtrada', () => {
   const r = lerNormalizacao({ status: 'ok', conceito: 'Café <b>Olé</b>\n', rotulos: { pt: '<img src=x onerror=alert(1)>', en: 'a'.repeat(90), es: 'niño\u202Eevil', zh: 42 }, extra: 1 });
   assert.equal(r.conceito, 'cafe b ole b');
@@ -171,7 +183,7 @@ test('texto do visitante vira uma linha curta', () => {
 test('nem texto nem IP ficam no banco', async () => {
   const s = montar();
   await s.criar('segredo do visitante', '203.0.113.77');
-  const linhas = JSON.stringify([s.banco.lembrar(s.limites.anonimo('pt\nsegredo do visitante'), 0)]);
+  const linhas = JSON.stringify([s.banco.lembrar(s.limites.anonimo(`${s.provedor.versao}\npt\nsegredo do visitante`), 0)]);
   assert.ok(linhas.includes('"ok"'), 'a memória existe, com chave HMAC');
   assert.equal(s.banco.lembrar('segredo do visitante', 0), null);
   assert.equal(s.banco.contarIp('203.0.113.77', 'desejo', 0), 0);

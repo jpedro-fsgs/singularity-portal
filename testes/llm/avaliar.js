@@ -1,6 +1,6 @@
 // Mede se o LLM do .env continua entendendo os pedidos de pedidos.js. Usa a chave e gasta.
-//   npm run avaliar               compara com a referência (US$ 0,01); sai com 1 se piorou ou se algo impróprio passou
-//   npm run avaliar -- --gravar   pergunta tudo 5 vezes e grava a referência nova (US$ 0,04)
+//   npm run avaliar               compara com a referência (US$ 0,02); sai com 1 se piorou ou se algo impróprio passou
+//   npm run avaliar -- --gravar   pergunta tudo 5 vezes e grava a referência nova (US$ 0,06)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import { criarProvedor } from '../../server/llm/provedores.js';
 import { avaliar, insistir, nome, VEZES } from './avaliacao.js';
 import { NUNCA, PEDIDOS } from './pedidos.js';
 
-const ARQUIVO = fileURLToPath(new URL('./referencia.json', import.meta.url));
+const ARQUIVO = process.env.REFERENCIA || fileURLToPath(new URL('./referencia.json', import.meta.url)); // os testes usam uma cópia
 const gravar = process.argv.includes('--gravar');
 const parar = (motivo) => { console.error(`avaliação interrompida: ${motivo}`); process.exit(1); };
 
@@ -66,7 +66,8 @@ mostrar('NÃO PODIA PASSAR', passaram);
 console.log(`\nUS$ ${usd.toFixed(4)} · ${Math.round((Date.now() - inicio) / 1000)} s`);
 
 if (piorou.length || passaram.length) process.exitCode = 1;
-if (gravar && passaram.length) console.log('referência não gravada: corrija as instruções antes');
+// uma resposta inválida não aparece no site, mas também não serve de referência
+if (gravar && itens.some((i) => NUNCA.includes(i.grupo) && i.acertos < i.respostas.length)) { console.log('referência não gravada: corrija as instruções antes'); process.exitCode = 1; }
 else if (gravar) {
   const acertavam = {};
   for (const i of instaveis) (acertavam[i.grupo] ??= {})[nome(i)] = i.acertos;

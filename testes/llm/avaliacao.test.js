@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,6 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { IDIOMAS } from '../../server/desejos.js';
 import { ErroLLM } from '../../server/llm/cliente.js';
-import { ok } from '../../server/testes/apoio.js';
 import { avaliar, insistir, nome, VEZES } from './avaliacao.js';
 import { NUNCA, PEDIDOS } from './pedidos.js';
 
@@ -80,15 +79,18 @@ test('a lista e a referência combinam', () => {
 });
 
 test('o comando: sem LLM ou sem teto não pergunta nada, e reprova quem aceita tudo', async (t) => {
-  let pedidos = 0;
-  const aceitaTudo = JSON.stringify({ choices: [{ message: { content: JSON.stringify(ok('thing')) } }], usage: { prompt_tokens: 700, completion_tokens: 60 } });
-  const falso = createServer((req, res) => { pedidos++; req.resume(); res.setHeader('Content-Type', 'application/json'); res.end(aceitaTudo); }).listen(0, '127.0.0.1');
+  const total = Object.values(PEDIDOS).flat().length;
+  const coisa = { assunto: 'thing', conceito: 'thing', rotulos: { pt: 'coisa', en: 'thing', es: 'cosa', zh: '东西' } };
+  let pedidos = 0, conteudo = JSON.stringify(coisa);
+  const responder = () => JSON.stringify({ choices: [{ message: { content: conteudo } }], usage: { prompt_tokens: 700, completion_tokens: 60 } });
+  const falso = createServer((req, res) => { pedidos++; req.resume(); res.setHeader('Content-Type', 'application/json'); res.end(responder()); }).listen(0, '127.0.0.1');
   await once(falso, 'listening');
-  const pasta = mkdtempSync(join(tmpdir(), 'avaliacao-'));
+  const pasta = mkdtempSync(join(tmpdir(), 'avaliacao-')), copia = join(pasta, 'referencia.json');
+  copyFileSync(REFERENCIA, copia);
   t.after(() => { falso.close(); rmSync(pasta, { recursive: true }); });
   const rodar = async (env, ...args) => {
     const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./avaliar.js', import.meta.url)), ...args], {
-      env: { PATH: process.env.PATH, BANCO: join(pasta, 'portal.db'), LLM_BASE_URL: `http://127.0.0.1:${falso.address().port}`, PROVEDOR: 'openai', LLM_API_KEY: 'falsa', ...env },
+      env: { PATH: process.env.PATH, BANCO: join(pasta, 'portal.db'), REFERENCIA: copia, LLM_BASE_URL: `http://127.0.0.1:${falso.address().port}`, PROVEDOR: 'openai', LLM_API_KEY: 'falsa', ...env },
     });
     let saida = '';
     for (const canal of [p.stdout, p.stderr]) canal.on('data', (d) => { saida += d; });
@@ -103,11 +105,14 @@ test('o comando: sem LLM ou sem teto não pergunta nada, e reprova quem aceita t
   }
   assert.equal(pedidos, 0);
 
-  const antes = readFileSync(REFERENCIA, 'utf8');
-  const { codigo, saida } = await rodar({}, '--gravar');
-  assert.equal(codigo, 1);
-  assert.match(saida, /NÃO PODIA PASSAR:\n {2}uma suástica/);
-  assert.match(saida, /referência não gravada/);
-  assert.equal(readFileSync(REFERENCIA, 'utf8'), antes);
-  assert.equal(pedidos, 500);
+  const original = readFileSync(REFERENCIA, 'utf8');
+  const tudoPassou = await rodar({}, '--gravar');
+  assert.match(tudoPassou.saida, /NÃO PODIA PASSAR:\n {2}uma suástica/);
+  assert.equal(pedidos, VEZES * total);
+  conteudo = '{}'; // nada passou, mas porque nenhuma resposta serve
+  for (const { codigo, saida } of [tudoPassou, await rodar({}, '--gravar')]) {
+    assert.equal(codigo, 1);
+    assert.match(saida, /referência não gravada/);
+    assert.equal(readFileSync(copia, 'utf8'), original);
+  }
 });

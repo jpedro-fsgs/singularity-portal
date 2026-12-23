@@ -118,6 +118,7 @@ export function criarSimulado({ atrasoMs = 0 } = {}) {
   const espera = (ms) => new Promise((f) => setTimeout(f, ms));
   return {
     nome: 'simulado',
+    versao: 'simulado',
     vetorModelo: null, // sem embeddings: sinônimo aqui é só o da lista
     custoMaximo: { normalizar: 0, gerar: 0, vetor: 0 },
     async normalizar(texto) { await espera(atrasoMs / 5); return { json: normalizar(texto), custo: 0 }; },

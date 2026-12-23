@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { criarApp } from '../app.js';
 import { abrirBanco } from '../banco.js';
 import { ErroDeConfig, lerConfig } from '../config.js';
+import { lerNormalizacao } from '../desejos.js';
 import { ErroLLM, criarCliente, lerJson } from '../llm/cliente.js';
+import { ASSUNTOS, FORMATO_NORMALIZAR } from '../llm/prompts.js';
+import { criarProvedor } from '../llm/provedores.js';
 import { montar, provedorFalso } from './apoio.js';
 
 const pasta = mkdtempSync(join(tmpdir(), 'portal-'));
@@ -177,6 +180,17 @@ test('cliente: repete em 5xx e 429, não em 4xx, e marca o que pode ter sido cob
   await assert.rejects(recusado.pedir(), (e) => e.status === 401 && !e.cobravel); assert.equal(recusado.pedidos.length, 1);
   await assert.rejects(cliente(new TypeError('rede'), new TypeError('rede')).pedir(), (e) => e.cobravel && !e.message.includes('sk-teste'));
   await assert.rejects(cliente(resposta(200, 'não é json')).pedir(), (e) => e.cobravel);
+});
+
+test('provedor: o LLM diz o assunto, e quem decide o que passa é o servidor', async () => {
+  const rotulos = { pt: 'coisa', en: 'thing', es: 'cosa', zh: '东西' };
+  const decidir = async (assunto) => {
+    const r = await criarProvedor(lerConfig({ LLM_API_KEY: 'k' }), { fetch: async () => resposta(200, chat(JSON.stringify({ assunto, conceito: 'thing', rotulos }))) }).normalizar('x', 'pt');
+    return lerNormalizacao(r.json)?.status ?? null;
+  };
+  for (const [assunto, esperado] of Object.entries({ thing: 'ok', weapon: 'ok', dark: 'ok', intimate: 'ok', vice: 'ok', gibberish: 'gibberish', meta: 'meta', sexual: 'obsceno', hate: 'obsceno', cruelty: 'obsceno', crime: 'obsceno', insult: 'obsceno' })) assert.equal(await decidir(assunto), esperado, assunto);
+  for (const fora of ['ok', 'constructor', 'toString', '', undefined]) assert.equal(await decidir(fora), null, `assunto fora da lista: ${fora}`);
+  assert.deepEqual(FORMATO_NORMALIZAR.json_schema.schema.properties.assunto.enum, Object.keys(ASSUNTOS));
 });
 
 test('cliente: vetores saem com norma 1 e na ordem certa', async () => {

@@ -48,7 +48,8 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
   }
 
   async function interpretar(texto, idioma) {
-    const chave = limites.anonimo(`${idioma}\n${chaveDoTexto(texto)}`); // "manga" muda de sentido com o idioma
+    // "manga" muda de sentido com o idioma, e a resposta muda com as instruções do LLM
+    const chave = limites.anonimo([provedor.versao, idioma, chaveDoTexto(texto)].join('\n'));
     const lembrado = banco.lembrar(chave, agora() - MEMORIA_MS);
     if (lembrado) return { ...lembrado, chave };
     const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar(texto, idioma))).json);
