@@ -9,10 +9,7 @@
 <link rel="icon" href="/src/alvorada/assets/favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="joão pedro gonçalves.">
 <meta property="og:image" content="/og/singularidade-escuro.svg">
-<script>
-  // Tema salvo antes de pintar, para não piscar. Sem escolha salva, segue o sistema.
-  try { const t = localStorage.getItem('sp:tema'); if (t === 'dia' || t === 'noite') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
-</script>
+<script src="/tema.js"></script>
 <script type="module" src="/src/main.js"></script>
 </head>
 <body>
@@ -30,7 +27,7 @@
 <main id="conteudo">
   <!-- 1ª tela: o sistema -->
   <section class="tela tela--sistema" id="sistema" aria-labelledby="saudacao">
-    <div class="sistema__texto">
+    <div class="sistema__texto" data-zona>
       <div class="alv-prompt"><span class="alv-prompt__usuario">jp@singularidade</span> :~$ <span class="alv-prompt__comando">whoami</span></div>
       <h1 class="alv-display-xl saudacao" id="saudacao">
         <span class="alv-sr-only" data-i18n="saudacaoCompleta"></span>
@@ -40,12 +37,12 @@
       <span class="alv-status sessao" id="status-sessao" hidden><span class="alv-status__ponto" aria-hidden="true"></span><span id="status-texto"></span></span>
       <button class="alv-btn alv-btn--texto carregar" id="carregar" type="button" hidden data-i18n="carregarMesmoAssim"></button>
     </div>
-    <a class="sistema__rolar alv-meta" href="#que-haja"><span data-i18n="rolar"></span> ↓</a>
+    <a class="sistema__rolar alv-meta" href="#que-haja" data-zona><span data-i18n="rolar"></span> ↓</a>
   </section>
 
   <!-- 2ª tela: "Que haja…" -->
   <section class="tela tela--criar" id="que-haja" aria-labelledby="desejo-rotulo">
-    <form class="criar" id="criar" novalidate>
+    <form class="criar" id="criar" data-zona novalidate>
       <div class="alv-campo criar__campo" id="criar-campo">
         <label class="alv-display-l criar__rotulo" id="desejo-rotulo" for="desejo"><span data-i18n="campo"></span><span class="alv-ponto">…</span></label>
         <div class="criar__linha">
@@ -59,7 +56,7 @@
       <button class="alv-btn alv-btn--texto criar__dispensar" id="dispensar" type="button" data-i18n="dispensar"></button>
     </form>
 
-    <div class="propaganda" id="propaganda" hidden>
+    <div class="propaganda" id="propaganda" data-zona hidden>
       <p class="alv-title propaganda__texto" id="propaganda-texto" tabindex="-1"></p>
       <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><a class="alv-btn alv-btn--primario" href="#contato"><span data-i18n="botaoContato"></span> →</a></span>
     </div>
@@ -106,7 +103,7 @@
   </div>
 </main>
 
-<nav class="alv-barra barra" aria-label="Seções" id="barra">
+<nav class="alv-barra barra" data-i18n-rotulo="secoesRotulo" id="barra">
   <a class="alv-barra__chip" href="#sistema">[jp]</a>
   <a class="alv-barra__janela" href="#sistema" data-janela="0"></a>
   <a class="alv-barra__janela" href="#que-haja" data-janela="1"></a>
@@ -114,7 +111,8 @@
   <a class="alv-barra__janela" href="#sobre" data-janela="3"></a>
   <a class="alv-barra__janela" href="#contato" data-janela="4"></a>
   <span class="alv-barra__local" data-i18n="local"></span>
-  <button class="alv-barra__janela barra__tema" id="tema" type="button"></button>
+  <button class="alv-barra__janela barra__controle" id="movimento" type="button"></button>
+  <button class="alv-barra__janela barra__controle" id="tema" type="button"></button>
 </nav>
 
 <dialog class="captcha alv-borda" id="captcha"></dialog>

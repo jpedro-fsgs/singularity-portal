@@ -1,6 +1,6 @@
 /* Singularity Portal — layout da página. Só tokens e componentes do Alvorada; nada de cor solta. */
 
-html { scroll-behavior: smooth; scroll-padding-bottom: 40px; }
+html { --barra: 40px; /* altura de .alv-barra */ scroll-behavior: smooth; scroll-padding-bottom: var(--barra); }
 body { min-height: 100vh; overflow-x: hidden; }
 [hidden] { display: none !important; } /* as classes do Alvorada definem display e venceriam o atributo */
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -12,8 +12,9 @@ body { min-height: 100vh; overflow-x: hidden; }
 .pular { position: fixed; top: var(--space-2); left: var(--space-2); z-index: 50; background-color: var(--fundo); transform: translateY(-200%); }
 .pular:focus-visible { transform: none; }
 
-/* ── fundo: cena 3D fixa atrás de tudo ─────────────────────────────── */
-.fundo { position: fixed; inset: 0; z-index: 0; background-color: var(--fundo); }
+/* ── fundo: cena 3D fixa atrás de tudo, até onde a barra começa ─────────
+   Se o canvas passar por baixo da barra opaca, o Chromium recorta também uma faixa igual no topo. */
+.fundo { position: fixed; inset: 0 0 var(--barra); z-index: 0; background-color: var(--fundo); }
 .fundo canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .fundo--leve { display: grid; place-items: center; overflow: hidden; }
 .fundo--leve[hidden] { display: none; }
@@ -31,13 +32,13 @@ body { min-height: 100vh; overflow-x: hidden; }
   -webkit-backdrop-filter: blur(calc(var(--nave) * 14px)) saturate(1.1);
   backdrop-filter: blur(calc(var(--nave) * 14px)) saturate(1.1);
 }
-.vidro__moldura { position: absolute; inset: var(--space-5) var(--space-5) calc(40px + var(--space-5)); }
+.vidro__moldura { position: absolute; inset: var(--space-5) var(--space-5) calc(var(--barra) + var(--space-5)); }
 .sem-blur .vidro { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: color-mix(in srgb, var(--fundo) 86%, transparent); }
 .modo-leve .vidro { background-color: color-mix(in srgb, var(--fundo) 80%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ── telas ────────────────────────────────────────────────────────── */
-main { position: relative; z-index: 2; padding-bottom: 40px; }
-.tela { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: var(--space-8) var(--space-8) calc(40px + var(--space-8)); }
+main { position: relative; z-index: 2; padding-bottom: var(--barra); }
+.tela { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: var(--space-8) var(--space-8) calc(var(--barra) + var(--space-8)); }
 
 /* 1ª tela */
 .tela--sistema { position: relative; justify-content: flex-end; }
@@ -46,7 +47,7 @@ main { position: relative; z-index: 2; padding-bottom: 40px; }
 .saudacao__glitch { display: inline; }
 .saudacao__glitch.glitchando { text-shadow: 2px 0 0 var(--acento), -2px 0 0 var(--sinal); }
 .sistema__tagline { color: var(--texto-2); max-width: 52ch; }
-.sistema__rolar { position: absolute; right: var(--space-8); bottom: calc(40px + var(--space-8)); color: var(--texto-3); text-decoration: none; }
+.sistema__rolar { position: absolute; right: var(--space-8); bottom: calc(var(--barra) + var(--space-8)); color: var(--texto-3); text-decoration: none; }
 .sistema__rolar:hover { color: var(--texto); }
 .carregar { padding-left: 0; }
 
@@ -84,8 +85,7 @@ main { position: relative; z-index: 2; padding-bottom: 40px; }
 
 /* ── barra de status fixa no pé, como no tmux ─────────────────────── */
 .barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
-.barra__tema { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.barra__tema::after { content: none; }
+.barra__controle { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 
 /* ── CAPTCHA ──────────────────────────────────────────────────────── */
 .captcha { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - var(--space-5) * 2)); max-height: calc(100vh - var(--space-6) * 2); padding: 0; border: 0; color: var(--texto); background-color: var(--superficie); box-shadow: var(--eco-forte); overflow: auto; }
@@ -136,15 +136,19 @@ main { position: relative; z-index: 2; padding-bottom: 40px; }
 .captcha__cursor { color: var(--sinal); margin-left: 2px; animation: piscar 1s steps(1) infinite; }
 @keyframes piscar { 50% { opacity: 0; } }
 
+/* ── tela em pé: texto embaixo, cena em cima ──────────────────────── */
+@media (orientation: portrait) { .tela--criar { justify-content: flex-end; } }
+
 /* ── celular ──────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
-  .tela { padding: var(--space-7) var(--space-4) calc(40px + var(--space-7)); }
+  .tela { padding: var(--space-7) var(--space-4) calc(var(--barra) + var(--space-7)); }
   .alv-display-xl { font-size: 48px; }
   .alv-display-l { font-size: 36px; }
-  .sistema__rolar { right: var(--space-4); bottom: calc(40px + var(--space-4)); }
+  .sistema__rolar { right: var(--space-4); bottom: calc(var(--barra) + var(--space-4)); }
   .criar__linha { flex-direction: column; }
+  .criar__linha > .alv-btn-moldura { align-self: flex-start; }
   .tela--nave { padding: 50vh var(--space-4) var(--space-7); }
   .nave__secao--sobre { flex-direction: column; align-items: flex-start; }
-  .vidro__moldura { inset: var(--space-3) var(--space-3) calc(40px + var(--space-3)); }
+  .vidro__moldura { inset: var(--space-3) var(--space-3) calc(var(--barra) + var(--space-3)); }
   .captcha__corpo { padding: var(--space-4); }
 }

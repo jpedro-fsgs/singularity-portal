@@ -1,8 +1,8 @@
 // Glitch multilíngue da saudação: passa por vários idiomas e se fixa no do visitante.
 import { GLITCH } from './i18n.js';
 
-export function glitch(alvo, final, { duracao = 1700, passo = 65 } = {}) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { alvo.textContent = final; return Promise.resolve(); }
+export function glitch(alvo, final, { duracao = 1700, passo = 65, parado = false } = {}) {
+  if (parado) { alvo.textContent = final; return Promise.resolve(); }
   alvo.classList.add('glitchando');
   const t0 = performance.now();
   return new Promise((resolver) => {

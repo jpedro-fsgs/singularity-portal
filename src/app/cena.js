@@ -2,7 +2,7 @@
 // singularidade carmesim com aura púrpura, sólidos só com arestas e vértices em órbita,
 // anéis finos e poeira estelar. Estende montarSingularidade() do Alvorada com o que o portal
 // precisa: objetos criados pelos visitantes, câmera que viaja até um objeto e o acompanha,
-// medição de desempenho e rebaixamento em degraus.
+// enquadramento que respeita o texto, pausa, medição de desempenho e rebaixamento em degraus.
 import * as THREE from 'three';
 import { temaAtual } from '../alvorada/js/alvorada.js';
 import { montarLinhas, verticesUnicos, validarGeometria } from './geometria.js';
@@ -10,12 +10,20 @@ import { LIMIARES, ehCelular } from './capacidade.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
 const rgba = (hex, a) => { const c = new THREE.Color(hex); return `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${a})`; };
-function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+/** Sorteio com semente: o mesmo id dá sempre a mesma órbita, em qualquer navegador. */
+function sorteio(id) {
+  let h = 2166136261;
+  for (const c of String(id)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); }
+  return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 
 const CAM_ABERTA = new THREE.Vector3(0, 2.6, 14);
 const MAX_OBJETOS = 100;
+const TAMANHO = 0.4;          // raio dos objetos dos visitantes
+const ATRAS_DO_TEXTO = 0.1;   // opacidade do que passa atrás do texto
 
-export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {}, aoLeve = () => {} } = {}) {
+export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoRebaixar = () => {}, aoLeve = () => {} } = {}) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', rotulo);
@@ -32,12 +40,14 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
   const alvoOlhar = new THREE.Vector3();
   camera.lookAt(alvoOlhar);
 
-  const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const parado = matchMedia('(prefers-reduced-motion: reduce)').matches; // a câmera salta em vez de viajar
+  let pausado = pausada; // órbitas congeladas pelo visitante
   let sujo = true;
 
   // Materiais por papel de cor, para trocar de tema sem reconstruir a cena.
   const papeis = { acento: [], sinal: [], grade: [], ponteEsc: [], texto3: [] };
-  const mat = (papel, m) => { papeis[papel].push(m); return m; };
+  let cores = null; // papel → cor do tema atual
+  const mat = (papel, m) => { papeis[papel].push(m); if (cores) m.color.set(cores[papel]); return m; };
   const linhaMat = (papel, extra = {}) => mat(papel, new THREE.LineBasicMaterial({ transparent: true, ...extra }));
   const pontoMat = (papel, size = 0.06) => mat(papel, new THREE.PointsMaterial({ size, transparent: true }));
   // vértices dos sólidos: tamanho fixo em pixels, para não virar quadrado grande quando a câmera chega perto
@@ -82,7 +92,7 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
     if (i === 1) octaPontos = pts;
     solido.add(pts);
     solido.position.x = raios[i]; pivo.add(solido); sistema.add(pivo);
-    orbitas.push({ pivo, solido, vel: 0.22 / Math.sqrt(raios[i]) * (i % 2 ? -1 : 1), fase: i * 1.7, escala: 1 });
+    orbitas.push({ pivo, solido, vel: 0.22 / Math.sqrt(raios[i]) * (i % 2 ? -1 : 1), fase: i * 1.7, escala: 1, visao: 1, tamanho: 0.42 });
   });
 
   // ── poeira estelar: 80% neutra, o resto acento, ~4% sinal ─────────────────
@@ -103,18 +113,18 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
     if (objetos.has(dados.id)) { if (sessao) marcarSessao(dados.id); return objetos.get(dados.id); }
     const valida = validarGeometria(dados.geometria);
     if (!valida) return null;
-    const h = hash(dados.id);
-    const r = 2.4 + (h % 1000) / 1000 * 5.6;           // 2.4 – 8.0
-    const tilt = [0.2 + ((h >> 10) % 100) / 100 * 0.5, (((h >> 17) % 100) / 100 - 0.5) * 0.7];
-    const sentido = (h >> 5) % 2 ? -1 : 1;
+    const acaso = sorteio(dados.id);
+    const r = Math.sqrt(2.4 ** 2 + acaso() * (8.6 ** 2 - 2.4 ** 2)); // 2,4 a 8,6, com a mesma densidade por área
+    const tilt = [0.1 + acaso() * 0.6, (acaso() - 0.5) * 0.8];
+    const sentido = acaso() < 0.5 ? -1 : 1;
     const pivo = new THREE.Group(); pivo.rotation.x = tilt[0]; pivo.rotation.z = tilt[1];
     const solido = new THREE.Group();
-    const linhasGeo = montarLinhas(THREE, valida, 0.42);
+    const linhasGeo = montarLinhas(THREE, valida, TAMANHO);
     const linhas = new THREE.LineSegments(linhasGeo, linhaMat('acento'));
     const pontos = new THREE.Points(verticesUnicos(THREE, linhasGeo), verticeMat('acento', 2.5));
     solido.add(linhas, pontos);
     solido.position.x = r; pivo.add(solido); sistema.add(pivo);
-    const o = { pivo, solido, vel: 0.22 / Math.sqrt(r) * sentido, fase: (h % 628) / 100, escala: surgir ? 0 : 1, raio: r, tilt, linhas, pontos, dados, anel: null };
+    const o = { pivo, solido, vel: 0.22 / Math.sqrt(r) * sentido, fase: acaso() * Math.PI * 2, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null };
     objetos.set(dados.id, o);
     orbitas.push(o);
     if (sessao) marcarSessao(dados.id);
@@ -123,7 +133,7 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
     return o;
   }
 
-  function trocarPapel(m, de, para) { papeis[de] = papeis[de].filter((x) => x !== m); papeis[para].push(m); }
+  function trocarPapel(m, de, para) { papeis[de] = papeis[de].filter((x) => x !== m); mat(para, m); }
 
   function marcarSessao(id) {
     if (idSessao && objetos.has(idSessao)) {
@@ -141,7 +151,7 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
     } else if (octaPontos && !papeis.sinal.includes(octaPontos.material)) {
       trocarPapel(octaPontos.material, 'acento', 'sinal');
     }
-    aplicarCores();
+    sujo = true;
   }
 
   function removerObjeto(id) {
@@ -170,6 +180,7 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
   function aplicarCores() {
     const dia = temaAtual() === 'dia';
     const C = { fundo: css('fundo'), marca: css('marca'), acento: css('acento'), sinal: css('sinal'), ponte: css('ponte'), grade: css('grade'), ponteEsc: css('ponte-escura'), texto3: css('texto-3') };
+    cores = C;
     scene.background = new THREE.Color(C.fundo);
     for (const [papel, lista] of Object.entries(papeis)) for (const m of lista) m.color.set(C[papel]);
     aura.material.map?.dispose();
@@ -190,25 +201,58 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
   mq.addEventListener('change', mqFn);
 
   // ── tamanho ──────────────────────────────────────────────────────────────
+  let largura = 1, altura = 1, recuo = 1;
   function tamanho() {
-    const w = box.clientWidth, h = box.clientHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    // em tela estreita, afasta a câmera para o sistema caber
-    camera.fov = w < h ? 58 : 42;
-    camera.updateProjectionMatrix();
+    largura = box.clientWidth || 1; altura = box.clientHeight || 1;
+    renderer.setSize(largura, altura, false);
+    camera.aspect = largura / altura;
+    camera.fov = largura < altura ? 58 : 42;
+    // em tela estreita, recua até as órbitas do meio caberem na largura
+    const pxPorUnidade = altura / 2 / (CAM_ABERTA.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    recuo = Math.max(1, pxPorUnidade / (largura / 2 / 4.8));
     sujo = true;
   }
   tamanho();
   const ro = new ResizeObserver(tamanho); ro.observe(box);
 
+  // ── enquadramento: o texto tem prioridade ────────────────────────────────
+  // zonas = retângulos de texto na tela, em px do canvas. O alvo da câmera fica no meio da maior área
+  // livre em volta do principal (o primeiro), e o que passa atrás de qualquer um deles esmaece.
+  let zonas = [];
+  const centro = new THREE.Vector2(0.5, 0.5), desejoCentro = new THREE.Vector2(0.5, 0.5); // fração da tela
+
+  function definirZonas(lista) {
+    zonas = lista;
+    const z = lista[0];
+    desejoCentro.set(0.5, 0.5);
+    if (z) {
+      if (largura - z.right > Math.max(z.top, altura - z.bottom) && largura >= altura) desejoCentro.x = 0.5 + 0.75 * ((z.right + largura) / 2 / largura - 0.5);
+      else desejoCentro.y = (z.top > altura - z.bottom ? z.top / 2 : (z.bottom + altura) / 2) / altura;
+      desejoCentro.x = clamp(desejoCentro.x, 0.2, 0.8); desejoCentro.y = clamp(desejoCentro.y, 0.2, 0.8);
+    }
+    sujo = true;
+  }
+
+  /** Quanto do objeto se vê: 1 longe do texto, ATRAS_DO_TEXTO quando encosta nele. */
+  function visaoDe(o) {
+    if (!zonas.length) return 1;
+    o.solido.getWorldPosition(tmp);
+    const distancia = tmp.distanceTo(camera.position);
+    tmp.project(camera);
+    if (tmp.z > 1) return 1; // atrás da câmera
+    const x = (tmp.x + 1) / 2 * largura, y = (1 - tmp.y) / 2 * altura;
+    const raio = o.tamanho * camera.projectionMatrix.elements[5] * altura / 2 / Math.max(distancia, 0.1);
+    let folga = Infinity;
+    for (const z of zonas) folga = Math.min(folga, Math.hypot(Math.max(z.left - x, 0, x - z.right), Math.max(z.top - y, 0, y - z.bottom)) - raio);
+    return ATRAS_DO_TEXTO + (1 - ATRAS_DO_TEXTO) * clamp(folga / 40);
+  }
+
   // ── câmera ───────────────────────────────────────────────────────────────
   let foco = null;       // objeto acompanhado, ou null para a visão aberta
   let nave = 0;          // 0 → 1: entrada na nave (3ª tela)
   let aproximar = 0;     // 0 → 1: 2ª tela, um pouco mais perto
-  const desejoPos = new THREE.Vector3(), desejoOlhar = new THREE.Vector3(), tmp = new THREE.Vector3(), radial = new THREE.Vector3(), lateral = new THREE.Vector3();
-  const CIMA = new THREE.Vector3(0, 1, 0);
-  let viajando = false;
+  const desejoPos = new THREE.Vector3(), desejoOlhar = new THREE.Vector3(), tmp = new THREE.Vector3(), radial = new THREE.Vector3();
+  let viajando = false, assentada = false;
 
   function focar(id) {
     foco = id ? objetos.get(id) || null : null;
@@ -223,24 +267,22 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
       if (radial.lengthSq() < 1e-4) radial.set(0, 0, 1);
       radial.normalize();
       desejoPos.copy(tmp).addScaledVector(radial, 3.2 + nave * 1.8).add({ x: 0, y: 0.9 + nave * 0.6, z: 0 });
-      // enquadra o objeto fora do centro (à direita no PC, em cima no celular), longe do texto
-      lateral.crossVectors(radial, CIMA).normalize();
-      if (camera.aspect >= 1) desejoOlhar.copy(tmp).addScaledVector(lateral, camera.aspect > 1.4 ? 0.9 : 0.5);
-      else desejoOlhar.copy(tmp).add({ x: 0, y: -0.9, z: 0 });
+      desejoOlhar.copy(tmp);
     } else {
       desejoPos.copy(CAM_ABERTA);
       desejoPos.x += Math.sin(t * 0.05) * 1.2;
-      desejoPos.multiplyScalar(1 - aproximar * 0.12 + nave * 0.25);
+      desejoPos.multiplyScalar(recuo * (1 - aproximar * 0.12 + nave * 0.25));
       desejoOlhar.set(0, 0, 0);
     }
-    if (parado) { camera.position.copy(desejoPos); alvoOlhar.copy(desejoOlhar); }
-    else {
-      const k = 1 - Math.exp(-dt * (viajando ? 1.4 : 3.5));
-      camera.position.lerp(desejoPos, k);
-      alvoOlhar.lerp(desejoOlhar, k);
-      if (viajando && camera.position.distanceTo(desejoPos) < 0.05) viajando = false;
-    }
+    const k = parado ? 1 : 1 - Math.exp(-dt * (viajando ? 1.4 : 3.5));
+    camera.position.lerp(desejoPos, k);
+    alvoOlhar.lerp(desejoOlhar, k);
+    centro.lerp(desejoCentro, k);
+    if (viajando && camera.position.distanceTo(desejoPos) < 0.05) viajando = false;
+    assentada = camera.position.distanceTo(desejoPos) < 0.002 && alvoOlhar.distanceTo(desejoOlhar) < 0.002 && centro.distanceTo(desejoCentro) < 0.0005;
     camera.lookAt(alvoOlhar);
+    camera.setViewOffset(largura, altura, (0.5 - centro.x) * largura, (0.5 - centro.y) * altura, largura, altura);
+    camera.updateMatrixWorld();
   }
 
   // ── desempenho: medição inicial e monitoramento em degraus ───────────────
@@ -281,7 +323,7 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
     raf = requestAnimationFrame(quadro);
     const dtMs = agora - ultimo; ultimo = agora;
     const dt = Math.min(relogio.getDelta(), 0.1);
-    if (!parado) tempo += dt;
+    if (!pausado) tempo += dt;
 
     if (medindo) {
       if (medindo.descartados < LIMIARES.descartar) medindo.descartados++;
@@ -293,18 +335,24 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
           const r = medindo.resolver; medindo = null; r(fps);
         }
       }
-    } else if (!parado) monitorar(dtMs);
+    } else if (!pausado) monitorar(dtMs);
 
-    if (parado && !sujo && !viajando) return;
+    if (pausado && !medindo && !sujo && assentada) return; // nada mudou: não gasta bateria redesenhando
+    sujo = false;
     for (const o of orbitas) {
       o.pivo.rotation.y = o.fase + tempo * o.vel;
       o.solido.rotation.x = tempo * 0.3; o.solido.rotation.y = tempo * 0.2;
-      if (o.escala < 1) { o.escala = parado ? 1 : Math.min(1, o.escala + dt * 0.8); const e = 1 - (1 - o.escala) ** 3; o.solido.scale.setScalar(e); }
+      if (o.escala < 1) { o.escala = parado ? 1 : Math.min(1, o.escala + dt * 0.8); o.solido.scale.setScalar(1 - (1 - o.escala) ** 3); sujo = true; }
     }
     halo.scale.setScalar(1.1 + Math.sin(tempo * 1.4) * 0.07);
     atualizarCamera(dt, tempo);
+    for (const o of orbitas) {
+      const visao = visaoDe(o);
+      if (Math.abs(visao - o.visao) < 0.004) o.visao = visao;
+      else { o.visao += (visao - o.visao) * (parado ? 1 : 1 - Math.exp(-dt * 6)); sujo = true; }
+      for (const parte of o.solido.children) parte.material.opacity = o.visao;
+    }
     renderer.render(scene, camera);
-    sujo = false;
   }
   raf = requestAnimationFrame(quadro);
 
@@ -322,6 +370,8 @@ export function criarCena(box, { rotulo, ajustes = false, aoRebaixar = () => {},
     temObjeto: (id) => objetos.has(id),
     ids: () => [...objetos.keys()],
     definirScroll(aprox, entradaNave) { aproximar = aprox; nave = entradaNave; sujo = true; },
+    definirZonas,
+    pausar(sim) { pausado = sim; sujo = true; },
     medirInicial,
     get degrau() { return degrau; },
     _debug: { scene, camera, renderer },

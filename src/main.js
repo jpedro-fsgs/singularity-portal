@@ -22,6 +22,7 @@ import { CONTATO, LINKS_PROJETOS } from './app/config.js';
 const $ = (s) => document.querySelector(s);
 const idioma = detectarIdioma();
 const t = textos(idioma);
+let cena = null; // só existe na versão completa
 
 // ── textos ───────────────────────────────────────────────────────────────
 document.documentElement.lang = t.htmlLang;
@@ -30,6 +31,8 @@ document.querySelectorAll('[data-i18n]').forEach((n) => {
   const k = n.dataset.i18n;
   n.textContent = k === 'saudacaoCompleta' ? `${t.saudacao} João Pedro${t.ponto}` : pegar(k);
 });
+document.querySelectorAll('[data-i18n-rotulo]').forEach((n) => n.setAttribute('aria-label', pegar(n.dataset.i18nRotulo)));
+$('meta[name="description"]').content = t.descricaoPagina;
 $('#desejo').placeholder = t.placeholder;
 document.querySelectorAll('[data-janela]').forEach((a) => { const i = Number(a.dataset.janela); a.textContent = `${i}:${t.nav[i]}`; });
 
@@ -79,15 +82,38 @@ botaoTema.addEventListener('click', () => {
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', rotularTema);
 rotularTema();
 
+// ── movimento: quem quiser pausa as órbitas (ou o vídeo da versão leve) ──
+const botaoMovimento = $('#movimento');
+let pausado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+try { const m = localStorage.getItem('sp:movimento'); if (m) pausado = m === 'pausado'; } catch { /* fica o padrão do sistema */ }
+function aplicarMovimento() {
+  botaoMovimento.textContent = t.movimento[pausado ? 'pausado' : 'ligado'];
+  cena?.pausar(pausado);
+}
+botaoMovimento.addEventListener('click', () => {
+  pausado = !pausado;
+  try { localStorage.setItem('sp:movimento', pausado ? 'pausado' : 'ligado'); } catch { /* segue sem lembrar */ }
+  aplicarMovimento();
+});
+
 // ── saudação com glitch ──────────────────────────────────────────────────
-const intro = glitch($('#saudacao-glitch'), t.saudacao);
+const intro = glitch($('#saudacao-glitch'), t.saudacao, { parado: pausado });
 
 // ── scroll: barra, aproximação da câmera e vidro da nave ─────────────────
 const janelas = [...document.querySelectorAll('[data-janela]')];
 const alvos = janelas.map((a) => document.querySelector(a.getAttribute('href')));
 const vidro = $('.vidro');
-let cena = null;
 let pendenteScroll = false;
+
+/** Retângulos do texto das duas primeiras telas que está à vista, do mais alto para o mais baixo. */
+const comZona = [...document.querySelectorAll('[data-zona]')];
+function zonasDeTexto() {
+  const fim = innerHeight - $('#barra').offsetHeight;
+  return comZona.map((bloco) => {
+    const r = [...bloco.children].map((f) => f.getBoundingClientRect()).filter((f) => f.width && f.height); // o bloco é mais largo que o texto
+    return { left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
+  }).filter((z) => z.bottom > z.top).sort((a, b) => (b.bottom - b.top) - (a.bottom - a.top));
+}
 function aoRolar() {
   if (pendenteScroll) return;
   pendenteScroll = true;
@@ -99,6 +125,7 @@ function aoRolar() {
     const nave = clamp(1 - ($('#projetos').getBoundingClientRect().top - h * 0.1) / (h * 0.7));
     vidro.style.setProperty('--nave', nave.toFixed(3));
     cena?.definirScroll(aprox, nave);
+    cena?.definirZonas(zonasDeTexto());
     // janela atual: a última seção cujo topo passou do meio da tela
     let atual = 0;
     alvos.forEach((s, i) => { if (s.getBoundingClientRect().top < h * 0.5) atual = i; });
@@ -107,6 +134,7 @@ function aoRolar() {
 }
 addEventListener('scroll', aoRolar, { passive: true });
 addEventListener('resize', aoRolar);
+{ const ro = new ResizeObserver(aoRolar); comZona.forEach((bloco) => ro.observe(bloco)); }
 aoRolar();
 
 // ── propaganda e estado do campo ─────────────────────────────────────────
@@ -147,6 +175,7 @@ function statusSessao(rotulo) {
 
 // ── modos: completa ou leve ──────────────────────────────────────────────
 let modo = 'completa';
+aplicarMovimento();
 
 function entrarModoLeve(motivo) {
   modo = 'leve';
@@ -176,6 +205,7 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
   cena = criarCena($('#cena'), {
     rotulo: t.cenaRotulo,
     ajustes,
+    pausada: pausado,
     aoRebaixar: (degrau) => { if (degrau >= 2) document.documentElement.classList.add('sem-blur'); },
     aoLeve: (fps) => { if (!forcado) { salvarResultado('leve', `monitor-${Math.round(fps)}fps`); entrarModoLeve('monitor'); } },
   });
@@ -192,20 +222,23 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
 }
 
 // ── universo e sessão ────────────────────────────────────────────────────
+let materializados = 0;
+
 async function sincronizarUniverso({ inicial = false } = {}) {
   if (!cena) return;
+  const antes = materializados;
   let lista;
   try { lista = await api.universo(); } catch { return; }
-  if (!cena || !lista) return;
-  const vivos = new Set(lista.map((o) => o.id));
+  if (!cena || antes !== materializados) return; // lista pedida antes do objeto novo: apagaria o que acabou de surgir
+  const vivos = new Map(lista.map((o) => [o.id, o]));
   cena.ids().forEach((id) => { if (!vivos.has(id)) cena.removerObjeto(id); });
   lista.forEach((o) => cena.adicionarObjeto(o, { surgir: !inicial }));
 
   const sessao = lerSessao();
-  if (sessao && vivos.has(sessao.id)) {
-    cena.marcarSessao(sessao.id);
-    if (inicial) { cena.focar(sessao.id); mostrarPropaganda('criado', { focar: false }); }
-    statusSessao(sessao.rotulo);
+  if (vivos.has(sessao)) {
+    cena.marcarSessao(sessao);
+    if (inicial) { cena.focar(sessao); mostrarPropaganda('criado', { focar: false }); }
+    statusSessao(vivos.get(sessao).rotulos[idioma]);
   } else if (sessao) {
     // objeto da sessão destruído: volta para a visão aberta e o campo reaparece
     limparSessao();
@@ -217,13 +250,14 @@ async function sincronizarUniverso({ inicial = false } = {}) {
 setInterval(() => { if (!document.hidden) sincronizarUniverso(); }, 60_000);
 
 function materializar(objeto, caso) {
+  materializados++;
   if (cena) {
     cena.adicionarObjeto(objeto, { sessao: true, surgir: true });
     cena.marcarSessao(objeto.id);
     cena.focar(objeto.id);
   }
-  gravarSessao(objeto);
-  statusSessao(objeto.rotulo);
+  gravarSessao(objeto.id);
+  statusSessao(objeto.rotulos[idioma]);
   mostrarPropaganda(caso);
 }
 
@@ -243,15 +277,12 @@ form.addEventListener('submit', async (ev) => {
   if (r.status === 'cache') { ocupado(false); materializar(r.objeto, 'cache'); return; } // cache hit pula o CAPTCHA
   if (r.status !== 'ok') { ocupado(false); mostrarPropaganda(r.status in t.propaganda ? r.status : 'gibberish'); return; }
 
-  const pronto = api.gerar(r.conceito, r.rotulo);
-  const captcha = abrirCaptcha({ dialogo: $('#captcha'), t, pronto, rotuloObjeto: r.rotulo });
-  let objeto;
-  try { objeto = await pronto; }
-  catch { await captcha; ocupado(false); erro(t.erroFalha); entrada.focus({ preventScroll: true }); return; }
-  await captcha;
+  const pronto = api.gerar(r.pedido);
+  const captcha = abrirCaptcha({ dialogo: $('#captcha'), t, pronto, rotuloObjeto: r.rotulos[idioma] });
+  const [resultado] = await Promise.allSettled([pronto, captcha]);
   ocupado(false);
-  if (!objeto) { erro(t.erroFalha); return; }
-  materializar(objeto, 'criado');
+  if (resultado.status === 'rejected') { erro(t.erroFalha); entrada.focus({ preventScroll: true }); return; }
+  materializar(resultado.value, 'criado');
 });
 
 // ── início ───────────────────────────────────────────────────────────────
