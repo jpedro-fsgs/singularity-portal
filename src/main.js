@@ -159,7 +159,12 @@ function mostrarPropaganda(caso, { focar = true } = {}) {
   propagandaTexto.textContent = t.propaganda[chave];
   form.hidden = true;
   propaganda.hidden = false;
-  if (focar) propagandaTexto.focus({ preventScroll: true });
+  if (focar) { propagandaTexto.focus({ preventScroll: true }); aVista(propaganda); }
+}
+/** Alinha a 2ª tela se o texto novo ficou cortado, mas só se o visitante ainda está por ali. */
+function aVista(bloco) {
+  const r = bloco.getBoundingClientRect();
+  if (janelaAtual < 2 && (r.top < 0 || r.bottom > innerHeight - barra.offsetHeight)) $('#que-haja').scrollIntoView({ behavior: pausado() ? 'instant' : 'smooth' });
 }
 function mostrarCampo() {
   propaganda.hidden = true;

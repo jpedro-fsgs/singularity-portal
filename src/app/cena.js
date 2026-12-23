@@ -66,7 +66,8 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     const linhas = new THREE.LineSegments(linhasGeo, linhaMat('acento'));
     const pontos = new THREE.Points(verticesUnicos(THREE, linhasGeo), verticeMat('acento', 2.5));
     const { pivo, solido } = palco.orbitar(r, tilt, linhas, pontos);
-    const o = { pivo, solido, vel: 0.22 / Math.sqrt(r) * sentido, fase: acaso() * Math.PI * 2, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null };
+    const fase = acaso() * Math.PI * 2, pose = [(acaso() - 0.5) * 0.5, (acaso() - 0.5) * 0.4];
+    const o = { pivo, solido, pose, fase, vel: 0.22 / Math.sqrt(r) * sentido, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null };
     objetos.set(dados.id, o);
     orbitas.push(o);
     if (sessao) marcarSessao(dados.id);
@@ -239,7 +240,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   }
 
   // ── laço ─────────────────────────────────────────────────────────────────
-  const relogio = new THREE.Clock();
+  const relogio = new THREE.Clock(), giro = new THREE.Quaternion(), angulos = new THREE.Euler();
   let raf = 0, tempo = 0, ultimo = performance.now(), ativo = true;
 
   function quadro(agora) {
@@ -264,7 +265,10 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     sujo = false;
     for (const o of orbitas) {
       o.pivo.rotation.y = o.fase + tempo * o.vel;
-      o.solido.rotation.x = tempo * 0.3; o.solido.rotation.y = tempo * 0.2;
+      if (o.pose) { // criado por alguém: em pé e girando como num mostruário, para dar para reconhecer
+        giro.setFromEuler(angulos.set(o.pose[0], o.fase + tempo * 0.35, o.pose[1]));
+        o.solido.quaternion.copy(o.pivo.quaternion).invert().multiply(giro);
+      } else o.solido.rotation.set(tempo * 0.3, tempo * 0.2, 0);
       if (o.escala < 1) { o.escala = parado ? 1 : Math.min(1, o.escala + dt * 0.8); o.solido.scale.setScalar(1 - (1 - o.escala) ** 3); sujo = true; }
     }
     palco.pulsar(tempo * 1.4);
