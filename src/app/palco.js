@@ -29,8 +29,9 @@ export function criarPalco({ acaso = Math.random } = {}) {
   const mat = (papel, m) => { papeis[papel].push(m); if (cores) m.color.set(cores[papel]); return m; };
   const largar = (m) => { for (const k in papeis) papeis[k] = papeis[k].filter((x) => x !== m); };
   const linhaMat = (papel, extra = {}) => mat(papel, new THREE.LineBasicMaterial({ transparent: true, ...extra }));
-  // vértices dos sólidos: tamanho fixo em pixels, para não virar quadrado grande quando a câmera chega perto
-  const verticeMat = (papel, px) => mat(papel, new THREE.PointsMaterial({ size: px * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true }));
+  // vértices dos sólidos: tamanho fixo em pixels de CSS, para não virar quadrado grande quando a câmera
+  // chega perto (o three.js já multiplica pela densidade da tela)
+  const verticeMat = (papel, px) => mat(papel, new THREE.PointsMaterial({ size: px, sizeAttenuation: false, transparent: true }));
 
   // ── singularidade ──
   const sprite = (tamanho) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, transparent: true })); s.scale.set(tamanho, tamanho, 1); return s; };

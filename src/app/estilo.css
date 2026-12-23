@@ -157,6 +157,6 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
   .criar__linha > .alv-btn-moldura { align-self: flex-start; }
   .tela--nave { padding: 50vh var(--space-4) var(--space-7); }
   .nave__secao--sobre { flex-direction: column; align-items: flex-start; }
-  .vidro__moldura { inset: var(--space-3) var(--space-3) calc(var(--barra) + var(--space-3)); }
+  .vidro__moldura { inset: var(--space-1) var(--space-1) calc(var(--barra) + var(--space-1)); }
   .captcha__corpo { padding: var(--space-4); }
 }

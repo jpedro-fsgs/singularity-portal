@@ -18,7 +18,7 @@ const naoAchei = () => { console.error(`"${conceito}" não está na lista. O con
 const acoes = {
   listar() {
     const modelos = banco.listarModelos();
-    console.table(Object.fromEntries(modelos.map((m) => [m.conceito, { 'em português': m.rotulos.pt ?? '', partes: m.partes, situação: m.bloqueado ? 'bloqueado' : m.emOrbita ? 'em órbita' : 'guardado', 'criado em': new Date(m.criadoEm).toISOString().slice(0, 16).replace('T', ' ') }])));
+    if (modelos.length) console.table(Object.fromEntries(modelos.map((m) => [m.conceito, { 'em português': m.rotulos.pt ?? '', partes: m.partes, situação: m.bloqueado ? 'bloqueado' : m.emOrbita ? 'em órbita' : 'guardado', 'criado em': new Date(m.criadoEm).toISOString().slice(0, 16).replace('T', ' ') }])));
     console.log(`${modelos.length} conceito${modelos.length === 1 ? '' : 's'}, ${modelos.filter((m) => m.emOrbita).length} em órbita`);
   },
   bloquear() { banco.bloquear(conceito, Date.now()); console.log(`"${conceito}" bloqueado e fora de órbita`); },

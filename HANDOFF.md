@@ -56,6 +56,7 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 - **O provedor simulado usa outro banco** (`dados/simulado.db`), para receita de mentira não virar cache de produção.
 - **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
 - **Three.js fixo na 0.160.0**, a versão com que a cena foi ajustada.
+- **Confira a cena em densidade 2** (`deviceScaleFactor: 2`). O three.js já multiplica o tamanho dos pontos pela densidade da tela; multiplicar de novo transformava os objetos em borrões nos celulares, e em densidade 1 nada aparecia.
 
 ## Para testar à mão
 
