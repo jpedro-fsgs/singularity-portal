@@ -1,6 +1,7 @@
 // CAPTCHA existencial = loading disfarçado.
 // Sorteia uma pergunta; qualquer resposta passa, com um comentário. Se a resposta vier antes do
 // modelo, entra a animação de espera. O diálogo fecha quando a resposta foi dada E o modelo ficou pronto.
+import { aplicarBorda } from '../alvorada/js/alvorada.js';
 import { TIPOS_CAPTCHA } from './i18n.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -145,6 +146,7 @@ export function abrirCaptcha({ dialogo, t, pronto, rotuloObjeto }) {
   const cabecalho = el('div', { class: 'alv-card__cabecalho' }, el('span', { text: '~/verificacao/zumbi-filosofico' }), el('span', { text: `[${indice + 1}/10]` }));
 
   dialogo.replaceChildren(cabecalho, form);
+  aplicarBorda(dialogo); // antes do primeiro foco: é ouvindo o foco que a moldura do campo se acende
   dialogo.setAttribute('aria-labelledby', 'captcha-titulo');
   if (pergunta) dialogo.setAttribute('aria-describedby', 'captcha-pergunta'); else dialogo.removeAttribute('aria-describedby');
 

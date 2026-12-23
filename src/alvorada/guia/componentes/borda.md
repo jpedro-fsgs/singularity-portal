@@ -18,6 +18,7 @@ aplicarBorda();               // prepara todos os .alv-borda da página
 - **Ação** (classe `alv-ativo`): o colchete superior esquerdo vira carmesim e percorre o perímetro em duas frentes, até fechar no canto inferior direito.
 - **Em paralelo:** hover e ação são camadas independentes. Se acontecem em sequência, as duas crescem ao mesmo tempo até se encontrarem.
 - **Recolhimento:** a ação recolhe de uma vez, em 0,14 s. Crescer devagar e recolher rápido deixa o clique com cara de resposta.
+- **Alto contraste do sistema** (`forced-colors`): o navegador apaga degradês, sombras e cores de fundo, e com eles o trilho e os colchetes. No lugar fica uma linha simples, que em ação engrossa na cor de destaque da pessoa. O foco vira um contorno em volta (`base.css`).
 
 ## Modos (`data-borda`)
 | Valor | Comportamento | Para |

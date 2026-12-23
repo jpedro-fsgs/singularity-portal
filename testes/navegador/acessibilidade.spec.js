@@ -70,10 +70,10 @@ test('só com o teclado: do atalho do topo ao objeto criado', async ({ page, bro
   await expect(page.locator('#propaganda a')).toBeFocused();
 });
 
-for (const tema of ['noite', 'dia']) {
-  test.describe(`foco visível, tema ${tema}`, () => {
+for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tema dia', 'dia', 'none'], ['alto contraste', 'noite', 'active']]) {
+  test.describe(`foco visível, ${nome}`, () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'compara fotos: um motor basta');
-    test.use({ tema, modo: 'leve', reducedMotion: 'reduce', viewport: { width: 1100, height: 760 } });
+    test.use({ tema, forcedColors, colorScheme: 'dark', modo: 'leve', reducedMotion: 'reduce', viewport: { width: 1100, height: 760 } });
     test('todo controle muda de aparência ao receber o foco', async ({ page }) => {
       await chegar(page);
       await page.locator('.leve__video').evaluate((v) => { v.style.visibility = 'hidden'; });
@@ -84,7 +84,8 @@ for (const tema of ['noite', 'dia']) {
         const alvo = await page.evaluate(() => {
           const e = document.activeElement;
           if (e === document.body) return null;
-          e.style.caretColor = 'transparent';
+          e.style.caretColor = 'transparent'; // o cursor de texto piscando não conta como foco à mostra
+          if (e.matches('input')) e.style.forcedColorAdjust = 'none'; // no alto contraste, a cor dele só vale assim
           e.scrollIntoView({ block: 'center', behavior: 'instant' });
           const r = (e.closest('.alv-borda:not(article)') ?? e).getBoundingClientRect(); // a moldura mostra o foco do que envolve
           return { nome: e.id || e.textContent.trim(), clip: { x: Math.max(0, r.left - 6), y: Math.max(0, r.top - 6), width: r.width + 12, height: r.height + 12 } };
@@ -101,6 +102,61 @@ for (const tema of ['noite', 'dia']) {
     });
   });
 }
+
+// ── alto contraste do sistema: o navegador apaga degradês, sombras e cores de fundo, e a Borda é feita deles ──
+test.describe('alto contraste', () => {
+  test.skip(({ browserName }) => browserName === 'webkit', 'o Safari não tem esse modo');
+  // o claro, que é o único que o Firefox simula; o escuro fica com o teste de foco, acima
+  test.use({ forcedColors: 'active', colorScheme: 'light', tema: 'dia', reducedMotion: 'reduce', provedor: async ({}, use) => { await use(provedorFalso({ gerar: nunca })); } });
+
+  test('campo, botões, cartões e CAPTCHA têm borda, e dá para ver a escolha e o foco', async ({ page }) => {
+    const foto = (alvo) => alvo.screenshot({ animations: 'disabled' });
+    const todosComBorda = async (seletor, quantos) => {
+      const molduras = await page.locator(seletor).filter({ visible: true }).all();
+      expect(molduras).toHaveLength(quantos);
+      for (const m of molduras) expect(await ladosComLinha(page, await foto(m)), await m.innerText()).toBe(4);
+    };
+    await chegar(page);
+    await todosComBorda('main .alv-borda', 7); // campo, criar, 4 cartões e contato
+    for (const [tipo, quantos] of [['qualia', 11], ['sonho', 5], ['morcego', 3], ['bonde', 2]]) { // com o diálogo e o botão
+      await sortear(page, tipo);
+      await desejar(page, 'farol');
+      await expect(page.locator('#captcha')).toBeVisible();
+      await todosComBorda('#captcha, #captcha .alv-borda', quantos);
+      if (tipo === 'qualia') {
+        const ladrilho = page.locator('.captcha__ladrilho').nth(4), solto = await foto(ladrilho);
+        await ladrilho.click();
+        expect((await foto(ladrilho)).equals(solto), 'ladrilho escolhido').toBe(false);
+      }
+      if (tipo === 'morcego') {
+        const { x, y, width } = await page.locator('#captcha .alv-campo__moldura').boundingBox();
+        const lado = () => page.screenshot({ clip: { x, y, width, height: 4 } }); // só a borda de cima: o cursor de texto pisca lá dentro
+        const comFoco = await lado();
+        await page.locator('#captcha textarea').blur();
+        expect((await lado()).equals(comFoco), 'campo que já abre com foco').toBe(false);
+      }
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#desejo-ajuda')).toHaveText(pt.erroFalha);
+    }
+  });
+});
+
+/** Em quantos dos 4 lados da foto corre uma linha que se destaca do que há dentro. */
+const ladosComLinha = (page, foto) => page.evaluate(async (src) => {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const { width: w, height: h } = img, tela = new OffscreenCanvas(w, h).getContext('2d');
+  tela.drawImage(img, 0, 0);
+  const { data } = tela.getImageData(0, 0, w, h);
+  const difere = (x, y, x2, y2) => [0, 1, 2].some((c) => Math.abs(data[(y * w + x) * 4 + c] - data[(y2 * w + x2) * 4 + c]) > 127);
+  const linha = (n, em) => [0, 1, 2].some((d) => Array.from({ length: n }, (_, i) => em(i, d)).filter(Boolean).length > n * 0.9);
+  const dentro = 7;
+  return [
+    linha(w, (i, d) => difere(i, d, i, dentro)), linha(w, (i, d) => difere(i, h - 1 - d, i, h - 1 - dentro)),
+    linha(h, (i, d) => difere(d, i, dentro, i)), linha(h, (i, d) => difere(w - 1 - d, i, w - 1 - dentro, i)),
+  ].filter(Boolean).length;
+}, `data:image/png;base64,${foto.toString('base64')}`);
 
 // ── contraste sobre a cena: o axe não enxerga o que está atrás do texto ──
 const universoCheio = async () => {

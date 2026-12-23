@@ -71,7 +71,7 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .propaganda { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-5); max-width: 760px; }
 .propaganda[hidden] { display: none; }
 .propaganda__texto { color: var(--texto); text-wrap: pretty; }
-.propaganda__texto:focus-visible { box-shadow: none; }
+.propaganda__texto:focus-visible { outline: none; box-shadow: none; }
 
 /* 3ª tela: a janela da nave */
 .tela--nave { display: flex; flex-direction: column; gap: var(--space-8); max-width: 1100px; margin: 0 auto; padding: 50vh var(--space-8) var(--space-8); }
@@ -148,6 +148,12 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .captcha__cursor { color: var(--sinal); margin-left: 2px; animation: piscar 1s steps(1) infinite; }
 @keyframes piscar { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .captcha__vagao, .captcha__haste { transition: none; } }
+@media (forced-colors: active) { /* alto contraste */
+  .vidro__moldura { display: none; } /* enfeite: em linha cheia, cruzaria o texto */
+  .captcha { border: 1px solid; }
+  .captcha__svg :is(.tr-acento, .tr-sinal, .tr-grade) { stroke: CanvasText; }
+  .captcha__svg :is(.pt-acento, .pt-sinal) { fill: CanvasText; }
+}
 
 /* ── tela em pé: texto embaixo, cena em cima ──────────────────────── */
 @media (orientation: portrait) { .tela--criar { justify-content: flex-end; } }

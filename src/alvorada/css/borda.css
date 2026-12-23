@@ -22,3 +22,9 @@
 .alv-borda.alv-ativo>.alv-ar{height:100%;transition-duration:var(--alv-d);transition-delay:var(--alv-d)}
 .alv-borda.alv-ativo>.alv-ab{width:100%;transition-duration:var(--alv-d);transition-delay:var(--alv-d)}
 @media (prefers-reduced-motion:reduce){.alv-borda>.alv-b{transition:none!important}}
+/* Alto contraste: o navegador apaga degradês e cores de fundo. Fica uma linha simples, grossa em ação; o foco é o contorno de base.css. */
+@media (forced-colors:active){
+.alv-borda>.alv-b{background:none}
+.alv-borda>.alv-ac{width:100%;height:100%;border:1px solid;opacity:1}
+.alv-borda.alv-ativo>.alv-ac{border:3px solid Highlight}
+}

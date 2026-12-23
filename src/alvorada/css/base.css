@@ -9,6 +9,7 @@ a { color: var(--acento); text-decoration-thickness: 1px; text-underline-offset:
 ::selection { background: var(--marca); color: var(--sobre-marca); }
 :focus-visible { outline: none; box-shadow: var(--foco); }
 .alv-borda:focus-visible, .alv-borda > :focus-visible { box-shadow: none; }  /* a Borda já mostra o foco, dela e do que ela envolve */
+@media (forced-colors: active) { :focus-visible { outline: 3px solid Highlight; outline-offset: 1px; } }  /* o alto contraste apaga sombras e a Borda */
 
 /* O ponto final carmesim: <h1>Projetos<span class="alv-ponto">.</span></h1> */
 .alv-ponto, .alv-sinal { color: var(--sinal); }
