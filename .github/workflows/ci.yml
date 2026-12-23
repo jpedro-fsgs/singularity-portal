@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 26] # a mínima aceita e a da imagem Docker
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t singularity-portal .
+      - name: Sobe com o provedor simulado e confere a API e o site
+        run: |
+          docker run -d --name portal --read-only --tmpfs /tmp -p 127.0.0.1:3000:3000 -e PROVEDOR=simulado singularity-portal
+          curl --retry 20 --retry-delay 1 --retry-all-errors -sf http://127.0.0.1:3000/api/saude
+          curl -sf http://127.0.0.1:3000/ | grep -q '<div class="fundo" id="cena">'
+          curl -sf -X POST http://127.0.0.1:3000/api/normalizar -H 'Content-Type: application/json' -d '{"texto":"uma melancia","idioma":"pt"}' | grep -q '"status":"ok"'
+      - if: failure()
+        run: docker logs portal
