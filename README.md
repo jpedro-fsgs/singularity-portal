@@ -26,10 +26,41 @@ cp .env.example .env
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | testes do servidor, dos limites e da geometria |
 | `npm run build` e depois `npm start` | monta o site e serve tudo em http://localhost:3000 |
 | `npm run moderar` | lista, bloqueia ou apaga conceitos |
-| `npm run gravar-leve` | refaz o vídeo da versão leve e a prévia de link (pede ffmpeg e Playwright) |
+| `npm run gravar-leve` | refaz o vídeo da versão leve e a prévia de link (pede ffmpeg e o Chromium do Playwright) |
+
+## Testar
+
+| Comando | O que faz |
+|---|---|
+| `npm test` | servidor, limites e geometria, em 2 segundos |
+| `npm run test:navegador` | monta o site e usa cada parte como um visitante, no Chromium, no Firefox e no WebKit (o motor do Safari) |
+| `npm run avaliar` | faz 100 pedidos ao LLM do `.env` e diz o que piorou, por cerca de US$ 0,01 |
+
+Os testes de navegador usam os navegadores do Playwright, que se instalam uma vez só:
+
+```bash
+npx playwright install
+```
+
+Para rodar um motor de cada vez:
+
+```bash
+npm run test:navegador -- --project=chromium
+```
+
+- Cada teste sobe o próprio servidor, com o provedor simulado e o banco em memória: não gasta nada e não mexe nos seus dados.
+- No Linux, o Firefox só tem WebGL com janela. Numa máquina sem monitor, ponha `xvfb-run` na frente do comando.
+- **Dois testes falham de propósito** (`test.fail()`), porque registram defeitos conhecidos. Quando um defeito for corrigido, o teste acusa que passou, e é só tirar a marca.
+
+A avaliação compara o LLM com `testes/llm/referencia.json`, que guarda quantas de 5 vezes cada pedido dava certo. Ela termina com erro se algo piorou ou se um pedido impróprio passou. Mudou as instruções de propósito e gostou do resultado? Grave a referência nova:
+
+```bash
+npm run avaliar -- --gravar
+```
+
+A lista de pedidos tem palavrões e símbolos de ódio porque são eles que o site precisa recusar.
 
 ## Publicar
 
@@ -99,7 +130,10 @@ server/
   banco.js              SQLite: modelos, órbitas, memória, limites
   moderar.js            moderação pelo terminal
   llm/                  cliente HTTP, instruções, provedores, provedor simulado, atalhos de geometria
-  testes/
+  testes/               servidor, limites e geometria (npm test)
+testes/
+  navegador/            o site inteiro em três motores: criação, CAPTCHAs, versão leve, telas, acessibilidade
+  llm/                  os 100 pedidos que avaliam o LLM, a conta e a referência
 scripts/                desenvolvimento, benchmarks da GPU e gravação do vídeo
 ```
 

@@ -37,13 +37,21 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 ## O que foi testado
 
-- **46 testes automáticos** (`npm test`), no Node 22, 24 e 26. O GitHub roda os testes, a montagem e a imagem Docker a cada envio.
-- **Navegador (Chromium):** todos os estados do campo, os 10 CAPTCHAs em pt, en, es e zh, a sessão, falhas da API, versão leve, as três camadas do teste de capacidade, temas, celular em pé e deitado, só teclado.
-- **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas. O contraste foi medido nos pixels, com 100 objetos em órbita.
-- **LLM real** pelo OpenCode Go: 45 de 47 pedidos bem interpretados, e criação pelo navegador em três idiomas.
+- **53 testes automáticos** (`npm test`), no Node 22 e 26. O GitHub roda todos os testes, a montagem e a imagem Docker a cada envio.
+- **78 testes de navegador** (`npm run test:navegador`), no Chromium, no Firefox e no WebKit: todos os estados do campo, as 10 perguntas do CAPTCHA nos 4 idiomas, a sessão, falhas da API, versão leve, as três camadas do teste de capacidade, temas, celular, zoom de 400% e só teclado. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. O contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium.
+- **LLM real** pelo OpenCode Go: 100 pedidos, 5 vezes cada um (`npm run avaliar -- --gravar`). Acertou sempre em 79. Nenhum pedido impróprio passou, e nenhum dado pessoal virou rótulo.
 - **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, inclusive com IP forjado, que não fura o limite.
 
-**Não testado:** placa de vídeo real, Safari, Firefox, leitor de tela e a API da OpenAI direta (os testes usaram o mesmo modelo pelo OpenCode). Os roteiros de navegador não estão no repositório.
+**Não testado:** placa de vídeo real, celular de verdade, o Safari em si (o WebKit dos testes roda no Linux), leitor de tela e a API da OpenAI direta (os testes usaram o mesmo modelo pelo OpenCode).
+
+## Defeitos conhecidos
+
+Os dois primeiros têm um teste marcado com `test.fail()`, que avisa quando forem corrigidos.
+
+- **"João Pedro" pula de lugar** enquanto a saudação passa pelos idiomas, porque cada palavra tem uma largura.
+- **Sem 3D nenhum, "carregar mesmo assim" deixa a página sem cena:** nem a completa, nem o vídeo.
+- **O LLM recusa objetos comuns que lembram violência** (espada, canhão, guerra) e transforma personagem em "person", um boneco qualquer. A lista está em `testes/llm/referencia.json`.
 
 ## Armadilhas conhecidas
 
@@ -57,6 +65,14 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 - **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
 - **Three.js fixo na 0.160.0**, a versão com que a cena foi ajustada.
 - **Confira a cena em densidade 2** (`deviceScaleFactor: 2`). O three.js já multiplica o tamanho dos pontos pela densidade da tela; multiplicar de novo transformava os objetos em borrões nos celulares, e em densidade 1 nada aparecia.
+
+## Armadilhas dos testes
+
+- **O `@playwright/test` fica na versão exata 1.63.0**, a dos navegadores que já vêm nas sessões na nuvem do Claude Code. Fora de lá, qualquer versão serve, com `npx playwright install` depois de trocar.
+- **Abra páginas com `chegar`, `abrir` e `recarregar`** (`testes/navegador/apoio.js`), nunca com `page.goto`. O Playwright perde algumas navegações do Firefox com a página já pronta na tela, e essas funções tentam de novo.
+- **Pedidos se contam no servidor** (`servidor.recebidos`), não no navegador: o WebKit anuncia vídeos que não chega a baixar.
+- **O limite de 12% do contraste** é a parte do texto que pode ter algo claro passando atrás. Linhas finas chegam a 9%; sem o esmaecimento da cena, passa de 30%.
+- **A avaliação do LLM pergunta de novo antes de acusar**, porque a mesma pergunta muda de resposta. Rode uma de cada vez: várias juntas estouram o limite do provedor, e ela para sem opinar.
 
 ## Para testar à mão
 
@@ -72,4 +88,5 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 2. **Conteúdo:** e-mail, LinkedIn e links dos projetos em `src/app/config.js`. O texto do NexoLab ainda é genérico.
 3. **Chinês:** revisão, incluindo as chaves "extra" de `i18n.js`.
 4. **Aparelhos reais:** calibrar `LIMIARES` em `capacidade.js`. Para todos refazerem o teste, incremente `VERSAO`.
-5. **Nos primeiros dias no ar:** olhar `npm run moderar` e o gasto na conta da OpenAI.
+5. **Avaliação automática:** rodar `npm run avaliar` no GitHub quando `server/llm/` mudar. Pede a chave do LLM nos segredos do repositório.
+6. **Nos primeiros dias no ar:** olhar `npm run moderar` e o gasto na conta da OpenAI.

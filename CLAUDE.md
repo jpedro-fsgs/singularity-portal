@@ -8,5 +8,5 @@ Interface feita com o design system **Alvorada**. Antes de criar ou alterar qual
 - Toda chamada paga ao LLM passa por `limites.reservar()`: é o que garante o teto diário.
 - CSP estrita: nada de `<script>`, `<style>` ou recurso de outro domínio.
 - Chave de API só no `.env` (fora do git).
-- Antes de enviar: `npm test` e `npm run build`. Mudou o visual da cena: `npm run gravar-leve`.
+- Antes de enviar: `npm test` e `npm run build`. Mudou a interface: `npm run test:navegador`. Mudou o visual da cena: `npm run gravar-leve`. Mudou as instruções ou o modelo do LLM: `npm run avaliar`.
 - `README.md` descreve como rodar e publicar, a estrutura, o contrato da API e as pendências. `HANDOFF.md` guarda as decisões, as armadilhas e o que ainda não foi testado.
