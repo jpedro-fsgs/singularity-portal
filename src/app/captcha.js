@@ -115,7 +115,7 @@ function montarInteracao(tipo, item, t, rotuloObjeto) {
         <g class="captcha__vagao"><rect x="-12" y="-10" width="24" height="16" class="tr-acento" fill="none"/><circle cx="-6" cy="8" r="3" class="tr-acento" fill="none"/><circle cx="6" cy="8" r="3" class="tr-acento" fill="none"/></g>
         <g class="captcha__alavanca"><line x1="120" y1="100" x2="120" y2="84" class="tr-acento"/><line class="captcha__haste tr-acento" x1="120" y1="100" x2="104" y2="88"/></g>`);
       const legenda = el('span', { class: 'alv-meta captcha__vagao-rotulo', text: rotuloObjeto });
-      const botao = el('button', { type: 'button', class: 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': 'acao', text: t.puxar });
+      const botao = el('button', { type: 'button', class: 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': 'acao' }, el('span', { text: t.puxar }));
       return el('div', { class: 'captcha__bonde' }, quadro, legenda, botao);
     }
   }
@@ -188,7 +188,7 @@ export function abrirCaptcha({ dialogo, t, pronto, rotuloObjeto }) {
       const botao = interacao.querySelector('button');
       botao.addEventListener('click', () => {
         interacao.classList.add('captcha__bonde--puxado');
-        botao.textContent = t.alavancaPuxada;
+        botao.querySelector('span').textContent = t.alavancaPuxada; // só o texto: a moldura mora dentro do botão
         setTimeout(responder, 900);
       });
     }

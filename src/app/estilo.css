@@ -83,13 +83,21 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 /* ── barra de status fixa no pé, como no tmux ─────────────────────── */
 .barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
 .barra__controle { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+/* com os dois controles, falta espaço antes do celular: a localização some e a barra rola */
+@media (max-width: 1060px) {
+  .barra { overflow-x: auto; scrollbar-width: none; }
+  .barra .alv-barra__local { display: none; }
+  #movimento { margin-left: auto; }
+}
 
 /* ── CAPTCHA ──────────────────────────────────────────────────────── */
-.captcha { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - var(--space-5) * 2)); max-height: calc(100vh - var(--space-6) * 2); padding: 0; border: 0; color: var(--texto); background-color: var(--superficie); box-shadow: var(--eco-forte); overflow: auto; }
+.captcha { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - var(--space-5) * 2)); max-height: calc(100vh - var(--space-4) * 2); padding: 0; border: 0; color: var(--texto); background-color: var(--superficie); box-shadow: var(--eco-forte); overflow: auto; }
 .captcha::backdrop { background-color: color-mix(in srgb, var(--fundo) 70%, transparent); }
 .captcha[open] { animation: captcha-entra .24s cubic-bezier(.3, .6, .3, 1); }
 @keyframes captcha-entra { from { opacity: 0; transform: translateY(8px); } }
-.captcha__corpo { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5) var(--space-5) var(--space-5); }
+.captcha .alv-card__cabecalho { white-space: nowrap; gap: var(--space-3); }
+.captcha .alv-card__cabecalho span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.captcha__corpo { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); }
 .captcha__pergunta { color: var(--texto-2); }
 .captcha__comentario { color: var(--texto); min-height: 1lh; }
 .captcha__comentario:empty { display: none; }
@@ -111,6 +119,7 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .captcha__grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
 .captcha__ladrilho { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2); background-color: var(--superficie-baixa); cursor: pointer; color: var(--texto-3); }
 .captcha__ladrilho[aria-pressed="true"] { color: var(--texto); }
+.captcha__ladrilho .captcha__svg { max-height: 10vh; } /* em tela baixa, o botão "verificar" continua à vista */
 
 .captcha__escolhas { display: flex; flex-direction: column; gap: var(--space-2); border: 0; margin: 0; padding: 0; }
 .captcha__opcao { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background-color: var(--superficie-baixa); cursor: pointer; }
@@ -137,10 +146,12 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 @media (orientation: portrait) { .tela--criar { justify-content: flex-end; } }
 
 /* ── celular ──────────────────────────────────────────────────────── */
-@media (max-width: 640px) {
-  .tela { padding: var(--space-7) var(--space-4) calc(var(--barra) + var(--space-7)); }
+@media (max-width: 640px), (max-height: 480px) { /* em pé ou deitado */
   .alv-display-xl { font-size: 48px; }
   .alv-display-l { font-size: 36px; }
+}
+@media (max-width: 640px) {
+  .tela { padding: var(--space-7) var(--space-4) calc(var(--barra) + var(--space-7)); }
   .sistema__rolar { right: var(--space-4); bottom: calc(var(--barra) + var(--space-4)); }
   .criar__linha { flex-direction: column; }
   .criar__linha > .alv-btn-moldura { align-self: flex-start; }

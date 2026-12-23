@@ -111,13 +111,13 @@ const intro = glitch($('#saudacao-glitch'), t.saudacao, { parado: pausado() });
 // ── scroll: barra, aproximação da câmera e vidro da nave ─────────────────
 const janelas = [...document.querySelectorAll('[data-janela]')];
 const alvos = janelas.map((a) => document.querySelector(a.getAttribute('href')));
-const vidro = $('.vidro');
-let pendenteScroll = false;
+const vidro = $('.vidro'), barra = $('#barra');
+let pendenteScroll = false, janelaAtual = 0;
 
 /** Retângulos do texto das duas primeiras telas que está à vista, do mais alto para o mais baixo. */
 const comZona = [...document.querySelectorAll('[data-zona]')];
 function zonasDeTexto() {
-  const fim = innerHeight - $('#barra').offsetHeight;
+  const fim = innerHeight - barra.offsetHeight;
   return comZona.map((bloco) => {
     const r = [...bloco.children].map((f) => f.getBoundingClientRect()).filter((f) => f.width && f.height); // o bloco é mais largo que o texto
     return { left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
@@ -139,6 +139,10 @@ function aoRolar() {
     let atual = 0;
     alvos.forEach((s, i) => { if (s.getBoundingClientRect().top < h * 0.5) atual = i; });
     janelas.forEach((a, i) => (i === atual ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    if (atual !== janelaAtual) { // no celular a barra rola: a janela atual fica sempre à vista
+      const a = janelas[janelaAtual = atual];
+      barra.scrollTo({ left: a.offsetLeft - (barra.clientWidth - a.offsetWidth) / 2, behavior: pausado() ? 'auto' : 'smooth' });
+    }
   });
 }
 addEventListener('scroll', aoRolar, { passive: true });
@@ -173,6 +177,8 @@ function erro(mensagem) {
   entrada.setAttribute('aria-invalid', mensagem ? 'true' : 'false');
   ajuda.textContent = mensagem || t.campoAjuda;
 }
+/** A API não respondeu: o texto fica no campo, pronto para tentar de novo. */
+function falhou() { ocupado(false); erro(t.erroFalha); entrada.focus({ preventScroll: true }); }
 entrada.addEventListener('input', () => { if (campo.classList.contains('alv-campo--erro')) erro(null); });
 $('#dispensar').addEventListener('click', () => mostrarPropaganda('dismiss'));
 
@@ -280,7 +286,7 @@ form.addEventListener('submit', async (ev) => {
   ocupado(true);
   let r;
   try { r = await api.normalizar(texto, idioma); }
-  catch { ocupado(false); erro(t.erroFalha); return; }
+  catch { falhou(); return; }
 
   if (r.status === 'cache') { ocupado(false); materializar(r.objeto, 'cache'); return; } // cache hit pula o CAPTCHA
   if (r.status !== 'ok') { ocupado(false); mostrarPropaganda(r.status in t.propaganda ? r.status : 'gibberish'); return; }
@@ -288,8 +294,8 @@ form.addEventListener('submit', async (ev) => {
   const pronto = api.gerar(r.pedido);
   const captcha = abrirCaptcha({ dialogo: $('#captcha'), t, pronto, rotuloObjeto: r.rotulos[idioma] });
   const [resultado] = await Promise.allSettled([pronto, captcha]);
+  if (resultado.status === 'rejected') { falhou(); return; }
   ocupado(false);
-  if (resultado.status === 'rejected') { erro(t.erroFalha); entrada.focus({ preventScroll: true }); return; }
   materializar(resultado.value, 'criado');
 });
 
