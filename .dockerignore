@@ -1,0 +1,14 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!public
+!scripts
+!server
+!src
+public/benchmarks
+server/testes
+src/alvorada/exemplos
+src/alvorada/guia
+**/.DS_Store

@@ -1,0 +1,29 @@
+# ── site: Vite monta dist/ ──
+FROM node:26-slim AS site
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY index.html vite.config.js ./
+COPY public ./public
+COPY scripts ./scripts
+COPY src ./src
+# Endereço público, para as prévias de link (ex.: https://exemplo.com)
+ARG URL_DO_SITE=
+ENV URL_DO_SITE=$URL_DO_SITE
+RUN npm run build
+
+# ── servidor: API e site na mesma porta, só com as dependências de produção ──
+FROM node:26-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force && mkdir dados && chown node:node dados
+COPY server ./server
+COPY src/app/geometria.js ./src/app/geometria.js
+COPY --from=site /app/dist ./dist
+USER node
+VOLUME /app/dados
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORTA || 3000}/api/saude`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "server/index.js"]

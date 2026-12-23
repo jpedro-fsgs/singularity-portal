@@ -1,0 +1,26 @@
+# cp .env.example .env, preencha LLM_API_KEY e rode: docker compose up -d --build
+services:
+  portal:
+    build:
+      context: .
+      args:
+        URL_DO_SITE: ${URL_DO_SITE:-}
+    image: singularity-portal
+    env_file: .env
+    # Só nesta máquina: quem fala com a internet é o proxy com HTTPS (Caddy, Nginx, Cloudflare Tunnel).
+    ports:
+      - "127.0.0.1:${PORTA_LOCAL:-3000}:3000"
+    volumes:
+      - dados:/app/dados # o banco: cache de modelos, universo e limites
+    environment:
+      PORTA: 3000
+      BANCO: dados/portal.db
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  dados:
