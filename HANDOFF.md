@@ -1,26 +1,12 @@
 # HANDOFF — Singularity Portal
 
-Estado em 10/12/2026. Branch `claude/funny-maxwell-l24ugl` (sem pull request aberto).
+Estado em 23/12/2026. Branch `claude/funny-maxwell-l24ugl` (sem pull request aberto).
 
 ## Em uma frase
 
-O front-end das três telas está pronto e funcionando contra um **backend simulado** no navegador. O backend real ainda não existe.
+A aplicação está completa, do campo "Que haja…" ao banco: falta só o que depende do dono (chave da OpenAI, links, revisão do chinês e teste em aparelhos reais).
 
-## Como rodar
-
-```bash
-npm install
-```
-
-```bash
-npm run dev
-```
-
-- `?lang=pt|en|es|zh` força o idioma.
-- O resultado do teste de hardware fica em `localStorage['sp:capacidade']`. Para forçar a versão completa sem passar pelo teste:
-  `localStorage.setItem('sp:capacidade', JSON.stringify({ versao: 1, modo: 'completa', motivo: 'forcado' }))`
-- Para recomeçar do zero: limpe o `localStorage` (`sp:universo`, `sp:cache`, `sp:criacoes`, `sp:tema`) e o cookie `sp_objeto`.
-- Em dev, `window.__cena` expõe a cena (`__cena._debug` tem `scene`, `camera` e `renderer`).
+Como rodar, publicar, moderar, a estrutura e o contrato da API estão no `README.md`. Aqui fica o que não se vê no código.
 
 ## Fontes da verdade
 
@@ -29,41 +15,60 @@ npm run dev
 | Conceito e decisões do produto | nota "Site de portfólio" (Obsidian), seção **Decisões** |
 | Textos e traduções | nota "Singularity Portal - textos" → `src/app/i18n.js` |
 | Regras visuais | `src/alvorada/CLAUDE.md`, `src/alvorada/guia/` |
-| Estrutura, contrato da API e pendências | `README.md` |
+| Variáveis de ambiente | `.env.example` |
 
-## O que está feito
+## Decisões tomadas depois das notas
 
-- **1ª tela:** cena three.js (singularidade + 5 sólidos do Alvorada + poeira), saudação com glitch multilíngue e status "em órbita · objeto" quando há sessão.
-- **2ª tela:** "Que haja…" com validação, dismiss e propaganda para todos os casos da nota: pós-criação A/B, cache, meta, gibberish, obsceno, dismiss, limite por IP, teto diário e versão leve.
-- **CAPTCHA:** as 10 perguntas, todas interativas (grades, checkbox, múltipla escolha, slider, texto livre, alavanca), mais a animação de espera. Cache hit pula o CAPTCHA.
-- **Objeto:** o JSON é validado (`geometria.js`) e vira uma geometria de linhas mesclada. Ele surge com animação, entra em órbita e a câmera viaja até ele e o acompanha. Só o objeto da sessão fica em `--sinal`.
-- **Sessão:** cookie de 7 dias. A cada 60 s o site sincroniza o universo; se o objeto da sessão sumiu, volta para a visão aberta e o campo reaparece.
-- **3ª tela:** vidro fosco que entra com o scroll, cards de projetos, sobre, stack e contato.
-- **Desempenho:** porteiro → `detect-gpu` (benchmarks servidos pelo próprio site) → medição durante a intro → monitoramento em degraus → versão leve, com o botão "carregar mesmo assim".
-- **i18n** completo em pt, en, es e zh-Hans. **Temas** Noite e Dia, com o botão na barra.
+- **Backend em Node + SQLite, num contêiner só.** Um processo, um arquivo de banco, sem fila nem Redis. Escolha do dono.
+- **O modelo é o `gpt-6-luna`.** A escolha inicial era o `gpt-5-mini`, mas o desligamento dele estava marcado para 11/12/2026 ([lista da OpenAI](https://developers.openai.com/api/docs/deprecations), consultada por busca, porque o endereço não abre do ambiente de desenvolvimento). O `gpt-6-luna` entende o pedido em cerca de 1 s e gera em 3 s. O substituto que a OpenAI indica para o `gpt-5-mini` é o `gpt-6.1-terra`, que não foi comparado: para experimentar, use `LLM_MODELO`, `PRECO_ENTRADA` e `PRECO_SAIDA`.
+- **OpenCode Go só para desenvolver.** Os [termos](https://opencode.ai/legal/terms-of-service) dizem "You will only use the Services for your own internal use". Produção usa `PROVEDOR=openai`.
+- **Contato só com o GitHub** por enquanto (`src/app/config.js`).
+- **Sinônimos com semelhança mínima de 0,86**, medida com vetores reais: junta traduções e sinônimos, separa vizinhos como *gato* e *cachorro*.
+- **O texto do visitante é dado, nunca instrução:** vai num JSON na mensagem do usuário, e a resposta passa por validação antes de virar qualquer coisa.
+- **O que os visitantes criam gira em pé.** Rolando em todos os eixos, um farol de cabeça para baixo não parecia um farol.
 
-## Testado (Chromium headless, sem GPU)
+## Mudanças no Alvorada (`src/alvorada/`)
 
-PC 1280×800 e 1000×900, Pixel 7, temas Noite e Dia, pt, en, es e zh. Criação de ponta a ponta, as 10 perguntas do CAPTCHA, recarga com sessão, versão leve (via `prefers-reduced-motion`) e gibberish. Nenhum erro no console. `npm run build` passa.
+Valem para o design system original também. Se ele for copiado por cima, é preciso refazer:
 
-**Não testado:** GPU real, Safari e Firefox, leitor de tela, desempenho real (o ambiente usa SwiftShader).
+1. `tokens/tokens.json` e `css/tokens.css`: `"Geist Sans"` em `--font-sans`, o nome que o pacote de fontes usa.
+2. `css/componentes.css`: `.alv-btn` com `background-color: transparent` no lugar de `background: none`, que apagava os colchetes do botão secundário.
+3. `css/base.css` e `css/borda.css`: a Borda mostra o foco do controle que ela envolve. Antes o anel era removido e nada aparecia no lugar, então o botão primário ficava sem foco visível para quem usa teclado.
+
+## O que foi testado
+
+- **45 testes automáticos** (`npm test`), no Node 22, 24 e 26. O GitHub roda os testes, a montagem e a imagem Docker a cada envio.
+- **Navegador (Chromium):** todos os estados do campo, os 10 CAPTCHAs em pt, en, es e zh, a sessão, falhas da API, versão leve, as três camadas do teste de capacidade, temas, celular em pé e deitado, só teclado.
+- **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas. O contraste foi medido nos pixels, com 100 objetos em órbita.
+- **LLM real** pelo OpenCode Go: 45 de 47 pedidos bem interpretados, e criação pelo navegador em três idiomas.
+- **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, inclusive com IP forjado, que não fura o limite.
+
+**Não testado:** placa de vídeo real, Safari, Firefox, leitor de tela e a API da OpenAI direta (os testes usaram o mesmo modelo pelo OpenCode). Os roteiros de navegador não estão no repositório.
 
 ## Armadilhas conhecidas
 
-- **A Borda define `position: relative`.** Ela sobrescreve o `position: fixed` do `<dialog>` modal e fazia a página rolar para o topo ao abrir o CAPTCHA. Isso já está corrigido em `.captcha` (`estilo.css`). Vale para qualquer novo overlay com `alv-borda`.
-- **As classes do Alvorada definem `display`** e vencem o atributo `hidden`. Por isso existe `[hidden] { display: none !important; }` em `estilo.css`.
-- **A faixa escura de 40 px no topo** que aparece em screenshots headless é um artefato do compositor do SwiftShader: o buffer WebGL tem conteúdo ali. Não é bug da página.
-- **O pacote de fontes chama a Geist de `"Geist Sans"`.** Adicionei esse nome em `--font-sans`, em `tokens.json` e `tokens.css`. Foi a única mudança no Alvorada.
-- **O focus dentro do diálogo** usa `preventScroll: true`. Manter assim.
+- **A cena termina onde a barra começa** (`.fundo { inset: 0 0 var(--barra) }`). Com o canvas passando por baixo da barra opaca, o Chromium deixa uma faixa de 40 px sem desenho no topo. A versão anterior deste arquivo tratava isso como artefato das capturas; era um efeito da própria página, e sumiu com essa mudança.
+- **A Borda define `position: relative`** e vence o `position: fixed` de um `<dialog>`. Vale para qualquer sobreposição com `alv-borda` (ver `.captcha`).
+- **A Borda guarda as camadas dentro do elemento.** Trocar o texto com `textContent` apaga a moldura: ponha o texto num `<span>` e troque o do `<span>`.
+- **As classes do Alvorada definem `display`** e vencem o atributo `hidden`. Por isso existe `[hidden] { display: none !important; }`.
+- **A CSP só aceita arquivos do próprio site:** nada de `<script>` ou `<style>` embutido, nem fonte em `data:`. O tema é aplicado antes da pintura por `public/tema.js`.
+- **`CONFIAR_PROXY` recusa `true` e números** de propósito: deixariam qualquer um forjar o IP e furar o limite.
+- **O provedor simulado usa outro banco** (`dados/simulado.db`), para receita de mentira não virar cache de produção.
+- **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
+- **Three.js fixo na 0.160.0**, a versão com que a cena foi ajustada.
 
-## Próximos passos (por prioridade)
+## Para testar à mão
 
-1. **Backend real**, seguindo o contrato do `README.md`: OpenAI mini para normalizar e gerar o JSON, `text-embedding-3-small` para dedup, validação do mesmo esquema de `geometria.js`, 3 criações/IP/hora, teto de US$ 2/dia, até 100 objetos e 7 dias de vida. Depois é só definir `VITE_API_URL`. `src/app/simulado.js` serve de referência de comportamento.
-2. **Conteúdo:** e-mail, LinkedIn e links dos projetos em `src/app/config.js`. Confirmar o texto do NexoLab, que hoje é genérico.
-3. **Revisão do chinês**, incluindo as chaves "extra" de `i18n.js`.
-4. **Calibrar os limiares** (`LIMIARES` em `capacidade.js`) em aparelhos reais. Para refazer o teste depois de mudar algo, incremente `VERSAO`.
-5. **Vídeo em loop** para a versão leve (hoje é o SVG estático) e og:image em PNG.
-6. Ajustes menores:
-   - no celular, o objeto seguido pode ficar sobre a saudação (enquadramento em `atualizarCamera`, `cena.js`);
-   - o caminho `~/verificacao/zumbi-filosofico` do CAPTCHA fica em português em todos os idiomas (escolha de voz, revisar);
-   - não há testes automatizados (os scripts Playwright usados ficaram fora do repositório).
+- `?lang=pt|en|es|zh` força o idioma.
+- Forçar a versão completa: `localStorage.setItem('sp:capacidade', JSON.stringify({ versao: 1, modo: 'completa', motivo: 'forcado' }))`. Com `modo: 'leve'`, a leve.
+- Recomeçar do zero: limpe o `localStorage` e o cookie `sp_objeto`.
+- Em `npm run dev`, `window.__cena` expõe a cena (`__cena._debug` tem `scene`, `camera` e `renderer`).
+- Nas sessões na nuvem do Claude Code, no ambiente `singularity-portal`, a chave do OpenCode é colocada pelo proxy: `NODE_USE_ENV_PROXY=1 PROVEDOR=opencode-go LLM_API_KEY=proxy-injected npm start`.
+
+## Próximos passos
+
+1. **Publicar:** chave da OpenAI, domínio e `docker compose up -d --build` (README, "Publicar").
+2. **Conteúdo:** e-mail, LinkedIn e links dos projetos em `src/app/config.js`. O texto do NexoLab ainda é genérico.
+3. **Chinês:** revisão, incluindo as chaves "extra" de `i18n.js`.
+4. **Aparelhos reais:** calibrar `LIMIARES` em `capacidade.js`. Para todos refazerem o teste, incremente `VERSAO`.
+5. **Nos primeiros dias no ar:** olhar `npm run moderar` e o gasto na conta da OpenAI.

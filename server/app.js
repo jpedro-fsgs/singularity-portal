@@ -44,7 +44,12 @@ export async function criarApp({ config, desejos, dist, logger = false }) {
     const doProvedor = erro.name === 'ErroLLM' || erro.name === 'FalhaNaCriacao';
     return resposta.code(doProvedor ? 502 : 500).send({ erro: doProvedor ? 'sem_resposta' : 'interno' });
   });
-  app.setNotFoundHandler((_req, resposta) => resposta.code(404).send({ erro: 'nao_encontrado' }));
+  const temSite = !!dist && existsSync(dist);
+  app.setNotFoundHandler((req, resposta) => {
+    resposta.code(404);
+    const visita = req.method === 'GET' && !req.url.startsWith('/api') && req.headers.accept?.includes('text/html');
+    return temSite && visita ? resposta.sendFile('index.html') : resposta.send({ erro: 'nao_encontrado' }); // endereço errado também cai no portfólio
+  });
 
   await app.register(compress, { threshold: 1024 });
 
@@ -73,7 +78,7 @@ export async function criarApp({ config, desejos, dist, logger = false }) {
     });
   }, { prefix: '/api' });
 
-  if (dist && existsSync(dist)) {
+  if (temSite) {
     await app.register(estatico, {
       root: dist,
       cacheControl: false,
