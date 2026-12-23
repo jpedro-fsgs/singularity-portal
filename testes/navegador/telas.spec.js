@@ -105,25 +105,30 @@ test.describe('resposta demorada', () => {
 // ── movimento e endereços ────────────────────────────────────────────────
 test.describe('saudação', () => {
   test.use({ movimento: 'ligado', modo: 'leve' });
-  // Lacuna conhecida: a saudação muda de largura a cada idioma e empurra o nome. Quando for corrigida,
-  // o Playwright acusa que o teste passou, e é só tirar o test.fail().
-  test('"João Pedro" fica parado enquanto a saudação passa pelos idiomas', async ({ page }) => {
-    test.fail();
-    await page.addInitScript(() => {
-      window.__lugares = new Set();
-      const olhar = () => {
-        const nome = document.querySelector('.saudacao__nome')?.getBoundingClientRect();
-        const comecou = document.querySelector('#saudacao-glitch')?.textContent && document.fonts.check('800 1em "Funnel Display"');
-        if (nome?.width && comecou) window.__lugares.add(`${Math.round(nome.left)},${Math.round(nome.top)}`);
+  for (const [idioma, width, height] of [['pt', 1280, 720], ['en', 390, 844]]) {
+    test(`"João Pedro" fica parado e inteiro enquanto a saudação passa pelos idiomas (${idioma}, ${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => {
+        window.__lugares = new Set(); window.__saudacoes = new Set();
+        const temFonte = () => [...document.fonts].some((f) => f.family.includes('Funnel Display') && f.weight === '800' && f.status === 'loaded'); // no WebKit, fonts.check() diz sim antes da hora
+        const olhar = () => {
+          const nome = document.querySelector('.saudacao__nome')?.getBoundingClientRect(), outra = document.querySelector('.saudacao__outra');
+          if (nome?.width && document.querySelector('#saudacao-glitch').textContent && temFonte()) {
+            window.__lugares.add([nome.left, nome.top, nome.width, nome.height].map(Math.round).join());
+            if (outra) window.__saudacoes.add(outra.textContent);
+          }
+          requestAnimationFrame(olhar);
+        };
         requestAnimationFrame(olhar);
-      };
-      requestAnimationFrame(olhar);
+      });
+      await chegar(page, `/?lang=${idioma}`);
+      await expect(page.locator('.glitchando')).toHaveCount(0);
+      await expect(page.locator('#saudacao-glitch')).toHaveText(textos(idioma).saudacao);
+      expect(await page.evaluate(() => window.__saudacoes.size), 'passou por outros idiomas').toBeGreaterThan(3);
+      expect(await page.evaluate(() => [...window.__lugares])).toHaveLength(1);
+      expect(await page.locator('.saudacao__nome').evaluate((e) => e.offsetHeight / parseFloat(getComputedStyle(e).lineHeight))).toBeLessThan(1.5);
     });
-    await chegar(page);
-    await expect(page.locator('.glitchando')).toHaveCount(0);
-    await expect(page.locator('#saudacao-glitch')).toHaveText(pt.saudacao);
-    expect(await page.evaluate(() => [...window.__lugares])).toHaveLength(1);
-  });
+  }
 });
 
 test('um endereço que não existe responde 404 e mostra o portfólio funcionando', async ({ page, erros }) => {

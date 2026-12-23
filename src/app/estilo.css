@@ -41,8 +41,11 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .tela--sistema { position: relative; justify-content: flex-end; }
 .sistema__texto { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); max-width: 900px; }
 .saudacao { text-wrap: balance; }
-.saudacao__glitch { display: inline; }
-.saudacao__glitch.glitchando { text-shadow: 2px 0 0 var(--acento), -2px 0 0 var(--sinal); }
+.saudacao__glitch { position: relative; display: inline-block; }
+.saudacao__glitch.glitchando { visibility: hidden; text-shadow: 2px 0 0 var(--acento), -2px 0 0 var(--sinal); }
+.saudacao__outra { visibility: visible; position: absolute; left: 0; top: 0; white-space: pre; }
+.saudacao__outra span { display: inline-block; transform-origin: left; }
+.saudacao__nome { display: inline-block; } /* se não couber ao lado da saudação, desce inteiro */
 .sistema__tagline { color: var(--texto-2); max-width: 52ch; }
 .sistema__rolar { position: absolute; right: var(--space-8); bottom: calc(var(--barra) + var(--space-8)); color: var(--texto-3); text-decoration: none; }
 .sistema__rolar:hover { color: var(--texto); }
