@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ErroLLM } from '../llm/cliente.js';
+import { criarSimulado } from '../llm/simulado.js';
+import { lerNormalizacao, limparTexto } from '../desejos.js';
+import { CAIXA, DIA, HORA, montar, ok, provedorFalso } from './apoio.js';
+
+test('cria, põe em órbita e reaproveita sem chamar o LLM de novo', async () => {
+  const s = montar();
+  const primeiro = await s.criar('Melancia');
+  assert.equal(primeiro.status, 'ok');
+  assert.deepEqual(s.vivos().map((o) => o.id), [primeiro.objeto.id]);
+  const segundo = await s.criar('  melancia!! ', '198.51.100.7'); // mesmo texto a menos de caixa e pontuação
+  assert.equal(segundo.status, 'cache');
+  assert.equal(segundo.objeto.id, primeiro.objeto.id, 'já existe no espaço: nada novo é criado');
+  assert.deepEqual([s.provedor.chamadas.normalizar.length, s.provedor.chamadas.gerar.length], [1, 1]);
+});
+
+test('objeto vencido some, mas o modelo volta do cache com outro id', async () => {
+  const s = montar();
+  const { objeto } = await s.criar('melancia');
+  s.relogio.t += 7 * DIA - 1; assert.equal(s.vivos().length, 1);
+  s.relogio.t += 1; assert.equal(s.vivos().length, 0);
+  const volta = await s.criar('melancia');
+  assert.equal(volta.status, 'cache');
+  assert.notEqual(volta.objeto.id, objeto.id);
+  assert.deepEqual(volta.objeto.geometria, objeto.geometria);
+  assert.equal(s.provedor.chamadas.gerar.length, 1);
+});
+
+test('no máximo 100 em órbita: sai o mais antigo', async () => {
+  const s = montar({ env: { CRIACOES_POR_HORA: '1000', DESEJOS_POR_HORA: '1000' } });
+  for (let i = 0; i < 103; i++) { s.relogio.t += 1000; await s.criar(`coisa ${i}`); }
+  const vivos = s.vivos().map((o) => o.conceito);
+  assert.equal(vivos.length, 100);
+  assert.deepEqual([vivos[0], vivos.at(-1)], ['coisa 3', 'coisa 102']);
+});
+
+test('sinônimo com vetor parecido usa o mesmo modelo e fica lembrado', async () => {
+  const provedor = provedorFalso({
+    respostas: { sofá: ok('sofa'), couch: ok('couch'), cadeira: ok('chair') },
+    vetores: (t) => (t.includes('sofa') ? [1, 0] : t.includes('couch') ? [0.95, Math.sqrt(1 - 0.95 ** 2)] : [0, 1]),
+  });
+  const s = montar({ provedor });
+  const sofa = await s.criar('sofá');
+  const couch = await s.criar('couch');
+  assert.equal(couch.status, 'cache'); assert.equal(couch.objeto.id, sofa.objeto.id);
+  await s.criar('couch');
+  assert.equal(provedor.chamadas.vetor.length, 2, 'na segunda vez não precisa de vetor');
+  assert.equal((await s.criar('cadeira')).status, 'ok');
+});
+
+test('sem embeddings a criação continua', async () => {
+  const provedor = provedorFalso({ vetores: () => { throw new ErroLLM('fora do ar'); } });
+  assert.equal((await montar({ provedor }).criar('melancia')).status, 'ok');
+});
+
+test('3 criações por IP por hora; cache não conta e a cota volta depois', async () => {
+  const s = montar();
+  for (const t of ['a1', 'b2', 'c3']) assert.equal((await s.criar(t)).status, 'ok');
+  assert.equal((await s.criar('d4')).status, 'limite_ip');
+  assert.equal((await s.criar('a1')).status, 'cache', 'passou do limite: o cache segue funcionando');
+  assert.equal((await s.criar('d4', '198.51.100.7')).status, 'ok', 'outro visitante não é afetado');
+  s.relogio.t += HORA + 1;
+  assert.equal((await s.criar('e5')).status, 'ok');
+});
+
+test('um /64 de IPv6 conta como um visitante', async () => {
+  const s = montar({ env: { CRIACOES_POR_HORA: '1' } });
+  assert.equal((await s.criar('a1', '2001:db8:1:2::1')).status, 'ok');
+  assert.equal((await s.criar('b2', '2001:db8:1:2:ffff::9')).status, 'limite_ip');
+  assert.equal((await s.criar('b2', '2001:db8:1:3::1')).status, 'ok');
+});
+
+test('muitos desejos por hora também param, antes de gastar', async () => {
+  const s = montar({ env: { DESEJOS_POR_HORA: '2' }, provedor: provedorFalso({ respostas: { x1: { status: 'gibberish' }, x2: { status: 'gibberish' } } }) });
+  await s.criar('x1'); await s.criar('x2');
+  assert.equal((await s.criar('x3')).status, 'limite_ip');
+  assert.equal(s.provedor.chamadas.normalizar.length, 2);
+});
+
+test('teto diário: para de gastar, mantém o cache e zera no dia seguinte', async () => {
+  const s = montar({ env: { TETO_DIARIO_USD: '0.0025' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  assert.equal((await s.criar('melancia')).status, 'ok'); // 0,002 gastos
+  assert.equal((await s.criar('foguete')).status, 'teto_diario');
+  assert.equal(s.provedor.chamadas.normalizar.length, 1, 'nem a normalização é chamada');
+  assert.equal((await s.criar('melancia')).status, 'cache');
+  s.relogio.t += DIA;
+  assert.equal((await s.criar('foguete')).status, 'ok');
+});
+
+test('pedidos simultâneos não furam o teto', async () => {
+  const s = montar({ env: { TETO_DIARIO_USD: '0.005' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  const r = await Promise.all(Array.from({ length: 20 }, (_, i) => s.criar(`coisa ${i}`, `203.0.113.${i}`).catch((e) => ({ status: e.name }))));
+  assert.ok(s.limites.gastoHoje() <= 0.005 + 1e-9, `gastou ${s.limites.gastoHoje()}`);
+  assert.ok(r.some((x) => x.status === 'teto_diario'));
+});
+
+test('dois visitantes pedindo a mesma coisa dividem uma geração', async () => {
+  const s = montar();
+  const [a, b] = await Promise.all([s.criar('dragão', '203.0.113.1'), s.criar('dragão', '203.0.113.2')]);
+  assert.equal(a.objeto.id, b.objeto.id);
+  assert.equal(s.provedor.chamadas.gerar.length, 1);
+  assert.equal(s.vivos().length, 1);
+});
+
+test('geometria inválida: tenta de novo uma vez', async () => {
+  const s = montar({ provedor: provedorFalso({ gerar: (_c, n) => (n === 1 ? { partes: [{ tipo: 'script', src: 'x' }] } : CAIXA) }) });
+  assert.equal((await s.criar('melancia')).status, 'ok');
+  assert.equal(s.provedor.chamadas.gerar.length, 2);
+});
+
+test('criação que falha não gasta a cota do visitante nem deixa rastro', async () => {
+  let quebrado = true;
+  const s = montar({ env: { CRIACOES_POR_HORA: '1' }, provedor: provedorFalso({ gerar: () => { if (quebrado) throw new ErroLLM('HTTP 500'); return CAIXA; } }) });
+  await assert.rejects(s.criar('melancia'), { name: 'ErroLLM' });
+  assert.equal(s.vivos().length, 0);
+  quebrado = false;
+  assert.equal((await s.criar('melancia')).status, 'ok');
+});
+
+test('chamada sem resposta conta o pior custo', async () => {
+  const s = montar({ provedor: provedorFalso({ custo: 0, custoMaximo: 0.01, gerar: () => { throw new ErroLLM('sem resposta', { cobravel: true }); } }) });
+  await assert.rejects(s.criar('melancia'));
+  assert.ok(Math.abs(s.limites.gastoHoje() - 0.01) < 1e-9);
+});
+
+test('recusas passam direto e ficam lembradas', async () => {
+  const s = montar({ provedor: provedorFalso({ respostas: { 'um emprego': { status: 'meta' }, asdf: { status: 'gibberish' }, xxx: { status: 'obsceno' } } }) });
+  for (const [t, status] of [['um emprego', 'meta'], ['asdf', 'gibberish'], ['xxx', 'obsceno'], ['xxx', 'obsceno']]) assert.deepEqual(await s.criar(t), { status });
+  assert.equal(s.provedor.chamadas.normalizar.length, 3);
+  assert.equal(s.provedor.chamadas.gerar.length, 0);
+});
+
+test('a resposta do LLM também é filtrada', () => {
+  const r = lerNormalizacao({ status: 'ok', conceito: 'Café <b>Olé</b>\n', rotulos: { pt: '<img src=x onerror=alert(1)>', en: 'a'.repeat(90), es: 'niño\u202Eevil', zh: 42 }, extra: 1 });
+  assert.equal(r.conceito, 'cafe b ole b');
+  assert.equal(r.rotulos.pt, 'img src x onerror alert 1');
+  assert.equal(r.rotulos.en.length, 40);
+  assert.equal(r.rotulos.es, 'niño evil');
+  assert.equal(r.rotulos['zh-Hans'], r.conceito);
+  for (const ruim of [null, {}, { status: 'hacked' }, { status: 'ok' }, { status: 'ok', conceito: '西瓜' }, { status: 'ok', conceito: "'-" }]) assert.equal(lerNormalizacao(ruim), null);
+});
+
+test('texto do visitante vira uma linha curta', () => {
+  assert.equal(limparTexto('  uma\n\tmelancia\u0000\u200b  '), 'uma melancia');
+  assert.equal(limparTexto('x'.repeat(500)).length, 120);
+});
+
+test('nem texto nem IP ficam no banco', async () => {
+  const s = montar();
+  await s.criar('segredo do visitante', '203.0.113.77');
+  const linhas = JSON.stringify([s.banco.lembrar(s.limites.anonimo('segredo do visitante'), 0)]);
+  assert.ok(linhas.includes('"ok"'), 'a memória existe, com chave HMAC');
+  assert.equal(s.banco.lembrar('segredo do visitante', 0), null);
+  assert.equal(s.banco.contarIp('203.0.113.77', 'desejo', 0), 0);
+});
+
+test('provedor simulado cobre os casos da página', async () => {
+  const s = montar({ provedor: criarSimulado(), env: { CRIACOES_POR_HORA: '9' } });
+  const casos = { 'uma melancia': 'ok', 'um carro vermelho com portas de madeira': 'ok', automóvel: 'cache', '汽车': 'cache', saudade: 'ok', 'um emprego pra mim': 'meta', asdfgh: 'gibberish', 'a nude': 'obsceno' };
+  for (const [texto, status] of Object.entries(casos)) assert.equal((await s.criar(texto)).status, status, texto);
+  assert.equal((await s.criar('melancia')).objeto.rotulos['zh-Hans'], '西瓜');
+});

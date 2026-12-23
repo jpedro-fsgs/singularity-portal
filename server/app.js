@@ -1,0 +1,89 @@
+// HTTP: a API em /api e o site pronto (dist/) na mesma origem, sem CORS.
+import Fastify, { LogController } from 'fastify';
+import compress from '@fastify/compress';
+import estatico from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { IDIOMAS } from './desejos.js';
+
+// Tudo é servido daqui: nada de script, fonte ou chamada para outro domínio.
+const CSP = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
+  "connect-src 'self'", "media-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
+
+const CABECALHOS = {
+  'Content-Security-Policy': CSP,
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+};
+
+const corpoNormalizar = {
+  type: 'object', required: ['texto', 'idioma'], additionalProperties: false,
+  properties: { texto: { type: 'string', minLength: 1, maxLength: 200 }, idioma: { type: 'string', enum: IDIOMAS } },
+};
+const corpoGerar = {
+  type: 'object', required: ['pedido'], additionalProperties: false,
+  properties: { pedido: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' } },
+};
+
+export async function criarApp({ config, desejos, dist, logger = false }) {
+  const app = Fastify({
+    logger,
+    trustProxy: config.confiarProxy,
+    bodyLimit: 2048,
+    logController: new LogController({ disableRequestLogging: true }), // o log padrão grava o IP de cada visitante
+  });
+
+  app.addHook('onSend', async (_req, resposta) => { for (const [k, v] of Object.entries(CABECALHOS)) resposta.header(k, v); });
+
+  app.setErrorHandler((erro, req, resposta) => {
+    if (erro.statusCode >= 400 && erro.statusCode < 500) return resposta.code(erro.statusCode).send({ erro: 'pedido_invalido' });
+    req.log.error({ erro: erro.message, nome: erro.name, rota: req.routeOptions?.url }, 'falha');
+    const doProvedor = erro.name === 'ErroLLM' || erro.name === 'FalhaNaCriacao';
+    return resposta.code(doProvedor ? 502 : 500).send({ erro: doProvedor ? 'sem_resposta' : 'interno' });
+  });
+  app.setNotFoundHandler((_req, resposta) => resposta.code(404).send({ erro: 'nao_encontrado' }));
+
+  await app.register(compress, { threshold: 1024 });
+
+  await app.register(async (api) => {
+    api.addHook('onRequest', async (_req, resposta) => { resposta.header('Cache-Control', 'no-store'); });
+
+    api.get('/saude', async () => ({ ok: true }));
+
+    api.get('/universo', async (req, resposta) => {
+      const { corpo, etag } = desejos.universo();
+      resposta.header('Cache-Control', 'no-cache').header('ETag', etag);
+      if (req.headers['if-none-match'] === etag) return resposta.code(304).send();
+      return resposta.type('application/json; charset=utf-8').send(corpo);
+    });
+
+    api.post('/normalizar', { schema: { body: corpoNormalizar } }, async (req) => {
+      const inicio = performance.now();
+      const r = await desejos.normalizar({ texto: req.body.texto, ip: req.ip });
+      req.log.info({ status: r.status, ms: Math.round(performance.now() - inicio) }, 'desejo'); // sem texto e sem IP
+      return r;
+    });
+
+    api.post('/gerar', { schema: { body: corpoGerar } }, async (req, resposta) => {
+      const objeto = await desejos.gerar(req.body.pedido);
+      return objeto ?? resposta.code(404).send({ erro: 'pedido_vencido' });
+    });
+  }, { prefix: '/api' });
+
+  if (dist && existsSync(dist)) {
+    await app.register(estatico, {
+      root: dist,
+      cacheControl: false,
+      setHeaders(resposta, caminho) {
+        const relativo = caminho.slice(dist.length).replaceAll('\\', '/');
+        const valor = relativo.startsWith('/assets/') ? 'public, max-age=31536000, immutable' // nome com hash
+          : relativo.endsWith('.html') ? 'no-cache' : 'public, max-age=86400';
+        resposta.header('Cache-Control', valor);
+      },
+    });
+  }
+  return app;
+}

@@ -1,6 +1,7 @@
 // JSON declarativo da geometria → uma única geometria de linhas mesclada.
-// Nada vindo do LLM é executado: só números e nomes de primitivas, validados e limitados aqui
-// (o servidor valida o mesmo esquema antes; esta é a segunda barreira).
+// Nada vindo do LLM é executado: só números e nomes de primitivas, validados e limitados aqui.
+// O servidor usa este mesmo validador antes de gravar; no navegador ele é a segunda barreira.
+// Por isso o módulo não importa o three.js: quem monta as linhas recebe THREE por parâmetro.
 //
 // Esquema:
 // { "partes": [ { "tipo": "caixa"|"esfera"|"cilindro"|"cone"|"toro"|"lathe"|"extrusao",
@@ -14,10 +15,12 @@
 //   extrusao: forma [[x,y], …] (3–32 pontos), profundidade
 
 export const MAX_PARTES = 30;
+export const MAX_ARESTAS = 1800; // por objeto: 100 objetos em órbita ainda cabem num quadro
 const TIPOS = new Set(['caixa', 'esfera', 'cilindro', 'cone', 'toro', 'lathe', 'extrusao']);
 
 const num = (v, min, max, padrao) => {
-  const n = Number(v);
+  // null, "", [] e true virariam 0 ou 1 em Number(): aqui contam como ausentes
+  const n = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? Number(v) : NaN;
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : padrao;
 };
 const vec = (v, min, max, padrao) => (Array.isArray(v) && v.length === 3 ? v.map((x, i) => num(x, min, max, padrao[i])) : padrao);
@@ -26,6 +29,34 @@ const pontos = (v, minN, maxN) => {
   const p = v.slice(0, maxN).filter((q) => Array.isArray(q) && q.length === 2).map(([a, b]) => [num(a, -5, 5, 0), num(b, -5, 5, 0)]);
   return p.length >= minN ? p : null;
 };
+
+const fatiasEsfera = (s) => Math.max(3, Math.round(s * 0.7));
+const fatiasToro = (s) => Math.max(3, Math.round(s / 2));
+
+/** Teto de arestas que a parte desenha (a EdgesGeometry pode esconder algumas). */
+export function arestasDaParte(p) {
+  const s = p.segmentos;
+  switch (p.tipo) {
+    case 'caixa': return 12;
+    case 'esfera': return s * (2 * fatiasEsfera(s) - 1);
+    case 'cilindro': return 3 * s;
+    case 'cone': return 2 * s;
+    case 'toro': return 2 * s * fatiasToro(s);
+    case 'lathe': return s * (2 * p.perfil.length - 1);
+    case 'extrusao': return 3 * p.forma.length;
+  }
+  return 0;
+}
+
+/** Acima do teto, reduz os segmentos de todas as partes redondas por igual. */
+function caberNoOrcamento(partes) {
+  const total = () => partes.reduce((n, p) => n + arestasDaParte(p), 0);
+  for (let i = 0; i < 6 && total() > MAX_ARESTAS; i++) {
+    const k = Math.min(0.95, Math.sqrt(MAX_ARESTAS / total()));
+    for (const p of partes) if (p.segmentos) p.segmentos = Math.max(p.tipo === 'esfera' ? 4 : 3, Math.floor(p.segmentos * k));
+  }
+  return partes;
+}
 
 /** Devolve uma cópia limpa e limitada, ou null se não sobrar nada utilizável. */
 export function validarGeometria(json) {
@@ -50,16 +81,16 @@ export function validarGeometria(json) {
     }
     partes.push(p);
   }
-  return partes.length ? { partes } : null;
+  return partes.length ? { partes: caberNoOrcamento(partes) } : null;
 }
 
 function geometriaDaParte(THREE, p) {
   switch (p.tipo) {
     case 'caixa': return new THREE.BoxGeometry(...p.dim);
-    case 'esfera': return new THREE.SphereGeometry(p.raio, p.segmentos, Math.max(3, Math.round(p.segmentos * 0.7)));
+    case 'esfera': return new THREE.SphereGeometry(p.raio, p.segmentos, fatiasEsfera(p.segmentos));
     case 'cilindro': return new THREE.CylinderGeometry(p.raioTopo, p.raioBase, p.altura, p.segmentos, 1);
     case 'cone': return new THREE.ConeGeometry(p.raio, p.altura, p.segmentos, 1);
-    case 'toro': return new THREE.TorusGeometry(p.raio, p.tubo, Math.max(3, Math.round(p.segmentos / 2)), p.segmentos);
+    case 'toro': return new THREE.TorusGeometry(p.raio, p.tubo, fatiasToro(p.segmentos), p.segmentos);
     case 'lathe': return new THREE.LatheGeometry(p.perfil.map(([r, y]) => new THREE.Vector2(r, y)), p.segmentos);
     case 'extrusao': {
       const forma = new THREE.Shape(p.forma.map(([x, y]) => new THREE.Vector2(x, y)));

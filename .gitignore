@@ -1,4 +1,8 @@
 node_modules/
 dist/
+dados/
 public/benchmarks/
+.env
+.env.*
+!.env.example
 .DS_Store
