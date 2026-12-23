@@ -57,6 +57,8 @@ const T = {
     foto: (n) => `foto ${n}`,
     agoraMenos: 'há 6 min',
     seuObjeto: 'seu objeto',
+    carregando: 'Carregando…',
+    sem3d: 'O 3D não abriu desta vez. Recarregue a página para tentar de novo.',
     emOrbita: 'em órbita',
     nav: ['sistema', 'que-haja', 'projetos', 'sobre', 'contato'],
     tema: { noite: 'tema: noite', dia: 'tema: dia' },
@@ -112,6 +114,8 @@ const T = {
     foto: (n) => `photo ${n}`,
     agoraMenos: '6 min ago',
     seuObjeto: 'your object',
+    carregando: 'Loading…',
+    sem3d: 'The 3D didn\'t open this time. Reload the page to try again.',
     emOrbita: 'in orbit',
     nav: ['system', 'let-there-be', 'projects', 'about', 'contact'],
     tema: { noite: 'theme: night', dia: 'theme: day' },
@@ -167,6 +171,8 @@ const T = {
     foto: (n) => `foto ${n}`,
     agoraMenos: 'hace 6 min',
     seuObjeto: 'tu objeto',
+    carregando: 'Cargando…',
+    sem3d: 'El 3D no se abrió esta vez. Recarga la página para intentarlo de nuevo.',
     emOrbita: 'en órbita',
     nav: ['sistema', 'hágase', 'proyectos', 'sobre-mí', 'contacto'],
     tema: { noite: 'tema: noche', dia: 'tema: día' },
@@ -222,6 +228,8 @@ const T = {
     foto: (n) => `照片 ${n}`,
     agoraMenos: '6 分钟前',
     seuObjeto: '你的物体',
+    carregando: '加载中…',
+    sem3d: '这次没能打开 3D。请刷新页面再试一次。',
     emOrbita: '在轨道上',
     nav: ['系统', '要有', '项目', '关于', '联系'],
     tema: { noite: '主题：夜', dia: '主题：日' },
@@ -325,6 +333,9 @@ const PROPAGANDA = {
     limite_ip: 'Até Deus descansou no sétimo dia. Volte em uma hora, ou fale comigo agora.',
     teto_diario: 'O universo bateu a cota de criação de hoje. Eu não tenho cota.',
     leve: 'Seu aparelho pediu descanso. Para ver o universo completo, abra num PC. Enquanto isso: eu faço coisas que rodam em qualquer lugar.',
+    levePc: 'Seu computador pediu descanso. O universo completo precisa de uma máquina mais forte. Enquanto isso: eu faço coisas que rodam em qualquer lugar.', // extra
+    leveSem3d: 'Este navegador não abriu o 3D. Para ver o universo completo, tente outro. Enquanto isso: eu faço coisas que rodam em qualquer lugar.', // extra
+    leveDados: 'Seu aparelho está economizando dados. Para ver o universo completo, use "Carregar mesmo assim", no começo da página. Enquanto isso: eu faço coisas que rodam em qualquer lugar.', // extra
   },
   en: {
     criadoA: 'And it was so. Imagine what I can create with a real brief.',
@@ -337,6 +348,9 @@ const PROPAGANDA = {
     limite_ip: 'Even God rested on the seventh day. Come back in an hour, or talk to me now.',
     teto_diario: 'The universe has hit today\'s creation quota. I don\'t have one.',
     leve: 'Your device asked for a break. To see the full universe, open this on a PC. Meanwhile: I build things that run anywhere.',
+    levePc: 'Your computer asked for a break. The full universe needs a stronger machine. Meanwhile: I build things that run anywhere.', // extra
+    leveSem3d: 'This browser couldn\'t open the 3D. To see the full universe, try another one. Meanwhile: I build things that run anywhere.', // extra
+    leveDados: 'Your device is saving data. To see the full universe, use "Load anyway" at the top of the page. Meanwhile: I build things that run anywhere.', // extra
   },
   es: {
     criadoA: 'Y fue así. Imagina lo que puedo crear con un brief de verdad.',
@@ -349,6 +363,9 @@ const PROPAGANDA = {
     limite_ip: 'Hasta Dios descansó el séptimo día. Vuelve en una hora, o háblame ahora.',
     teto_diario: 'El universo agotó su cuota de creación de hoy. Yo no tengo cuota.',
     leve: 'Tu dispositivo pidió un descanso. Para ver el universo completo, ábrelo en una computadora. Mientras tanto: hago cosas que funcionan en cualquier lugar.',
+    levePc: 'Tu computadora pidió un descanso. El universo completo necesita una máquina más potente. Mientras tanto: hago cosas que funcionan en cualquier lugar.', // extra
+    leveSem3d: 'Este navegador no pudo abrir el 3D. Para ver el universo completo, prueba con otro. Mientras tanto: hago cosas que funcionan en cualquier lugar.', // extra
+    leveDados: 'Tu dispositivo está ahorrando datos. Para ver el universo completo, usa "Cargar de todos modos", al principio de la página. Mientras tanto: hago cosas que funcionan en cualquier lugar.', // extra
   },
   'zh-Hans': {
     criadoA: '事就这样成了。想象一下，给我一份真正的需求，我能创造什么。',
@@ -361,6 +378,9 @@ const PROPAGANDA = {
     limite_ip: '连上帝第七天都要安息。一小时后再来，或者现在就联系我。',
     teto_diario: '宇宙今天的创造额度用完了。我可没有额度。',
     leve: '你的设备想休息一下。想看完整的宇宙，请用电脑打开。与此同时：我做的东西在哪儿都能运行。',
+    levePc: '你的电脑想休息一下。完整的宇宙需要更强的机器。与此同时：我做的东西在哪儿都能运行。', // extra
+    leveSem3d: '这个浏览器打不开 3D。想看完整的宇宙，请换一个浏览器。与此同时：我做的东西在哪儿都能运行。', // extra
+    leveDados: '你的设备正在节省流量。想看完整的宇宙，请点页面开头的"仍然加载"。与此同时：我做的东西在哪儿都能运行。', // extra
   },
 };
 

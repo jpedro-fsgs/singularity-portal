@@ -13,10 +13,10 @@ export const pt = textos('pt');
 const dist = fileURLToPath(new URL('../../dist', import.meta.url));
 
 /** O que o navegador já teria guardado de uma visita anterior. Só preenche o que falta: recarregar não desfaz nada. */
-const lembrancas = ({ modo, tema, movimento }) => {
+const lembrancas = ({ modo, motivo, tema, movimento }) => {
   if (location.protocol !== 'http:') return; // a página em branco de antes do site não tem localStorage
   const guardar = (chave, valor) => { if (valor && localStorage.getItem(chave) === null) localStorage.setItem(chave, valor); };
-  guardar('sp:capacidade', modo && JSON.stringify({ versao: 1, modo, motivo: 'forcado', em: 1 }));
+  guardar('sp:capacidade', modo && JSON.stringify({ versao: 1, modo, motivo, em: 1 }));
   guardar('sp:tema', tema);
   guardar('sp:movimento', movimento);
 };
@@ -24,6 +24,7 @@ const lembrancas = ({ modo, tema, movimento }) => {
 export const test = base.extend({
   // o que cada teste pode trocar com test.use({ … })
   modo: ['completa', { option: true }],     // 'completa', 'leve' ou null: o teste de capacidade decide
+  motivo: ['forcado', { option: true }],    // por que ficou nesse modo: 'forcado' vence tudo (ver src/app/capacidade.js)
   tema: ['noite', { option: true }],
   movimento: ['pausado', { option: true }], // parada, a cena quase não ocupa o processador
   env: [{}, { option: true }],              // variáveis do servidor, como no .env
@@ -45,12 +46,12 @@ export const test = base.extend({
   /** Erros de JavaScript, violações da CSP e arquivos que faltaram. No fim do teste, precisa estar vazio. */
   erros: async ({}, use) => { await use([]); },
   /** Outro visitante, com outro navegador e o mesmo servidor. */
-  visitante: async ({ browser, modo, tema, movimento, erros }, use) => {
+  visitante: async ({ browser, modo, motivo, tema, movimento, erros }, use) => {
     const abertos = [];
     await use(async (opcoes = {}) => {
       const c = await browser.newContext(opcoes);
       abertos.push(c);
-      await preparar(c, { modo, tema, movimento }, erros);
+      await preparar(c, { modo, motivo, tema, movimento }, erros);
       return c.newPage();
     });
     for (const c of abertos) {
@@ -58,8 +59,8 @@ export const test = base.extend({
       await c.close();
     }
   },
-  context: async ({ context, modo, tema, movimento, erros }, use, teste) => {
-    await preparar(context, { modo, tema, movimento }, erros);
+  context: async ({ context, modo, motivo, tema, movimento, erros }, use, teste) => {
+    await preparar(context, { modo, motivo, tema, movimento }, erros);
     await use(context);
     if (teste.status === 'passed') expect(erros, 'console limpo').toEqual([]); // se já falhou, o motivo é outro
   },

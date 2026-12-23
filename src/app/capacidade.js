@@ -1,5 +1,5 @@
 // Teste de capacidade invisível, em 3 camadas (ver nota "Dispositivos lentos").
-// 1. porteiro: preferências e WebGL2 (<5 ms) · 2. tier da GPU (detect-gpu) · 3. medição real durante a intro (em cena.js).
+// 1. porteiro: economia de dados e WebGL2 (<5 ms) · 2. tier da GPU (detect-gpu) · 3. medição real durante a intro (em cena.js).
 // O resultado vai para o localStorage: o teste completo roda só na primeira visita.
 
 const CHAVE = 'sp:capacidade';
@@ -16,14 +16,7 @@ export function salvarResultado(modo, motivo) {
   try { localStorage.setItem(CHAVE, JSON.stringify({ versao: VERSAO, modo, motivo, em: Date.now() })); } catch { /* sem storage: testa de novo na próxima */ }
 }
 
-/** Camada 1a: o que o visitante pediu ao aparelho. Vale na hora e nunca fica salvo, porque ele pode mudar. */
-function preferencia() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 'reduced-motion';
-  if (navigator.connection?.saveData) return 'save-data';
-  return null;
-}
-
-/** Camada 1b: tem WebGL2 de verdade, sem emulação por software? */
+/** Camada 1: tem WebGL2 de verdade, sem emulação por software? */
 function temWebGL2() {
   try {
     const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
@@ -45,8 +38,8 @@ export async function tierDaGpu(limiteMs = 1500) {
 /** Decide o modo inicial. 'completa' | 'leve', com um ajuste para tier 2. */
 export async function decidirModo() {
   const salvo = resultadoSalvo();
-  const prefere = salvo?.motivo === 'forcado' ? null : preferencia(); // "carregar mesmo assim" vence a preferência
-  if (prefere) return { modo: 'leve', motivo: prefere, medir: false };
+  // economia de dados vale na hora e nunca fica salva, porque o visitante pode desligar; "carregar mesmo assim" vence
+  if (navigator.connection?.saveData && salvo?.motivo !== 'forcado') return { modo: 'leve', motivo: 'save-data', medir: false };
   if (salvo) return { modo: salvo.modo, motivo: salvo.motivo, medir: false, ajustes: salvo.modo === 'completa' && salvo.motivo === 'tier-2' };
   if (!temWebGL2()) { salvarResultado('leve', 'sem-webgl2'); return { modo: 'leve', motivo: 'sem-webgl2', medir: false }; }
   const gpu = await tierDaGpu();
@@ -71,3 +64,10 @@ export const LIMIARES = {
 };
 
 export const ehCelular = () => /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/** Qual propaganda a versão leve mostra: quem já está num PC não pode ler "abra num PC". */
+export function propagandaDaLeve(motivo) {
+  if (motivo === 'save-data') return 'leveDados';
+  if (motivo === 'sem-webgl2' || motivo === 'sem-3d') return 'leveSem3d';
+  return ehCelular() ? 'leve' : 'levePc';
+}

@@ -111,10 +111,10 @@ const universoCheio = async () => {
 };
 
 for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], ['noite', 390, 844], ['dia', 390, 844], ['noite', 844, 390], ['dia', 844, 390]]) {
-  for (const modo of ['completa', 'leve']) {
-    test.describe(`contraste, tema ${tema} em ${width}×${height}, versão ${modo}`, () => {
+  for (const versao of ['completa', 'parada', 'leve']) { // parada: para quem pediu menos movimento, a câmera não segue a rolagem
+    test.describe(`contraste, tema ${tema} em ${width}×${height}, versão ${versao}`, () => {
       test.skip(({ browserName }) => browserName !== 'chromium', 'mede pixels: um motor basta');
-      test.use({ tema, modo, viewport: { width, height } });
+      test.use({ tema, modo: versao === 'leve' ? 'leve' : 'completa', reducedMotion: versao === 'parada' ? 'reduce' : 'no-preference', viewport: { width, height } });
       test('todo texto passa do mínimo com 100 objetos atrás', async ({ page }) => {
         const universo = await universoCheio();
         await page.addInitScript(() => { let s = 1; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; }); // a poeira da cena é sorteada
@@ -124,7 +124,7 @@ for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], [
         for (const alvo of ['#sistema', '#que-haja', '#propaganda', '#projetos', '#sobre', '#stack', '#contato']) {
           if (alvo === '#propaganda') await page.locator('#dispensar').click();
           await page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant', block: e.matches('.tela') ? 'start' : 'center' }));
-          await page.waitForTimeout(modo === 'leve' ? 200 : 900); // a câmera se acomoda
+          await page.waitForTimeout(versao === 'leve' ? 200 : 900); // a câmera se acomoda
           fracos.push(...await medirContraste(page, alvo));
         }
         expect(fracos).toEqual([]);

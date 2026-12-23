@@ -17,14 +17,16 @@ function sorteio(id) {
 const MAX_OBJETOS = 100;
 const TAMANHO = 0.4;          // raio dos objetos dos visitantes
 const ATRAS_DO_TEXTO = 0.1;   // opacidade do que passa atrás do texto
+const ESPERA_3D_MS = 5000;    // quanto o navegador tem para devolver o WebGL que tomou
 
-export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoRebaixar = () => {}, aoLeve = () => {} } = {}) {
+/** Lança um erro se o navegador não abrir o WebGL: quem chamou segue com a versão leve. */
+export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoRebaixar = () => {}, aoLeve = () => {}, aoPerder = () => {} } = {}) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', rotulo);
-  box.appendChild(canvas);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  box.appendChild(canvas);
   const dprMax = ehCelular() ? LIMIARES.dprCelular : LIMIARES.dprPc;
   let dpr = Math.min(devicePixelRatio, ajustes ? Math.min(1.25, dprMax) : dprMax);
   renderer.setPixelRatio(dpr);
@@ -36,7 +38,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   const alvoOlhar = new THREE.Vector3();
   camera.lookAt(alvoOlhar);
 
-  const parado = matchMedia('(prefers-reduced-motion: reduce)').matches; // a câmera salta em vez de viajar
+  const menosMovimento = matchMedia('(prefers-reduced-motion: reduce)'); // a câmera não segue a rolagem e salta em vez de viajar
   let pausado = pausada; // órbitas congeladas pelo visitante
   let sujo = true;
 
@@ -129,8 +131,9 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   mq.addEventListener('change', mqFn);
 
   // ── tamanho ──────────────────────────────────────────────────────────────
-  let largura = 1, altura = 1, recuo = 1;
+  let largura = 1, altura = 1, recuo = 1, enquadrar = true;
   function tamanho() {
+    if (box.clientWidth !== largura) enquadrar = true; // só a largura: a altura muda quando o celular esconde a barra de endereço
     largura = box.clientWidth || 1; altura = box.clientHeight || 1;
     renderer.setSize(largura, altura, false);
     camera.aspect = largura / altura;
@@ -149,14 +152,16 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
 
   function definirZonas(lista) {
     zonas = lista;
+    sujo = true;
+    if (menosMovimento.matches && !enquadrar) return;
     const z = lista[0];
+    enquadrar = !z;
     desejoCentro.set(0.5, 0.5);
     if (z) {
       if (largura - z.right > Math.max(z.top, altura - z.bottom) && largura >= altura) desejoCentro.x = 0.5 + 0.75 * ((z.right + largura) / 2 / largura - 0.5);
       else desejoCentro.y = (z.top > altura - z.bottom ? z.top / 2 : (z.bottom + altura) / 2) / altura;
       desejoCentro.x = clamp(desejoCentro.x, 0.2, 0.8); desejoCentro.y = clamp(desejoCentro.y, 0.2, 0.8);
     }
-    sujo = true;
   }
 
   /** Quanto do objeto se vê: 1 longe do texto, ATRAS_DO_TEXTO quando encosta nele. */
@@ -182,7 +187,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
 
   function focar(id) {
     foco = id ? objetos.get(id) || null : null;
-    viajando = true;
+    viajando = enquadrar = true;
     sujo = true;
   }
 
@@ -198,7 +203,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
       desejoPos.multiplyScalar(recuo * (1 - aproximar * 0.12 + nave * 0.25));
       desejoOlhar.set(0, 0, 0);
     }
-    const k = parado ? 1 : 1 - Math.exp(-dt * (viajando ? 1.4 : 3.5));
+    const k = menosMovimento.matches ? 1 : 1 - Math.exp(-dt * (viajando ? 1.4 : 3.5));
     camera.position.lerp(desejoPos, k);
     alvoOlhar.lerp(desejoOlhar, k);
     centro.lerp(desejoCentro, k);
@@ -269,25 +274,34 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
         giro.setFromEuler(angulos.set(o.pose[0], o.fase + tempo * 0.35, o.pose[1]));
         o.solido.quaternion.copy(o.pivo.quaternion).invert().multiply(giro);
       } else o.solido.rotation.set(tempo * 0.3, tempo * 0.2, 0);
-      if (o.escala < 1) { o.escala = parado ? 1 : Math.min(1, o.escala + dt * 0.8); o.solido.scale.setScalar(1 - (1 - o.escala) ** 3); sujo = true; }
+      if (o.escala < 1) { o.escala = menosMovimento.matches ? 1 : Math.min(1, o.escala + dt * 0.8); o.solido.scale.setScalar(1 - (1 - o.escala) ** 3); sujo = true; }
     }
     palco.pulsar(tempo * 1.4);
     atualizarCamera(dt, tempo);
     for (const o of orbitas) {
       const visao = visaoDe(o);
       if (Math.abs(visao - o.visao) < 0.004) o.visao = visao;
-      else { o.visao += (visao - o.visao) * (parado ? 1 : 1 - Math.exp(-dt * 6)); sujo = true; }
+      else { o.visao += (visao - o.visao) * (menosMovimento.matches ? 1 : 1 - Math.exp(-dt * 6)); sujo = true; }
       for (const parte of o.solido.children) parte.material.opacity = o.visao;
     }
     renderer.render(scene, camera);
   }
   raf = requestAnimationFrame(quadro);
 
+  // O navegador pode tomar o WebGL de volta (a placa reiniciou, faltou memória). O three.js se refaz quando
+  // ele devolve. Se não devolver com a aba à vista, não há mais cena para mostrar.
+  let perdido = false, esperando = 0;
+  const vida = new AbortController(); // destroy() solta os ouvintes: o canvas pode durar mais que a cena
+  const contarPerda = () => { clearTimeout(esperando); if (perdido && !document.hidden) esperando = setTimeout(aoPerder, ESPERA_3D_MS); };
+  canvas.addEventListener('webglcontextlost', () => { perdido = true; contarPerda(); }, { signal: vida.signal });
+  canvas.addEventListener('webglcontextrestored', () => { perdido = false; contarPerda(); sujo = true; }, { signal: vida.signal });
+
   const visibilidade = () => {
+    contarPerda();
     if (document.hidden) { cancelAnimationFrame(raf); ativo = false; }
     else if (!ativo) { ativo = true; ultimo = performance.now(); relogio.getDelta(); raf = requestAnimationFrame(quadro); }
   };
-  document.addEventListener('visibilitychange', visibilidade);
+  document.addEventListener('visibilitychange', visibilidade, { signal: vida.signal });
 
   return {
     adicionarObjeto,
@@ -296,15 +310,14 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     focar,
     temObjeto: (id) => objetos.has(id),
     ids: () => [...objetos.keys()],
-    definirScroll(aprox, entradaNave) { aproximar = aprox; nave = entradaNave; sujo = true; },
+    definirScroll(aprox, entradaNave) { [aproximar, nave] = menosMovimento.matches ? [0, 0] : [aprox, entradaNave]; sujo = true; },
     definirZonas,
     pausar(sim) { pausado = sim; sujo = true; },
     medirInicial,
     get degrau() { return degrau; },
     _debug: { scene, camera, renderer },
     destroy() {
-      cancelAnimationFrame(raf);
-      document.removeEventListener('visibilitychange', visibilidade);
+      cancelAnimationFrame(raf); clearTimeout(esperando); vida.abort();
       ro.disconnect(); mo.disconnect(); mq.removeEventListener('change', mqFn);
       palco.dispose();
       renderer.dispose();

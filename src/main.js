@@ -13,7 +13,7 @@ import './app/estilo.css';
 import { observarBordas, temaAtual, definirTema } from './alvorada/js/alvorada.js';
 import { detectarIdioma, textos } from './app/i18n.js';
 import { glitch } from './app/glitch.js';
-import { decidirModo, salvarResultado } from './app/capacidade.js';
+import { decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
 import { api } from './app/api.js';
 import { lerSessao, gravarSessao, limparSessao } from './app/sessao.js';
 import { abrirCaptcha } from './app/captcha.js';
@@ -26,6 +26,7 @@ const t = textos(idioma);
 let modo = 'completa'; // ou 'leve'
 let cena = null;       // só na versão completa
 let leve = null;       // só na versão leve
+let motivoDaLeve = '';
 
 // ── textos ───────────────────────────────────────────────────────────────
 document.documentElement.lang = t.htmlLang;
@@ -103,6 +104,7 @@ botaoMovimento.addEventListener('click', () => {
   try { localStorage.setItem('sp:movimento', movimento); } catch { /* segue sem lembrar */ }
   aplicarMovimento();
 });
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', aplicarMovimento);
 aplicarMovimento();
 
 // ── saudação com glitch ──────────────────────────────────────────────────
@@ -194,40 +196,62 @@ function statusSessao(rotulo) {
 }
 
 // ── modos: completa ou leve ──────────────────────────────────────────────
+const botaoCarregar = $('#carregar');
+
 function entrarModoLeve(motivo) {
-  modo = 'leve';
+  modo = 'leve'; motivoDaLeve = motivo;
   document.documentElement.classList.add('modo-leve');
   cena?.destroy(); cena = null;
   $('#cena').hidden = true;
   $('#leve').hidden = false;
-  leve = criarLeve($('#leve'), { pausada: pausado(), aoSerBarrado: () => { movimento = 'pausado'; aplicarMovimento(); } });
+  leve ??= criarLeve($('#leve'), { pausada: pausado(), aoSerBarrado: () => { movimento = 'pausado'; aplicarMovimento(); } });
   aplicarMovimento();
-  $('#carregar').hidden = false;
+  const falhou3d = motivo === 'sem-3d'; // tentar de novo agora daria no mesmo
+  botaoCarregar.hidden = falhou3d;
+  $('#sem-3d').textContent = falhou3d ? t.sem3d : '';
   statusSessao(null);
   console.info('[singularity] versão leve:', motivo);
-  if (propaganda.hidden) mostrarCampo();
 }
 
-$('#carregar').addEventListener('click', async () => {
-  salvarResultado('completa', 'forcado');
+function sairDoModoLeve() {
   document.documentElement.classList.remove('modo-leve');
   leve?.destroy(); leve = null;
-  $('#leve').hidden = true; $('#cena').hidden = false;
-  $('#carregar').hidden = true;
-  modo = 'completa';
+  $('#leve').hidden = true;
+  botaoCarregar.hidden = true;
   aplicarMovimento();
+}
+
+// "carregar mesmo assim": o vídeo só sai quando a cena está pronta para entrar
+botaoCarregar.addEventListener('click', async () => {
+  if (modo === 'completa') return; // já está carregando
+  modo = 'completa';
+  botaoCarregar.setAttribute('aria-busy', 'true');
+  botaoCarregar.textContent = t.carregando;
   await montarCompleta({ forcado: true });
+  botaoCarregar.removeAttribute('aria-busy');
+  botaoCarregar.textContent = t.carregarMesmoAssim;
 });
 
 async function montarCompleta({ medir = false, ajustes = false, forcado = false } = {}) {
-  const { criarCena } = await import('./app/cena.js'); // three.js só carrega na versão completa
-  cena = criarCena($('#cena'), {
-    rotulo: t.cenaRotulo,
-    ajustes,
-    pausada: pausado(),
-    aoRebaixar: (degrau) => { if (degrau >= 2) document.documentElement.classList.add('sem-blur'); },
-    aoLeve: (fps) => { if (!forcado) { salvarResultado('leve', `monitor-${Math.round(fps)}fps`); entrarModoLeve('monitor'); } },
-  });
+  const box = $('#cena');
+  try {
+    const { criarCena } = await import('./app/cena.js'); // three.js só carrega na versão completa
+    box.hidden = false;
+    cena = criarCena(box, {
+      rotulo: t.cenaRotulo,
+      ajustes,
+      pausada: pausado(),
+      aoRebaixar: (degrau) => { if (degrau >= 2) document.documentElement.classList.add('sem-blur'); },
+      aoLeve: (fps) => { if (!forcado) { salvarResultado('leve', `monitor-${Math.round(fps)}fps`); entrarModoLeve('monitor'); } },
+      aoPerder: () => entrarModoLeve('sem-3d'),
+    });
+  } catch (e) { // o arquivo não chegou ou o navegador não abriu o WebGL. Nada fica salvo: recarregar tenta de novo
+    console.info('[singularity] o 3D não abriu:', e.message);
+    entrarModoLeve('sem-3d');
+    return;
+  }
+  if (forcado) salvarResultado('completa', 'forcado');
+  sairDoModoLeve();
   aoRolar();
   if (import.meta.env.DEV) window.__cena = cena;
 
@@ -286,7 +310,7 @@ form.addEventListener('submit', async (ev) => {
   const texto = entrada.value.trim();
   if (!texto) { erro(t.erroVazio); entrada.focus({ preventScroll: true }); return; }
   erro(null);
-  if (modo === 'leve') { mostrarPropaganda('leve'); return; } // a versão leve não chama a API
+  if (modo === 'leve') { mostrarPropaganda(propagandaDaLeve(motivoDaLeve)); return; } // a versão leve não chama a API
 
   ocupado(true);
   let r;

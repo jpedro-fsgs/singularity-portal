@@ -1,5 +1,6 @@
 // Versão leve e teste de capacidade: quem recebe o vídeo no lugar da cena, e o que dá para fazer com ele.
-import { abrir, chegar, desejar, expect, pt, recarregar, test } from './apoio.js';
+import { criarSimulado } from '../../server/llm/simulado.js';
+import { abrir, chegar, desejar, esperarCriado, expect, pt, recarregar, sortear, test } from './apoio.js';
 
 const video = (page) => page.locator('.leve__video').evaluate((v) => ({ arquivo: v.currentSrc.split('/').pop(), instante: v.currentTime, parado: v.paused, pronto: v.readyState }));
 const salvo = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sp:capacidade')));
@@ -34,13 +35,6 @@ test.describe('na versão leve', () => {
     expect((await video(page)).parado).toBe(true);
   });
 
-  test('"Que haja…" responde só com a propaganda e não chama a API', async ({ page, servidor }) => {
-    await chegar(page);
-    await desejar(page, 'uma melancia');
-    await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda.leve);
-    expect(servidor.recebidos.filter((p) => p.startsWith('/api/'))).toEqual([]);
-  });
-
   test('"carregar mesmo assim" abre a versão completa, e a escolha fica salva', async ({ page }) => {
     await chegar(page);
     await page.locator('#carregar').click();
@@ -58,25 +52,36 @@ test.describe('na versão leve', () => {
   });
 });
 
+// ── "Que haja…" na versão leve: só propaganda, com um texto para cada motivo ──
+const CELULAR = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+for (const [quem, motivo, userAgent, caso] of [
+  ['num celular lento', 'medido-12fps', CELULAR, 'leve'],
+  ['num PC lento', 'medido-12fps', undefined, 'levePc'],
+  ['num navegador sem WebGL2', 'sem-webgl2', undefined, 'leveSem3d'],
+]) {
+  test.describe(quem, () => {
+    test.use({ modo: 'leve', motivo, userAgent });
+    test(`"Que haja…" ${quem} responde só com a propaganda dele e não chama a API`, async ({ page, servidor }) => {
+      await chegar(page);
+      await desejar(page, 'uma melancia');
+      await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda[caso]);
+      expect(servidor.recebidos.filter((p) => p.startsWith('/api/'))).toEqual([]);
+    });
+  });
+}
+
 test.describe('primeira visita', () => {
   test.use({ modo: null, movimento: null });
 
-  test.describe('com menos movimento pedido ao aparelho', () => {
-    test.use({ reducedMotion: 'reduce' });
-    test('vem só a imagem, a preferência não fica salva e dá para ligar o vídeo', async ({ page, servidor }) => {
-      await chegar(page);
-      await soAImagem(page, servidor);
-      expect(await salvo(page)).toBeNull();
-      await page.locator('#movimento').click();
-      await expect.poll(async () => (await video(page)).instante).toBeGreaterThan(0.3);
-    });
-  });
-
-  test('com economia de dados, vem só a imagem', async ({ page, servidor }) => {
+  test('com economia de dados, vem só a imagem, e a propaganda diz como ver o resto', async ({ page, servidor }) => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'connection', { get: () => ({ saveData: true }), configurable: true }));
     await chegar(page);
     await soAImagem(page, servidor);
     expect(await salvo(page)).toBeNull();
+    await desejar(page, 'uma melancia');
+    await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda.leveDados);
+    await page.locator('#movimento').click();
+    await expect.poll(async () => (await video(page)).instante).toBeGreaterThan(0.3);
   });
 
   test('sem WebGL2 por placa de vídeo, vai para a leve sem baixar o three.js', async ({ page, servidor }) => {
@@ -101,9 +106,8 @@ test.describe('primeira visita', () => {
 });
 
 test.describe('aparelho que fica lento depois de aprovado', () => {
-  test.use({ modo: null, movimento: 'ligado', viewport: { width: 640, height: 360 } });
+  test.use({ motivo: 'medido-60fps', movimento: 'ligado', viewport: { width: 640, height: 360 } });
   test('perde o desfoque do vidro primeiro, e só depois cai na leve', async ({ page }) => {
-    await page.addInitScript(() => { if (!localStorage.getItem('sp:capacidade')) localStorage.setItem('sp:capacidade', JSON.stringify({ versao: 1, modo: 'completa', motivo: 'medido-60fps', em: 1 })); });
     await page.addInitScript(frear, 48);
     await abrir(page);
     await expect(page.locator('html')).toHaveClass(/sem-blur/, { timeout: 30_000 });
@@ -119,18 +123,139 @@ function frear(ms) {
   window.requestAnimationFrame = (f) => original((t) => { const fim = performance.now() + ms; while (performance.now() < fim); f(t); });
 }
 
-// Lacuna conhecida: o 3D falha ao montar e a página fica sem cena nenhuma. Quando for corrigida,
-// o Playwright acusa que o teste passou, e é só tirar o test.fail().
-test.describe('sem 3D nenhum', () => {
-  test.use({ modo: 'leve' });
-  test('"carregar mesmo assim" volta para a versão leve', async ({ page, erros }) => {
-    test.fail();
-    await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+// ── quem pediu menos movimento ao aparelho ───────────────────────────────
+test.describe('com menos movimento pedido ao aparelho', () => {
+  test.use({ motivo: 'medido-60fps', movimento: null, reducedMotion: 'reduce' });
+
+  test.describe('criando', () => {
+    test.use({ provedor: async ({}, use) => { await use(criarSimulado({ atrasoMs: 5000 })); } }); // dá tempo de ver a espera
+    test('a cena vem parada, criar funciona e nada se anima sozinho', async ({ page }) => {
+      const animando = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && !/color|shadow|opacity/.test(a.transitionProperty)).map((a) => a.animationName ?? a.transitionProperty));
+      await chegar(page);
+      await expect(page.locator('#cena canvas')).toBeVisible();
+      await expect(page.locator('#movimento')).toHaveText(pt.movimento.pausado);
+      await sortear(page, 'bonde');
+      await desejar(page, 'uma melancia');
+      await page.locator('.captcha__bonde button').click();
+      await expect(page.locator('.captcha__bonde--puxado')).toBeVisible();
+      expect(await animando(), 'o vagão').toEqual([]);
+      await expect(page.locator('.captcha__cursor')).toBeVisible();
+      expect(await animando(), 'o cursor da espera').toEqual([]);
+      await esperarCriado(page);
+    });
+  });
+
+  test('rolar a página não mexe a cena', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'compara fotos: um motor basta');
     await chegar(page);
-    const cena = page.waitForResponse(/\/cena-/);
+    await page.waitForLoadState('networkidle');
+    const foto = async (alvo) => {
+      await page.locator(alvo).evaluate((e) => e.scrollIntoView());
+      await page.waitForTimeout(500);
+      return page.screenshot({ clip: { x: 930, y: 0, width: 350, height: 560 } }); // onde não passa texto
+    };
+    const antes = await foto('#sistema');
+    expect((await foto('#que-haja')).equals(antes)).toBe(true);
+    expect((await foto('#sistema')).equals(antes)).toBe(true);
+  });
+
+  test.describe('num aparelho lento', () => {
+    test.use({ modo: 'leve', motivo: 'medido-12fps' });
+    test('da versão leve vem só a imagem', async ({ page, servidor }) => {
+      await chegar(page);
+      await soAImagem(page, servidor);
+    });
+  });
+});
+
+// ── o 3D não abre, ou some no meio da visita ─────────────────────────────
+const semWebGL = () => { const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (tipo, o) { return /webgl/.test(tipo) && !window.__temWebGL ? null : original.call(this, tipo, o); }; };
+async function leveSem3d(page) {
+  await modoLeve(page);
+  await expect(page.locator('.leve__video')).toBeVisible();
+  await expect(page.locator('#cena canvas')).toHaveCount(0);
+  await expect(page.locator('#sem-3d')).toHaveText(pt.sem3d);
+  await expect(page.locator('#carregar')).toBeHidden();
+}
+
+test.describe('sem 3D nenhum', () => {
+  test.use({ modo: 'leve', motivo: 'medido-12fps' });
+  test('"carregar mesmo assim" mantém a versão leve, avisa e não fica salvo', async ({ page, erros }) => {
+    await page.addInitScript(semWebGL);
+    await chegar(page);
     await page.locator('#carregar').click();
-    await cena;
-    await expect(page.locator('.leve__video')).toBeVisible({ timeout: 5000 });
+    await leveSem3d(page);
+    expect(await salvo(page)).toMatchObject({ modo: 'leve', motivo: 'medido-12fps' });
+    await desejar(page, 'uma melancia');
+    await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda.leveSem3d);
     erros.length = 0; // o three.js reclama por conta própria quando não consegue abrir o WebGL
+  });
+});
+
+for (const motivo of ['forcado', 'medido-60fps']) {
+  test.describe(`aparelho que já usou a versão completa (${motivo})`, () => {
+    test.use({ motivo });
+    test('se o 3D falha, vem a versão leve; quando ele volta, a completa também', async ({ page, erros }) => {
+      await page.addInitScript(semWebGL);
+      await abrir(page);
+      await leveSem3d(page);
+      await page.addInitScript(() => { window.__temWebGL = true; });
+      await recarregar(page);
+      await expect(page.locator('#cena canvas')).toBeVisible();
+      await expect(page.locator('#sem-3d')).toBeHidden();
+      erros.length = 0;
+    });
+  });
+}
+
+test('se o arquivo da cena não chega, vem a versão leve', async ({ page, erros }) => {
+  await page.route(/\/cena-.*\.js/, (r) => r.abort());
+  await abrir(page);
+  await leveSem3d(page);
+  erros.length = 0; // o arquivo que faltou aparece no console
+});
+
+test.describe('o navegador toma o 3D de volta', () => {
+  test.use({ reducedMotion: 'reduce' }); // a câmera já nasce no lugar: nada mais faz a cena ser redesenhada
+  const tomar = (page) => page.locator('#cena canvas').evaluate((c) => new Promise((perdido) => {
+    c.addEventListener('webglcontextlost', () => perdido(), { once: true });
+    window.__webgl = c.getContext('webgl2').getExtension('WEBGL_lose_context');
+    window.__webgl.loseContext();
+  }));
+  const devolver = (page) => page.evaluate(() => window.__webgl.restoreContext());
+
+  test('se ele não devolve com a aba à vista, vem a versão leve, sem perder o que a pessoa escrevia', async ({ page }) => {
+    const esconder = (sim) => page.evaluate((v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, sim);
+    await chegar(page);
+    await page.locator('#desejo').fill('uma melancia');
+    await esconder(true);
+    await tomar(page);
+    await page.waitForTimeout(5500);
+    await expect(page.locator('html')).not.toHaveClass(/modo-leve/); // em segundo plano, a devolução pode ficar para a volta
+    await esconder(false);
+    await leveSem3d(page);
+    await expect(page.locator('#desejo')).toHaveValue('uma melancia');
+  });
+
+  test('se ele devolve, a versão completa continua', async ({ page }) => {
+    await chegar(page);
+    await tomar(page);
+    await devolver(page);
+    await page.waitForTimeout(5500); // passou o prazo de quem não devolve
+    await expect(page.locator('html')).not.toHaveClass(/modo-leve/);
+  });
+
+  test('quando ele devolve, a cena é redesenhada, mesmo pausada', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'ele segue mostrando o último quadro: a foto não diria nada');
+    await chegar(page);
+    const peso = async () => (await page.screenshot({ clip: { x: 700, y: 0, width: 580, height: 560 } })).length; // a foto do fundo liso pesa quase nada
+    await page.waitForLoadState('networkidle');
+    await expect.poll(peso).toBeGreaterThan(20_000);
+    await page.waitForTimeout(500);
+    const cheia = await peso();
+    await tomar(page);
+    await expect.poll(peso).toBeLessThan(cheia / 4);
+    await devolver(page);
+    await expect.poll(peso).toBeGreaterThan(cheia * 0.8);
   });
 });
