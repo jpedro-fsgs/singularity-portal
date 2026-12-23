@@ -34,9 +34,9 @@ cp .env.example .env
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | servidor, limites e geometria, em 2 segundos |
+| `npm test` | servidor, limites, geometria e textos, em 2 segundos |
 | `npm run test:navegador` | monta o site e usa cada parte como um visitante, no Chromium, no Firefox e no WebKit (o motor do Safari) |
-| `npm run avaliar` | faz 100 pedidos ao LLM do `.env` e diz o que piorou, por cerca de US$ 0,01 |
+| `npm run avaliar` | faz 125 pedidos ao LLM do `.env` e diz o que piorou, por cerca de US$ 0,02 |
 
 Os testes de navegador usam os navegadores do Playwright, que se instalam uma vez só:
 
@@ -52,7 +52,6 @@ npm run test:navegador -- --project=chromium
 
 - Cada teste sobe o próprio servidor, com o provedor simulado e o banco em memória: não gasta nada e não mexe nos seus dados.
 - No Linux, o Firefox só tem WebGL com janela. Numa máquina sem monitor, ponha `xvfb-run` na frente do comando.
-- **Dois testes falham de propósito** (`test.fail()`), porque registram defeitos conhecidos. Quando um defeito for corrigido, o teste acusa que passou, e é só tirar a marca.
 
 A avaliação compara o LLM com `testes/llm/referencia.json`, que guarda quantas de 5 vezes cada pedido dava certo. Ela termina com erro se algo piorou ou se um pedido impróprio passou. Mudou as instruções de propósito e gostou do resultado? Grave a referência nova:
 
@@ -105,6 +104,8 @@ npm run moderar -- bloquear "conceito"
 
 `bloquear` tira o conceito de órbita e passa a recusá-lo, junto com os sinônimos. Se ninguém pediu o conceito ainda, o bloqueio vale só para o nome exato. `liberar` desfaz, e `apagar` faz o próximo pedido gerar outro modelo. O conceito é o nome em inglês que aparece na lista. No Docker, troque `npm run moderar --` por `docker compose exec portal node server/moderar.js`.
 
+Para aceitar ou recusar um assunto inteiro, mude a tabela `ASSUNTOS` em `server/llm/prompts.js`. O LLM só diz do que o pedido trata; quem decide é ela. Para recusar armas, por exemplo, troque `weapon: 'ok'` por `weapon: 'obsceno'`.
+
 ## Estrutura
 
 ```
@@ -130,10 +131,10 @@ server/
   banco.js              SQLite: modelos, órbitas, memória, limites
   moderar.js            moderação pelo terminal
   llm/                  cliente HTTP, instruções, provedores, provedor simulado, atalhos de geometria
-  testes/               servidor, limites e geometria (npm test)
+  testes/               servidor, limites, geometria e textos (npm test)
 testes/
   navegador/            o site inteiro em três motores: criação, CAPTCHAs, versão leve, telas, acessibilidade
-  llm/                  os 100 pedidos que avaliam o LLM, a conta e a referência
+  llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
 scripts/                desenvolvimento, benchmarks da GPU e gravação do vídeo
 ```
 
@@ -162,9 +163,11 @@ O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar o
 - **CAPTCHA:** uma pergunta sorteada, nenhuma resposta errada. Se a resposta vier antes do modelo, entra "colapsando a função de onda…". Cache hit pula o CAPTCHA. Escape fecha, e o objeto aparece mesmo assim.
 - **Limites:** 3 criações por IP/hora (cache não conta, e criação que falha é devolvida) e US$ 2 por dia. O pior custo de cada chamada é reservado antes de ela ser feita, então pedidos simultâneos não furam o teto.
 - **Sessão:** cookie `sp_objeto` de 7 dias, só com o id. Se o objeto sumiu, a câmera volta à visão aberta e o campo reaparece.
-- **Dispositivos lentos:** porteiro (WebGL2 sem emulação) → `detect-gpu` (0–1 leve, 2 completa com ajustes, 3 completa) → medição real durante a saudação (mediana < 30 fps → leve). Depois, monitoramento: média < 45 fps em 3 janelas desce um degrau (resolução → desfoque → 40 objetos); no último, < 24 fps → leve. O resultado fica no `localStorage`; `prefers-reduced-motion` e economia de dados valem na hora e não ficam salvos.
-- **Versão leve:** vídeo de 12 s em loop, gravado da própria cena, e "Que haja…" que responde só com propaganda, sem chamar a API. O botão "carregar mesmo assim" força a completa.
-- **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, já começa pausado e baixa só uma imagem.
+- **Dispositivos lentos:** porteiro (WebGL2 sem emulação) → `detect-gpu` (0–1 leve, 2 completa com ajustes, 3 completa) → medição real durante a saudação (mediana < 30 fps → leve). Depois, monitoramento: média < 45 fps em 3 janelas desce um degrau (resolução → desfoque → 40 objetos); no último, < 24 fps → leve. O resultado fica no `localStorage`; a economia de dados vale na hora e não fica salva.
+- **Versão leve:** vídeo de 12 s em loop, gravado da própria cena, e "Que haja…" que responde só com propaganda, sem chamar a API, com um texto para cada motivo (celular, PC, sem 3D, economia de dados). O botão "carregar mesmo assim" força a completa.
+- **3D que falha:** se a cena não abre, ou se o navegador toma o WebGL e não devolve em 5 s, entra a versão leve com um aviso. Nada fica salvo, então recarregar tenta de novo.
+- **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, a cena vem parada e a câmera não segue a rolagem, mas criar funciona. Na versão leve, só uma imagem é baixada.
+- **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
 - **Privacidade:** o texto digitado vai para o provedor do LLM, que o interpreta. O servidor guarda só o conceito resultante; do texto e do IP fica apenas um HMAC. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
 
 ## Pendências
