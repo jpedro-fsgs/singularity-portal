@@ -62,7 +62,7 @@ export async function criarApp({ config, desejos, dist, logger = false }) {
 
     api.post('/normalizar', { schema: { body: corpoNormalizar } }, async (req) => {
       const inicio = performance.now();
-      const r = await desejos.normalizar({ texto: req.body.texto, ip: req.ip });
+      const r = await desejos.normalizar({ texto: req.body.texto, idioma: req.body.idioma, ip: req.ip });
       req.log.info({ status: r.status, ms: Math.round(performance.now() - inicio) }, 'desejo'); // sem texto e sem IP
       return r;
     });

@@ -50,6 +50,18 @@ test('sinônimo com vetor parecido usa o mesmo modelo e fica lembrado', async ()
   assert.equal((await s.criar('cadeira')).status, 'ok');
 });
 
+test('a mesma palavra em outro idioma é interpretada de novo', async () => {
+  const s = montar();
+  await s.criar('manga', undefined, 'pt'); await s.criar('manga', undefined, 'en'); await s.criar('manga', undefined, 'en');
+  assert.equal(s.provedor.chamadas.normalizar.length, 2);
+});
+
+test('emoji e símbolos contam: uma recusa não contamina o texto limpo', async () => {
+  const s = montar({ provedor: provedorFalso({ respostas: { 'melancia 🍆': { status: 'obsceno' } } }) });
+  assert.equal((await s.criar('melancia 🍆')).status, 'obsceno');
+  assert.equal((await s.criar('melancia')).status, 'ok');
+});
+
 test('sem embeddings a criação continua', async () => {
   const provedor = provedorFalso({ vetores: () => { throw new ErroLLM('fora do ar'); } });
   assert.equal((await montar({ provedor }).criar('melancia')).status, 'ok');
@@ -150,7 +162,7 @@ test('texto do visitante vira uma linha curta', () => {
 test('nem texto nem IP ficam no banco', async () => {
   const s = montar();
   await s.criar('segredo do visitante', '203.0.113.77');
-  const linhas = JSON.stringify([s.banco.lembrar(s.limites.anonimo('segredo do visitante'), 0)]);
+  const linhas = JSON.stringify([s.banco.lembrar(s.limites.anonimo('pt\nsegredo do visitante'), 0)]);
   assert.ok(linhas.includes('"ok"'), 'a memória existe, com chave HMAC');
   assert.equal(s.banco.lembrar('segredo do visitante', 0), null);
   assert.equal(s.banco.contarIp('203.0.113.77', 'desejo', 0), 0);

@@ -23,9 +23,9 @@ export function criarProvedor(config, deps) {
       gerar: custo(TOKENS.gerar, c.precos),
       vetor: custo(TOKENS.vetor, { entrada: c.precos.embedding, saida: 0 }),
     },
-    // o texto do visitante vai como string JSON na mensagem do usuário: é dado, não instrução
-    normalizar: (texto) => cliente.completarJson({
-      sistema: SISTEMA_NORMALIZAR, usuario: JSON.stringify(texto), formato: FORMATO_NORMALIZAR,
+    // o texto do visitante vai dentro de um JSON na mensagem do usuário: é dado, não instrução
+    normalizar: (texto, idioma) => cliente.completarJson({
+      sistema: SISTEMA_NORMALIZAR, usuario: JSON.stringify({ texto, idioma }), formato: FORMATO_NORMALIZAR,
       maxTokens: TOKENS.normalizar.saida, timeoutMs: 10_000,
     }),
     gerar: (conceito) => cliente.completarJson({

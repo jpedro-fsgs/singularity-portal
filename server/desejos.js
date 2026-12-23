@@ -14,7 +14,9 @@ class TetoAtingido extends Error {}
 
 /** Texto do visitante: uma linha, sem caracteres de controle ou invisíveis, até 120 caracteres. */
 export const limparTexto = (t) => t.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 120).trim();
-const chaveDoTexto = (t) => t.toLowerCase().replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '') || t;
+// Só ignora o que não muda o sentido: com emoji ou símbolo fora da chave, "melancia 🍆" envenenaria "melancia".
+const BORDA = String.raw`[\s.,;:!?¡¿…"'“”‘’。、]+`;
+const chaveDoTexto = (t) => t.toLowerCase().replace(new RegExp(`^${BORDA}|${BORDA}$`, 'gu'), '') || t;
 
 // O que o LLM devolve também é entrada não confiável: só passam letras, números e pouca pontuação.
 const limparConceito = (c) => String(c ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
@@ -45,11 +47,11 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
     catch (e) { acertar(e.cobravel ? provedor.custoMaximo[tipo] : 0); throw e; }
   }
 
-  async function interpretar(texto) {
-    const chave = limites.anonimo(chaveDoTexto(texto));
+  async function interpretar(texto, idioma) {
+    const chave = limites.anonimo(`${idioma}\n${chaveDoTexto(texto)}`); // "manga" muda de sentido com o idioma
     const lembrado = banco.lembrar(chave, agora() - MEMORIA_MS);
     if (lembrado) return { ...lembrado, chave };
-    const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar(texto))).json);
+    const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar(texto, idioma))).json);
     if (!lido) throw new FalhaNaCriacao('o LLM devolveu uma normalização inválida');
     banco.memorizar(chave, lido, agora());
     return { ...lido, chave };
@@ -91,13 +93,13 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
 
   return {
     /** @returns {Promise<{status: string, objeto?: object, pedido?: string, rotulos?: object}>} */
-    async normalizar({ texto: bruto, ip }) {
+    async normalizar({ texto: bruto, idioma, ip }) {
       const texto = limparTexto(bruto);
       if (!texto) return { status: 'gibberish' };
       if (!limites.podeIp(ip, 'desejo')) return { status: 'limite_ip' };
       limites.usarIp(ip, 'desejo');
       try {
-        const desejo = await interpretar(texto);
+        const desejo = await interpretar(texto, idioma);
         if (desejo.status !== 'ok') return { status: desejo.status };
         const { conceito, rotulos, chave } = desejo;
 
