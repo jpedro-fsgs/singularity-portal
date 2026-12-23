@@ -1,6 +1,6 @@
 # HANDOFF — Singularity Portal
 
-Estado em 23/12/2026. Branch `claude/funny-maxwell-l24ugl` (sem pull request aberto).
+Estado em 23/12/2026. A branch principal é a `main`, criada a partir de `claude/funny-maxwell-l24ugl`, onde tudo foi desenvolvido.
 
 ## Em uma frase
 
