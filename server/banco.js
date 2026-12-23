@@ -37,6 +37,8 @@ const MIGRACOES = [
    CREATE INDEX eventos_por_ip ON eventos_ip(ip, tipo, em);
    CREATE TABLE gastos (dia TEXT PRIMARY KEY, usd REAL NOT NULL, chamadas INTEGER NOT NULL) STRICT;
    CREATE TABLE ajustes (nome TEXT PRIMARY KEY, valor TEXT NOT NULL) STRICT;`,
+  // conceito bloqueado pelo dono do site (server/moderar.js): nunca entra em órbita
+  'ALTER TABLE modelos ADD COLUMN bloqueado INTEGER NOT NULL DEFAULT 0;',
 ];
 
 const paraVetor = (blob) => new Float32Array(blob.buffer.slice(blob.byteOffset, blob.byteOffset + blob.byteLength));
@@ -79,6 +81,15 @@ export function abrirBanco(caminho) {
     gasto: db.prepare('SELECT usd FROM gastos WHERE dia = ?'),
     somarGasto: db.prepare(`INSERT INTO gastos (dia, usd, chamadas) VALUES (?, ?, 1)
       ON CONFLICT(dia) DO UPDATE SET usd = usd + excluded.usd, chamadas = chamadas + 1`),
+    versaoExterna: db.prepare('PRAGMA data_version'),
+    listar: db.prepare(`SELECT m.conceito, m.rotulos, m.geometria, m.bloqueado, m.criado_em, COUNT(o.id) AS em_orbita
+      FROM modelos m LEFT JOIN objetos o ON o.modelo_id = m.id GROUP BY m.id ORDER BY m.criado_em`),
+    bloquear: db.prepare(`INSERT INTO modelos (conceito, rotulos, geometria, origem, criado_em, bloqueado) VALUES (?, '{}', '{"partes":[]}', 'moderação', ?, 1)
+      ON CONFLICT(conceito) DO UPDATE SET bloqueado = 1`),
+    tirarDeOrbita: db.prepare('DELETE FROM objetos WHERE modelo_id IN (SELECT id FROM modelos WHERE conceito = ?)'),
+    liberar: db.prepare('UPDATE modelos SET bloqueado = 0 WHERE conceito = ? AND bloqueado = 1'),
+    apagarVazio: db.prepare(`DELETE FROM modelos WHERE conceito = ? AND geometria = '{"partes":[]}'`),
+    apagar: db.prepare('DELETE FROM modelos WHERE conceito = ?'),
   };
 
   if (!q.segredo.get()) q.gravarSegredo.run(randomBytes(32).toString('hex'));
@@ -144,6 +155,16 @@ export function abrirBanco(caminho) {
     desfazerIp: (id) => { q.desfazerIp.run(id); },
     gastoDoDia: (dia) => q.gasto.get(dia)?.usd ?? 0,
     somarGasto: (dia, usd) => { q.somarGasto.run(dia, usd); },
+
+    // ── moderação ──
+    /** Muda quando outro processo (server/moderar.js) altera o banco. */
+    versaoExterna: () => q.versaoExterna.get().data_version,
+    listarModelos: () => q.listar.all().map((l) => ({ conceito: l.conceito, rotulos: JSON.parse(l.rotulos), partes: JSON.parse(l.geometria).partes.length, bloqueado: !!l.bloqueado, emOrbita: l.em_orbita > 0, criadoEm: l.criado_em })),
+    /** Tira de órbita e recusa daqui em diante, mesmo que o conceito ainda não exista. */
+    bloquear: (conceito, agora) => emTransacao(() => { q.bloquear.run(conceito, agora); q.tirarDeOrbita.run(conceito); }),
+    liberar: (conceito) => emTransacao(() => { const n = q.liberar.run(conceito).changes; q.apagarVazio.run(conceito); return n > 0; }),
+    /** Apaga o modelo: quem pedir de novo recebe um recém-gerado. */
+    apagar: (conceito) => q.apagar.run(conceito).changes > 0,
 
     faxina({ ipsAte, memoriaAte }) { q.limparIps.run(ipsAte); q.esquecer.run(memoriaAte); },
     fechar: () => db.close(),

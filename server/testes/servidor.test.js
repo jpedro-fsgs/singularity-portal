@@ -102,6 +102,24 @@ test('vetores voltam iguais do banco e só se comparam com os do mesmo modelo', 
   assert.equal(banco.modeloParecido(Float32Array.from([0.8, -0.6]), 'm1', 0.9), null);
 });
 
+test('moderação: bloquear tira de órbita e recusa, mesmo feito por outro processo', async () => {
+  const caminho = join(pasta, 'moderar.db');
+  const s = montar({ banco: abrirBanco(caminho), env: { CRIACOES_POR_HORA: '9' } }), dono = abrirBanco(caminho);
+  await s.criar('melancia'); await s.criar('foguete');
+  assert.equal(s.vivos().length, 2);
+  dono.bloquear('melancia', 1);
+  assert.deepEqual(s.vivos().map((o) => o.conceito), ['foguete']);
+  assert.deepEqual(await s.criar('melancia'), { status: 'obsceno' });
+  dono.bloquear('fulano', 1); // antes de alguém pedir
+  assert.deepEqual(await s.criar('fulano'), { status: 'obsceno' });
+  assert.deepEqual([dono.liberar('melancia'), dono.liberar('fulano'), dono.liberar('nada')], [true, true, false]);
+  assert.equal((await s.criar('melancia')).status, 'cache');
+  assert.equal((await s.criar('fulano')).status, 'ok');
+  assert.deepEqual([dono.apagar('foguete'), dono.apagar('foguete')], [true, false]);
+  assert.equal((await s.criar('foguete')).status, 'ok', 'apagado: gera de novo');
+  dono.fechar(); s.banco.fechar();
+});
+
 // ── configuração ────────────────────────────────────────────────────────
 test('configuração: padrões da nota do produto', () => {
   const c = lerConfig({ LLM_API_KEY: 'k' });

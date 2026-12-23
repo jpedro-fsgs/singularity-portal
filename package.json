@@ -10,6 +10,7 @@
     "dev": "node scripts/dev.js",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
+    "moderar": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/moderar.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"server/testes/*.test.js\"",
     "benchmarks": "node scripts/copiar-benchmarks.js",
     "gravar-leve": "node scripts/gravar-leve.js",

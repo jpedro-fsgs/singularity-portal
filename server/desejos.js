@@ -19,7 +19,7 @@ const BORDA = String.raw`[\s.,;:!?¡¿…"'“”‘’。、]+`;
 const chaveDoTexto = (t) => t.toLowerCase().replace(new RegExp(`^${BORDA}|${BORDA}$`, 'gu'), '') || t;
 
 // O que o LLM devolve também é entrada não confiável: só passam letras, números e pouca pontuação.
-const limparConceito = (c) => String(c ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+export const limparConceito = (c) => String(c ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
 const limparRotulo = (r) => (typeof r === 'string' ? r.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' ’·-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim() : '');
 
 export function lerNormalizacao(json) {
@@ -86,6 +86,7 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
   }
 
   function entregarPronto(modelo) {
+    if (modelo.bloqueado) return { status: 'obsceno' }; // o dono do site bloqueou (server/moderar.js)
     const { objeto, novo } = banco.trazerModelo(modelo, prazo());
     if (novo) publicado = null;
     return { status: 'cache', objeto };
@@ -143,11 +144,12 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
 
     /** { etag, corpo } com os objetos vivos, prontos para enviar. */
     universo() {
-      if (!publicado || publicado.valeAte <= agora()) {
+      const versao = banco.versaoExterna();
+      if (!publicado || publicado.valeAte <= agora() || publicado.versao !== versao) {
         const objetos = banco.universo(prazo());
         const corpo = JSON.stringify(objetos);
         const etag = `W/"${createHash('sha1').update(corpo).digest('base64url')}"`;
-        publicado = { corpo, etag, valeAte: (objetos[0]?.criadoEm ?? Infinity) + vidaMs }; // até o mais antigo vencer
+        publicado = { corpo, etag, versao, valeAte: (objetos[0]?.criadoEm ?? Infinity) + vidaMs }; // até o mais antigo vencer
       }
       return publicado;
     },
