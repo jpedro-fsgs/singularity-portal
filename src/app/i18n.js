@@ -1,7 +1,7 @@
 // Textos do site em pt · en · es · zh-Hans.
 // Fonte: "Singularity Portal - textos" (interface, CAPTCHA, espera, propaganda).
 // As chaves marcadas com "extra" não estão na nota de textos e foram escritas aqui:
-// revisar junto com o resto (o chinês com as amigas de Guangzhou).
+// revisar junto com o resto (o chinês, com quem fala a língua).
 
 export const IDIOMAS = ['pt', 'en', 'es', 'zh-Hans'];
 

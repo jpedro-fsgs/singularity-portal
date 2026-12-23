@@ -137,5 +137,5 @@ O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar o
 
 - [ ] Chave da OpenAI para produção (a do OpenCode Go é só para desenvolver).
 - [ ] Confirmar projetos e links em `src/app/config.js`. E-mail e LinkedIn estão vazios e não aparecem.
-- [ ] Revisão do chinês pelas amigas de Guangzhou, incluindo os textos marcados como *extra* em `i18n.js`, que não estavam na nota de textos.
+- [ ] Revisão do chinês por quem fala a língua, incluindo os textos marcados como *extra* em `i18n.js`, que não estavam na nota de textos.
 - [ ] Calibrar os limiares (`LIMIARES` em `capacidade.js`) em aparelhos reais.
