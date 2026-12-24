@@ -127,7 +127,7 @@ test.describe('com menos movimento pedido ao aparelho', () => {
   test.use({ motivo: 'medido-60fps', movimento: null, reducedMotion: 'reduce' });
 
   test.describe('criando', () => {
-    test.use({ provedor: demorado });
+    test.use({ provedor: demorado('gerar') });
     test('a cena vem parada, criar funciona e nada se anima sozinho', async ({ page, provedor }) => {
       // só o que dá para ver: a animação reduzida a 0,01 ms conta como "running" até o quadro seguinte, e numa máquina lenta ele demora
       const animando = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().activeDuration > 16 && !/color|shadow|opacity/.test(a.transitionProperty)).map((a) => a.animationName ?? a.transitionProperty));

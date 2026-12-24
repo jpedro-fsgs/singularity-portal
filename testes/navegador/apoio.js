@@ -106,12 +106,12 @@ export async function responder(page) {
   await captcha.locator('.captcha__bonde button, button[type=submit]').click();
 }
 
-/** O modelo só fica pronto quando o teste chama `provedor.terminar()`. Com um prazo fixo, a espera acabaria antes de uma máquina lenta olhar. */
-export const demorado = async ({}, use) => {
+/** O LLM só termina a etapa ('normalizar' ou 'gerar') quando o teste chama `provedor.terminar()`. Com um prazo fixo, a espera acabaria antes de uma máquina lenta olhar. */
+export const demorado = (etapa) => async ({}, use) => {
   const simulado = criarSimulado();
   let terminar;
   const demora = new Promise((f) => { terminar = f; });
-  await use({ ...simulado, terminar, gerar: async (...pedido) => { await demora; return simulado.gerar(...pedido); } });
+  await use({ ...simulado, terminar, [etapa]: async (...pedido) => { await demora; return simulado[etapa](...pedido); } });
 };
 
 /** A criação terminou e a mensagem na tela é a de quem criou. */

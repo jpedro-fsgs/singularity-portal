@@ -51,7 +51,7 @@ TIPOS_CAPTCHA.forEach((tipo, i) => {
 });
 
 test.describe('modelo demorado', () => {
-  test.use({ provedor: demorado });
+  test.use({ provedor: demorado('gerar') });
   test('quem responde antes do modelo ficar pronto vê a animação de espera', async ({ page, provedor }) => {
     await chegar(page);
     await desejar(page, 'uma melancia');

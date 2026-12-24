@@ -1,7 +1,6 @@
 // Idiomas, tamanhos de tela, rolagem e movimento.
-import { criarSimulado } from '../../server/llm/simulado.js';
 import { textos } from '../../src/app/i18n.js';
-import { abrir, chegar, desejar, esperarCriado, expect, pt, responder, test } from './apoio.js';
+import { abrir, chegar, demorado, desejar, esperarCriado, expect, pt, responder, test } from './apoio.js';
 
 const rolaDeLado = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 const irPara = (page, alvo) => page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
@@ -89,13 +88,15 @@ test('quem criou com a 2ª tela pela metade vê a mensagem inteira', async ({ pa
 });
 
 test.describe('resposta demorada', () => {
-  test.use({ provedor: async ({}, use) => { await use(criarSimulado({ atrasoMs: 5000 })); } }); // 1 s para interpretar
-  test('quem já desceu para os projetos não é puxado de volta', async ({ page }) => {
+  test.use({ provedor: demorado('normalizar') });
+  test('quem já desceu para os projetos não é puxado de volta', async ({ page, provedor }) => {
     await chegar(page);
     await irPara(page, '#que-haja');
     await desejar(page, 'pornô');
     await irPara(page, '#projetos');
+    await expect(page.locator('[aria-current]')).toHaveAttribute('href', '#projetos');
     const altura = await page.evaluate(() => scrollY);
+    provedor.terminar();
     await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda.obsceno);
     await page.waitForTimeout(700);
     expect(await page.evaluate(() => scrollY)).toBe(altura);
