@@ -113,13 +113,18 @@ Para aceitar ou recusar um assunto inteiro, mude a tabela `ASSUNTOS` em `server/
 O banco guarda os objetos, **a lista de bloqueios**, os limites e o gasto do dia. Se o volume se perder, cada objeto volta quando alguém o pedir de novo, mas os bloqueios não. Ainda não há cópia automática. Para copiar à mão, com uma pausa de alguns segundos no site:
 
 ```bash
-docker compose stop && docker compose cp portal:/app/dados/portal.db copia.db; docker compose start
+docker compose stop && \
+  docker compose cp portal:/app/dados/portal.db copia.db; \
+  docker compose start
 ```
 
 Para trocar o banco atual pela cópia:
 
 ```bash
-docker compose stop && docker compose run --rm -T portal sh -c 'rm -f dados/portal.db* && cat > dados/portal.db' < copia.db && docker compose up -d
+docker compose stop && \
+  docker compose run --rm -T portal \
+    sh -c 'rm -f dados/portal.db* && cat > dados/portal.db' < copia.db && \
+  docker compose up -d
 ```
 
 - **Não copie com o servidor no ar.** Os dados recentes ficam em outro arquivo, o `portal.db-wal`, e a cópia sai incompleta.
@@ -154,7 +159,7 @@ server/
   llm/                  cliente HTTP, instruções, provedores, provedor simulado, atalhos de geometria
   testes/               servidor, limites, geometria e textos (npm test)
 testes/
-  navegador/            o site inteiro em três motores: criação, CAPTCHAs, versão leve, telas, acessibilidade
+  navegador/            o site inteiro, nos três motores (npm run test:navegador)
   llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
 scripts/                desenvolvimento, benchmarks da GPU e gravação do vídeo
 Dockerfile              a imagem, que roda sem privilégios
@@ -177,7 +182,8 @@ GET  /api/saude                       → { ok: true }
 texto  = até 200 caracteres, e só os 120 primeiros contam
 idioma = pt | en | es | zh-Hans
 Objeto = { id, conceito, rotulos: { pt, en, es, "zh-Hans" }, geometria: { partes: [...] }, criadoEm }
-Erros  = { erro }: 4xx pedido_invalido · 404 nao_encontrado (rota) · 502 sem_resposta (o LLM falhou) · 500 interno
+Erros  = { erro }: 4xx pedido_invalido · 404 nao_encontrado (rota)
+                   502 sem_resposta (o LLM falhou) · 500 interno
 ```
 
 O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar os atalhos descritos em `server/llm/expandir.js`, que o servidor converte antes de validar.
