@@ -1,6 +1,7 @@
 // "Que haja…": do texto do visitante ao objeto em órbita.
 //   normalizar → memória → modelo pronto (mesmo conceito ou sinônimo) → limites → geração em segundo plano
 import { createHash, randomBytes } from 'node:crypto';
+import { TetoAtingido } from './limites.js';
 import { geometriaDoLlm } from './llm/expandir.js';
 
 export const IDIOMAS = ['pt', 'en', 'es', 'zh-Hans'];
@@ -9,8 +10,8 @@ const MEMORIA_MS = 30 * DIA;
 const PEDIDO_MS = 5 * 60 * 1000;
 const RECUSAS = new Set(['gibberish', 'meta', 'obsceno']);
 
-export class FalhaNaCriacao extends Error { constructor(m) { super(m); this.name = 'FalhaNaCriacao'; } }
-class TetoAtingido extends Error {}
+/** O LLM respondeu, mas o site não pode usar. `etapa`: 'normalizar' ou 'gerar'. */
+export class FalhaNaCriacao extends Error { constructor(etapa, motivo) { super(motivo); Object.assign(this, { name: 'FalhaNaCriacao', etapa }); } }
 /** Quem falhou foi o LLM (502) ou o servidor (500)? */
 export const falhaDoLlm = (e) => e.name === 'ErroLLM' || e.name === 'FalhaNaCriacao';
 /** O pior custo de um objeto, do texto ao desenho. */
@@ -36,6 +37,7 @@ export function lerNormalizacao(json) {
   return { status: 'ok', conceito, rotulos };
 }
 
+/** @param {{ provedor: () => object }} o o LLM em uso: pode mudar com o servidor no ar, então cada pedido vai até o fim com o mesmo */
 export function criarDesejos({ config, banco, limites, provedor, agora = Date.now, log = { info() {}, warn() {} } }) {
   const { vidaMs, maxObjetos } = config.limites;
   const prazo = () => ({ agora: agora(), vidaMs, maxObjetos });
@@ -43,50 +45,47 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
   const pedidos = new Map(); // id do pedido → { promessa, expira }
   let publicado = null;      // resposta pronta de /universo, refeita só quando algo muda
 
-  /** Chamada paga: reserva o pior custo no teto do dia e acerta com o custo real. */
-  async function pagar(tipo, chamar) {
-    const acertar = limites.reservar(provedor.custoMaximo[tipo]);
-    if (!acertar) throw new TetoAtingido();
-    try { const r = await chamar(); acertar(r.custo); return r; }
-    catch (e) { acertar(e.cobravel ? provedor.custoMaximo[tipo] : 0); throw e; }
-  }
+  /** `etapa`: 'normalizar', 'gerar' ou 'vetor'. */
+  const pagar = (llm, etapa, ...pedido) => limites.pagar(llm.custoMaximo[etapa], () => llm[etapa](...pedido));
 
-  async function interpretar(texto, idioma, ip) {
+  async function interpretar(llm, texto, idioma, ip) {
     // "manga" muda de sentido com o idioma, e a resposta muda com as instruções do LLM
-    const chave = limites.anonimo([provedor.versao, idioma, chaveDoTexto(texto)].join('\n'));
+    const chave = limites.anonimo([llm.versao, idioma, chaveDoTexto(texto)].join('\n'));
     const lembrado = banco.lembrar(chave, agora() - MEMORIA_MS);
     if (lembrado) return { ...lembrado, chave };
     if (!limites.podeIp(ip, 'leitura')) return { status: 'limite_ip' };
     limites.usarIp(ip, 'leitura');
-    if (!limites.cabe(custoDeUmObjeto(provedor))) return { status: 'teto_diario' }; // não paga para ler o que não poderia desenhar
-    const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar(texto, idioma))).json);
-    if (!lido) throw new FalhaNaCriacao('o LLM devolveu uma normalização inválida');
+    if (!limites.cabe(custoDeUmObjeto(llm))) return { status: 'teto_diario' }; // não paga para ler o que não poderia desenhar
+    const lido = lerNormalizacao((await pagar(llm, 'normalizar', texto, idioma)).json);
+    if (!lido) throw new FalhaNaCriacao('normalizar', 'o LLM devolveu uma normalização inválida');
     banco.memorizar(chave, lido, agora());
     return { ...lido, chave };
   }
 
   /** Vetor dos rótulos nos quatro idiomas: sinônimos compartilham traduções, vizinhos (gato/cachorro) não. */
-  const vetorizar = async (rotulos) => (await pagar('vetor', () => provedor.vetor(Object.values(rotulos).join(', ')))).vetor;
-  async function vetorizarSeDer(rotulos) {
-    if (!provedor.vetorModelo) return null;
-    try { return await vetorizar(rotulos); }
+  const vetorizar = (llm, rotulos) => pagar(llm, 'vetor', Object.values(rotulos).join(', '));
+  async function vetorizarSeDer(llm, rotulos) {
+    if (!llm.vetorModelo) return null;
+    try { return (await vetorizar(llm, rotulos)).vetor; }
     catch (e) { log.warn({ erro: e.message }, 'sem embeddings: seguindo só pelo conceito'); return null; }
   }
 
-  async function desenhar(conceito) {
+  async function desenhar(llm, conceito) {
+    let usd = 0;
     for (let tentativa = 1; tentativa <= 2; tentativa++) {
       const inicio = agora();
-      const { json, custo, corte } = await pagar('gerar', () => provedor.gerar(conceito));
+      const { json, custo, corte } = await pagar(llm, 'gerar', conceito);
       const geometria = geometriaDoLlm(json);
+      usd += custo;
       log.info({ conceito, tentativa, partes: geometria?.partes.length ?? 0, usd: custo, ms: agora() - inicio, corte }, 'geração');
-      if (geometria) return geometria;
+      if (geometria) return { geometria, custo: usd };
     }
-    throw new FalhaNaCriacao(`nenhuma geometria válida para "${conceito}"`);
+    throw new FalhaNaCriacao('gerar', `nenhuma geometria válida para "${conceito}"`);
   }
 
-  async function fabricar({ conceito, rotulos, vetor }) {
-    const geometria = await desenhar(conceito);
-    const objeto = banco.salvarModelo({ conceito, rotulos, geometria, vetor, vetorModelo: provedor.vetorModelo, origem: provedor.nome }, prazo());
+  async function fabricar(llm, { conceito, rotulos, vetor }) {
+    const { geometria } = await desenhar(llm, conceito);
+    const objeto = banco.salvarModelo({ conceito, rotulos, geometria, vetor, vetorModelo: llm.vetorModelo, origem: llm.nome }, prazo());
     publicado = null;
     return objeto;
   }
@@ -113,17 +112,18 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
       if (!texto) return { status: 'gibberish' };
       if (!limites.podeIp(ip, 'desejo')) return { status: 'limite_ip' };
       limites.usarIp(ip, 'desejo');
+      const llm = provedor();
       try {
-        const desejo = await interpretar(texto, idioma, ip);
+        const desejo = await interpretar(llm, texto, idioma, ip);
         if (desejo.status !== 'ok') return { status: desejo.status };
         const { conceito, rotulos, chave } = desejo;
 
         const igual = banco.modeloPorConceito(conceito);
         if (igual) return entregarPronto(igual);
-        const vetor = emCurso.has(conceito) ? null : await vetorizarSeDer(rotulos);
+        const vetor = emCurso.has(conceito) ? null : await vetorizarSeDer(llm, rotulos);
 
         // daqui até iniciar a geração não há await: nenhum outro pedido se mete no meio
-        const parecido = vetor && banco.modeloParecido(vetor, provedor.vetorModelo, config.semelhancaMinima);
+        const parecido = vetor && banco.modeloParecido(vetor, llm.vetorModelo, config.semelhancaMinima);
         const modelo = banco.modeloPorConceito(conceito) ?? parecido?.modelo;
         if (modelo) {
           if (modelo.conceito !== conceito) {
@@ -136,9 +136,9 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
         let promessa = emCurso.get(conceito);
         if (!promessa) {
           if (!limites.podeIp(ip, 'criacao')) return { status: 'limite_ip' };
-          if (!limites.cabe(provedor.custoMaximo.gerar)) return { status: 'teto_diario' };
+          if (!limites.cabe(llm.custoMaximo.gerar)) return { status: 'teto_diario' };
           const devolver = limites.usarIp(ip, 'criacao');
-          promessa = fabricar({ conceito, rotulos, vetor }).finally(() => emCurso.delete(conceito));
+          promessa = fabricar(llm, { conceito, rotulos, vetor }).finally(() => emCurso.delete(conceito));
           emCurso.set(conceito, promessa);
           promessa.catch((e) => { devolver(); log.warn({ conceito, erro: e.message }, 'criação falhou'); }); // falha não gasta a cota
         }
@@ -170,16 +170,20 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
     /** O painel mexeu nos objetos: a resposta pronta não vale mais. */
     mudaramAsOrbitas() { publicado = null; },
 
-    /** Um pedido de verdade ao LLM, do texto ao desenho, sem guardar nada. false: o teto não deixou; se o LLM falha, lança. */
-    async provar() {
+    /**
+     * Um pedido de verdade ao LLM, do texto ao desenho, sem guardar nada: { rotulos, geometria, custo, ms }, com quanto cada etapa demorou.
+     * null: o teto não deixou. Se o LLM falha, lança.
+     */
+    async provar(llm = provedor()) {
+      const cronometrar = async (fazer) => { const inicio = performance.now(), r = await fazer(); return [r, Math.round(performance.now() - inicio)]; };
       try {
-        const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar('uma melancia', 'pt'))).json);
-        if (lido?.status !== 'ok') throw new FalhaNaCriacao('o LLM não entendeu "uma melancia"');
-        if (provedor.vetorModelo) await vetorizar(lido.rotulos);
-        await desenhar(lido.conceito);
-        return true;
+        const [lido, normalizar] = await cronometrar(() => pagar(llm, 'normalizar', 'uma melancia', 'pt')), desejo = lerNormalizacao(lido.json);
+        if (desejo?.status !== 'ok') throw new FalhaNaCriacao('normalizar', 'o LLM não entendeu "uma melancia"');
+        const vetor = llm.vetorModelo ? await vetorizar(llm, desejo.rotulos) : { custo: 0 };
+        const [{ geometria, custo }, gerar] = await cronometrar(() => desenhar(llm, desejo.conceito));
+        return { rotulos: desejo.rotulos, geometria, custo: lido.custo + vetor.custo + custo, ms: { normalizar, gerar } };
       } catch (e) {
-        if (e instanceof TetoAtingido) return false;
+        if (e instanceof TetoAtingido) return null;
         throw e;
       }
     },

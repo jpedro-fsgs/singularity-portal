@@ -1,6 +1,6 @@
 // SQLite (node:sqlite): um arquivo só, síncrono, num processo só. Sem corrida entre consultas.
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
@@ -55,6 +55,10 @@ const PAGINAS_GUARDADAS = 50;
 
 const paraVetor = (blob) => new Float32Array(blob.buffer.slice(blob.byteOffset, blob.byteOffset + blob.byteLength));
 const paraBlob = (v) => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+/** O arquivo pode guardar a chave do LLM: só quem roda o servidor lê. O SQLite dá aos arquivos auxiliares a permissão do principal. */
+function trancar(caminho) {
+  try { for (const parte of ['', '-wal', '-shm']) if (existsSync(caminho + parte)) chmodSync(caminho + parte, 0o600); } catch { /* o arquivo é de outro usuário, ou o sistema não tem isso */ }
+}
 /** Para buscar sem ligar para acento nem maiúscula. */
 const simples = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -66,7 +70,9 @@ const ITEM = `SELECT m.conceito, m.rotulos, m.geometria, m.criado_em, o.criado_e
 export function abrirBanco(caminho) {
   if (caminho !== ':memory:') mkdirSync(dirname(caminho), { recursive: true });
   const db = new DatabaseSync(caminho);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+  if (caminho !== ':memory:') trancar(caminho);
+  // secure_delete: uma chave trocada, ou o rastro de um visitante, é zerado no arquivo, não só marcado como livre
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000; PRAGMA secure_delete = ON;');
 
   const emTransacao = (f) => {
     db.exec('BEGIN IMMEDIATE');
@@ -126,6 +132,11 @@ export function abrirBanco(caminho) {
     devolverModelo: db.prepare(`INSERT INTO modelos (conceito, rotulos, geometria, vetor, vetor_modelo, origem, criado_em, bloqueado)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
     devolverObjeto: db.prepare('INSERT INTO objetos (id, modelo_id, criado_em, fixado) VALUES (?, ?, ?, ?)'),
+
+    llm: db.prepare("SELECT valor FROM ajustes WHERE nome = 'llm'"),
+    trocarLlm: db.prepare("INSERT OR REPLACE INTO ajustes (nome, valor) VALUES ('llm', ?)"),
+    esquecerLlm: db.prepare("DELETE FROM ajustes WHERE nome = 'llm'"),
+    apagarDeOrigem: db.prepare('DELETE FROM modelos WHERE origem = ? AND bloqueado = 0'),
 
     senha: db.prepare("SELECT valor FROM ajustes WHERE nome = 'senha'"),
     trocarSenha: db.prepare("INSERT OR REPLACE INTO ajustes (nome, valor) VALUES ('senha', ?)"),
@@ -251,6 +262,16 @@ export function abrirBanco(caminho) {
       const { id } = q.devolverModelo.get(m.conceito, m.rotulos, m.geometria, m.vetor, m.vetor_modelo, m.origem, m.criado_em, m.bloqueado); // o id antigo já pode ser de outro
       for (const o of objetos) q.devolverObjeto.run(o.id, id, o.criado_em, o.fixado);
     }),
+
+    // ── painel: LLM ──
+    /** A conexão que o dono escolheu no painel, com a chave (ver llm/atual.js), ou null: vale o .env. */
+    llm: () => JSON.parse(q.llm.get()?.valor ?? 'null'),
+    trocarLlm(conexao) {
+      if (conexao) q.trocarLlm.run(JSON.stringify(conexao)); else q.esquecerLlm.run();
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); // a chave de antes não fica esquecida no -wal
+    },
+    /** Apaga o que um provedor desenhou, menos o que o dono bloqueou. Devolve quantos modelos eram. */
+    apagarDeOrigem: (origem) => q.apagarDeOrigem.run(origem).changes,
 
     // ── painel: quem entra ──
     /** Resumo da senha, ou null se o dono ainda não criou uma. */

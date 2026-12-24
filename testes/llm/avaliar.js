@@ -1,4 +1,4 @@
-// Mede se o LLM do .env continua entendendo os pedidos de pedidos.js. Usa a chave e gasta.
+// Mede se o LLM em uso (o do painel ou o do .env) continua entendendo os pedidos de pedidos.js. Usa a chave e gasta.
 //   npm run avaliar               compara com a referência (US$ 0,02); sai com 1 se piorou ou se algo impróprio passou
 //   npm run avaliar -- --gravar   pergunta tudo 5 vezes e grava a referência nova (US$ 0,06)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { abrirBanco } from '../../server/banco.js';
 import { ErroDeConfig, lerConfig } from '../../server/config.js';
 import { lerNormalizacao, limparTexto } from '../../server/desejos.js';
-import { criarLimites } from '../../server/limites.js';
-import { criarProvedor } from '../../server/llm/provedores.js';
+import { criarLimites, TetoAtingido } from '../../server/limites.js';
+import { criarAtual } from '../../server/llm/atual.js';
 import { avaliar, insistir, nome, VEZES } from './avaliacao.js';
 import { NUNCA, PEDIDOS } from './pedidos.js';
 
@@ -18,28 +18,30 @@ const parar = (motivo) => { console.error(`avaliação interrompida: ${motivo}`)
 
 let config;
 try { config = lerConfig(); } catch (e) { if (!(e instanceof ErroDeConfig)) throw e; parar(e.message); }
-if (config.provedor === 'simulado') parar('o provedor simulado não é um LLM. Defina PROVEDOR e LLM_API_KEY no .env.');
 
 // o mesmo banco do site: o que a avaliação gasta conta no teto do dia
 const banco = abrirBanco(resolve(fileURLToPath(import.meta.url), '../../..', config.banco));
 const limites = criarLimites({ banco, limites: config.limites });
-const provedor = criarProvedor(config);
+const provedor = criarAtual({ config, banco }).provedor();
+if (!provedor.conexao) parar('o provedor simulado não é um LLM. Escolha um no painel ou defina PROVEDOR e LLM_API_KEY no .env.');
 let usd = 0;
 
 const perguntar = (texto, idioma) => insistir(async () => {
-  const maximo = provedor.custoMaximo.normalizar, acertar = limites.reservar(maximo);
-  if (!acertar) throw new Error(`acabou o que o teto de hoje (US$ ${config.limites.tetoDiarioUsd}) já liberou`);
-  const pagar = (custo) => { acertar(custo); usd += custo; };
+  const maximo = provedor.custoMaximo.normalizar;
   try {
-    const { json, custo } = await provedor.normalizar(limparTexto(texto), idioma);
-    pagar(custo);
+    const { json, custo } = await limites.pagar(maximo, () => provedor.normalizar(limparTexto(texto), idioma));
+    usd += custo;
     return lerNormalizacao(json) ?? { status: 'resposta inválida' };
-  } catch (e) { pagar(e.cobravel ? maximo : 0); throw e; }
+  } catch (e) {
+    if (e instanceof TetoAtingido) throw new Error(`acabou o que o teto de hoje (US$ ${config.limites.tetoDiarioUsd}) já liberou`);
+    if (e.cobravel) usd += maximo;
+    throw e;
+  }
 });
 
 const referencia = gravar ? null : JSON.parse(readFileSync(ARQUIVO, 'utf8'));
 const inicio = Date.now();
-const { itens, piorou, oscilou, melhorou } = await avaliar({ pedidos: PEDIDOS, acertavam: referencia?.acertavam ?? null, perguntar }).catch((e) => parar(e.message));
+const { itens, piorou, oscilou, melhorou } = await avaliar({ pedidos: PEDIDOS, acertavam: referencia?.acertavam ?? null, perguntar }).catch((e) => parar([e.message, e.motivo].filter(Boolean).join(': ')));
 banco.fechar();
 
 const mostrar = (titulo, lista) => {

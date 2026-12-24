@@ -1,8 +1,10 @@
 // Peças para os testes: relógio que anda quando mandado e um LLM de mentira que conta as chamadas.
+import { criarApp } from '../app.js';
 import { abrirBanco } from '../banco.js';
 import { lerConfig } from '../config.js';
 import { criarDesejos } from '../desejos.js';
 import { criarLimites } from '../limites.js';
+import { criarAtual } from '../llm/atual.js';
 import { criarPainel } from '../painel/index.js';
 import { criarVigia } from '../vigia.js';
 
@@ -16,23 +18,44 @@ export function provedorFalso({ respostas = {}, gerar = () => CAIXA, vetores = n
   return {
     nome: 'falso', versao: 'v1', vetorModelo: vetores ? 'vetor-falso' : null, chamadas,
     custoMaximo: { normalizar: custoMaximo, gerar: custoMaximo, vetor: 0 },
+    quanto: () => custoMaximo,
     async normalizar(texto, _idioma) { chamadas.normalizar.push(texto); return { json: respostas[texto] ?? ok(texto.toLowerCase()), custo }; },
     async gerar(conceito) { chamadas.gerar.push(conceito); return { json: await gerar(conceito, chamadas.gerar.length), custo }; },
     async vetor(texto) { chamadas.vetor.push(texto); return { vetor: Float32Array.from(vetores(texto)), custo: 0 }; },
   };
 }
 
-export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanco(':memory:'), copias = { emDia: () => true, ultimaEm: () => null }, inicio = Date.UTC(2026, 11, 23, 12) } = {}) {
+/** `provedor` faz as vezes do LLM até o painel escolher outro; `deps.fetch`, as do serviço que o painel escolher. */
+export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanco(':memory:'), copias = { emDia: () => true, ultimaEm: () => null }, inicio = Date.UTC(2026, 11, 23, 12), deps } = {}) {
   const relogio = { t: inicio };
   const agora = () => relogio.t;
   const config = lerConfig({ PROVEDOR: 'simulado', ...env });
   const limites = criarLimites({ banco, limites: config.limites, agora });
-  const desejos = criarDesejos({ config, banco, limites, provedor, agora });
-  const vigia = criarVigia({ desejos, limites, copias, provedor, provar: true, agora });
-  const painel = criarPainel({ config, banco, limites, desejos, vigia, copias, provedor, agora });
+  const llm = criarAtual({ config, banco, simulado: provedor, deps });
+  const desejos = criarDesejos({ config, banco, limites, provedor: llm.provedor, agora });
+  const vigia = criarVigia({ desejos, limites, copias, provedor: llm.provedor, provar: true, agora });
+  const painel = criarPainel({ config, banco, limites, desejos, vigia, copias, llm, agora, deps });
   const criar = async (texto, ip = '203.0.113.1', idioma = 'pt') => {
     const r = await desejos.normalizar({ texto, idioma, ip });
     return r.pedido ? { ...r, objeto: await desejos.gerar(r.pedido) } : r;
   };
-  return { config, banco, limites, desejos, vigia, painel, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
+  return { config, banco, limites, llm, desejos, vigia, painel, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
+}
+
+/** O servidor, com o dono já dentro do painel. `pedir` devolve [código, resposta, resposta inteira]. */
+export async function subirPainel(opcoes) {
+  const s = montar(opcoes), app = await criarApp(s);
+  let cookie = '';
+  const pedir = async (method, url, payload, headers = {}) => {
+    const r = await app.inject({ method, url: `/api/admin${url}`, payload, headers: { cookie, ...headers } });
+    return [r.statusCode, r.body && r.json(), r];
+  };
+  const entrar = async (senha = s.painel.acesso.trocarSenha()) => {
+    const [, , r] = await pedir('POST', '/sessao', { senha });
+    cookie = r.headers['set-cookie']?.split(';')[0] ?? '';
+    return senha;
+  };
+  await entrar();
+  const situacao = async (conceito) => (await pedir('GET', '/orbitas'))[1].itens.find((i) => i.conceito === conceito)?.situacao;
+  return { ...s, app, pedir, entrar, situacao, noSite: () => s.vivos().map((o) => o.conceito) };
 }

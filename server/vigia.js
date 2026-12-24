@@ -13,7 +13,7 @@ export function criarVigia({ desejos, limites, copias, provedor, provar, agora =
 
   const avisos = () => [
     llmFalhou && 'llm',
-    limites.acabou(custoDeUmObjeto(provedor)) && 'teto',
+    limites.acabou(custoDeUmObjeto(provedor())) && 'teto',
     copiaFalhou && 'copia',
     agora() - erroEm < HORA && 'erro',
   ].filter(Boolean);
@@ -35,7 +35,7 @@ export function criarVigia({ desejos, limites, copias, provedor, provar, agora =
     } catch (e) {
       if (!falhaDoLlm(e)) throw e;
       llmFalhou = true;
-      log.error({ erro: e.message }, 'o LLM não passou na prova');
+      log.error({ erro: e.message, motivo: e.motivo }, 'o LLM não passou na prova'); // o texto da prova é do site: o motivo pode ir para o log
     }
   }
 
@@ -47,6 +47,8 @@ export function criarVigia({ desejos, limites, copias, provedor, provar, agora =
 
   return {
     falhou, provar,
+    /** O dono trocou o LLM pelo painel. `provado`: ele acabou de passar no teste; senão, quem diz é a próxima ronda. */
+    trocouLlm(provado) { suspeito = !provado; llmFalhou = false; provadoEm = provado ? agora() : -Infinity; },
     /** O que precisa do dono agora: 'llm', 'teto', 'copia' ou 'erro'. Sem números, porque /api/avisos é público. */
     avisos,
     /** Quando o LLM passou na prova pela última vez; null se ainda não passou desde que o servidor subiu. */

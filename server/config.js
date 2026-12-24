@@ -1,16 +1,7 @@
 // Configuração por variáveis de ambiente (ver .env.example). Falha cedo e diz o que falta.
 
-// Preços em US$ por 1 milhão de tokens. A entrada do gpt-6-luna já conta a gravação de cache (1,25×),
-// para o teto diário errar para cima. Outro modelo: definir PRECO_ENTRADA e PRECO_SAIDA.
-const PRECOS = {
-  'gpt-6-luna': { entrada: 0.125, saida: 0.5 },
-  'text-embedding-3-small': { entrada: 0.02 },
-};
-
-const PROVEDORES = {
-  openai: { baseUrl: 'https://api.openai.com/v1', cabecalhoSessao: null },
-  'opencode-go': { baseUrl: 'https://opencode.ai/inference/go/openai/v1', cabecalhoSessao: 'x-opencode-session' },
-};
+import { jeitoInicial } from './llm/protocolos.js';
+import { precoDe, SERVICOS } from './llm/servicos.js';
 
 export class ErroDeConfig extends Error {}
 
@@ -33,45 +24,44 @@ function proxy(valor = '') {
   return v;
 }
 
+/** O LLM do .env, na forma que server/llm/provedores.js entende. O do painel, quando há, vale mais (ver server/llm/atual.js). */
+function lerLlm(env, servico, chave) {
+  const { enderecos, limite, sessao, bearer, ...padrao } = SERVICOS[servico], [protocolo] = Object.keys(enderecos);
+  const modelo = env.LLM_MODELO?.trim() || padrao.modelo, vetorModelo = env.EMBEDDING_MODELO?.trim() || padrao.vetorModelo || null;
+  if (!modelo) throw new ErroDeConfig(`Falta LLM_MODELO: o ${padrao.nome} não tem um modelo padrão aqui.`);
+  const precos = {
+    entrada: numero(env, 'PRECO_ENTRADA', precoDe(modelo)?.entrada),
+    saida: numero(env, 'PRECO_SAIDA', precoDe(modelo)?.saida),
+    vetor: numero(env, 'PRECO_EMBEDDING', vetorModelo ? precoDe(vetorModelo)?.entrada : 0),
+  };
+  // sem preço não existe teto diário: melhor não subir do que gastar às cegas
+  if (precos.entrada === undefined || precos.saida === undefined) {
+    throw new ErroDeConfig(`Não sei o preço de ${modelo}: defina PRECO_ENTRADA e PRECO_SAIDA (US$ por 1 milhão de tokens).`);
+  }
+  if (precos.vetor === undefined) throw new ErroDeConfig(`Não sei o preço de ${vetorModelo}: defina PRECO_EMBEDDING.`);
+  const endereco = env.LLM_BASE_URL?.trim().replace(/\/$/, '') || enderecos[protocolo];
+  if (!URL.canParse(endereco)) throw new ErroDeConfig(`LLM_BASE_URL=${endereco} não é um endereço (ex.: https://exemplo.com/v1).`);
+  return {
+    servico, protocolo, endereco, chave, modelo, vetorModelo, precos,
+    esforco: env.LLM_ESFORCO?.trim() ?? 'none', // vazio = não envia o parâmetro
+    jeito: jeitoInicial(protocolo, limite),
+    ...(sessao && { sessao }), ...(bearer && { bearer }),
+  };
+}
+
 export function lerConfig(env = process.env) {
   const producao = env.NODE_ENV === 'production';
   const chave = env.LLM_API_KEY?.trim() || '';
   let provedor = env.PROVEDOR?.trim() || 'openai';
-  if (provedor !== 'simulado' && !Object.hasOwn(PROVEDORES, provedor)) {
-    throw new ErroDeConfig(`PROVEDOR=${provedor} não existe. Use openai, opencode-go ou simulado.`);
+  if (provedor !== 'simulado' && !Object.hasOwn(SERVICOS, provedor)) {
+    throw new ErroDeConfig(`PROVEDOR=${provedor} não existe. Use ${Object.keys(SERVICOS).join(', ')} ou simulado.`);
   }
   let aviso = null;
-  if (provedor !== 'simulado' && !chave) {
-    if (producao) throw new ErroDeConfig('Falta LLM_API_KEY. Para rodar sem chave, use PROVEDOR=simulado.');
-    aviso = `sem LLM_API_KEY: usando o provedor simulado no lugar de "${provedor}"`;
-    provedor = 'simulado';
+  if (provedor !== 'simulado' && !chave && !SERVICOS[provedor].local) { // o dono ainda pode escolher um LLM no painel
+    aviso = producao ? 'sem LLM_API_KEY: se não houver um LLM configurado no painel (/admin), ninguém cria nada' : `sem LLM_API_KEY: usando o provedor simulado no lugar de "${provedor}"`;
+    provedor = producao ? 'nenhum' : 'simulado';
   }
-
-  let llm = null;
-  if (provedor !== 'simulado') {
-    const modelo = env.LLM_MODELO?.trim() || 'gpt-6-luna';
-    const modeloEmbedding = env.EMBEDDING_MODELO?.trim() || 'text-embedding-3-small';
-    const precos = {
-      entrada: numero(env, 'PRECO_ENTRADA', PRECOS[modelo]?.entrada),
-      saida: numero(env, 'PRECO_SAIDA', PRECOS[modelo]?.saida),
-      embedding: numero(env, 'PRECO_EMBEDDING', PRECOS[modeloEmbedding]?.entrada),
-    };
-    // sem preço não existe teto diário: melhor não subir do que gastar às cegas
-    if (precos.entrada === undefined || precos.saida === undefined) {
-      throw new ErroDeConfig(`Não sei o preço de ${modelo}: defina PRECO_ENTRADA e PRECO_SAIDA (US$ por 1 milhão de tokens).`);
-    }
-    if (precos.embedding === undefined) throw new ErroDeConfig(`Não sei o preço de ${modeloEmbedding}: defina PRECO_EMBEDDING.`);
-    llm = {
-      ...PROVEDORES[provedor],
-      ...(env.LLM_BASE_URL?.trim() ? { baseUrl: env.LLM_BASE_URL.trim().replace(/\/$/, '') } : {}),
-      chave,
-      modelo,
-      esforco: env.LLM_ESFORCO?.trim() ?? 'none', // vazio = não envia o parâmetro
-      modeloEmbedding,
-      precos,
-      userAgent: 'portal-api/1.0',
-    };
-  }
+  const llm = provedor === 'simulado' || provedor === 'nenhum' ? null : lerLlm(env, provedor, chave);
 
   return {
     producao,

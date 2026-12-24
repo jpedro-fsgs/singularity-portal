@@ -153,7 +153,8 @@ test('a cópia não leva nada sobre visitantes, nem a chave que protege os ender
   const s = await subir({ nome: 'privada' });
   await s.criar('melancia', '203.0.113.7'); await s.criar('foguete', '2001:db8:1:2::3');
   const sessao = createHash('sha256').update(s.painel.acesso.entrar(s.painel.acesso.trocarSenha())).digest('base64url');
-  const marcas = [s.banco.senha(), sessao, s.banco.segredo, s.limites.anonimo('203.0.113.7'), s.limites.anonimo('2001:db8:1:2::/64'), s.limites.anonimo('2001:db8:1::/48'), s.limites.anonimo('v1\npt\nmelancia')];
+  s.banco.trocarLlm({ modelo: 'm', endereco: 'https://llm.exemplo', chave: 'sk-a-chave-do-llm' });
+  const marcas = ['sk-a-chave-do-llm', s.banco.senha(), sessao, s.banco.segredo, s.limites.anonimo('203.0.113.7'), s.limites.anonimo('2001:db8:1:2::/64'), s.limites.anonimo('2001:db8:1::/48'), s.limites.anonimo('v1\npt\nmelancia')];
   const tem = (arquivo) => { const bytes = readFileSync(arquivo); return marcas.map((m) => bytes.includes(m)); };
   const copia = s.copias.copiar();
   s.banco.fechar(); // junta o -wal no arquivo principal

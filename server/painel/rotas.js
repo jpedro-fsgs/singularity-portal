@@ -1,6 +1,9 @@
 // As rotas de /api/admin. Sem sessão, só dá para perguntar se há uma, entrar e sair.
 import { IDIOMAS } from '../desejos.js';
+import { PROTOCOLOS } from '../llm/protocolos.js';
+import { SERVICOS } from '../llm/servicos.js';
 import { SESSAO_MS } from './acesso.js';
+import { ESFORCOS, OUTRO } from './llm.js';
 
 const COOKIE = 'sp_painel';
 const chave = (req) => req.headers.cookie?.split('; ').find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
@@ -15,20 +18,28 @@ function deOutroSite({ method, headers, host }) {
 }
 
 const texto = (maxLength, minLength = 0) => ({ type: 'string', minLength, maxLength });
+const um = (valores) => ({ type: 'string', enum: valores });
 const corpo = (properties, required = Object.keys(properties)) => ({ body: { type: 'object', required, additionalProperties: false, properties } });
 const conceito = { params: { type: 'object', properties: { conceito: texto(40, 1) } } };
 const busca = { querystring: { type: 'object', additionalProperties: false, properties: {
   busca: texto(60),
-  situacao: { type: 'string', enum: ['', 'orbita', 'fixado', 'guardado', 'bloqueado'] },
+  situacao: um(['', 'orbita', 'fixado', 'guardado', 'bloqueado']),
   em: { type: 'integer' },
   conceito: texto(40),
 } } };
 
-const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, nome_vazio: 400, tarde_demais: 410 };
-const responder = (resposta, r) => (r.erro ? resposta.code(STATUS[r.erro]).send(r) : r);
+const servico = { servico: um([...Object.keys(SERVICOS), OUTRO]), protocolo: um(Object.keys(PROTOCOLOS)), endereco: texto(300), chave: texto(4000) };
+const preco = { type: 'number', minimum: 0, maximum: 1000 }, porMilhao = { entrada: preco, saida: preco, vetor: preco };
+const escolhido = {
+  ...servico, modelo: texto(200, 1), vetorModelo: texto(200), esforco: um(ESFORCOS),
+  precos: { type: 'object', additionalProperties: false, required: Object.keys(porMilhao), properties: porMilhao },
+};
+
+const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, tarde_demais: 410, teto: 409, llm: 502 };
+const responder = (resposta, r) => (r.erro ? resposta.code(STATUS[r.erro] ?? 400).send(r) : r);
 
 /** @param {ReturnType<import('./index.js').criarPainel>} painel */
-export const rotasDoPainel = ({ acesso, orbitas, pagina, resumo }) => async (api) => {
+export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, resumo }) => async (api) => {
   const aberta = { config: { aberta: true } };
 
   api.addHook('onRequest', async (req, resposta) => { // antes de ler o corpo do pedido
@@ -62,6 +73,14 @@ export const rotasDoPainel = ({ acesso, orbitas, pagina, resumo }) => async (api
   api.put('/orbitas/:conceito/nomes', { schema: { ...conceito, ...corpo(Object.fromEntries(IDIOMAS.map((idioma) => [idioma, texto(80)]))) } },
     async (req, resposta) => responder(resposta, orbitas.renomear(req.params.conceito, req.body)));
   api.post('/desfazer', { schema: corpo({ id: texto(36, 36) }) }, async (req, resposta) => responder(resposta, orbitas.desfazer(req.body.id)));
+
+  // ── LLM ──
+  const bodyLimit = 8192; // há chaves de mais de mil letras
+  api.get('/llm', async () => llm.estado());
+  api.post('/llm/modelos', { bodyLimit, schema: corpo(servico, ['servico', 'protocolo']) }, async (req, resposta) => responder(resposta, await llm.listar(req.body)));
+  api.post('/llm/testar', { bodyLimit, schema: corpo(escolhido, ['servico', 'protocolo', 'modelo', 'esforco', 'precos']) }, async (req, resposta) => responder(resposta, await llm.experimentar(req.body)));
+  api.post('/llm/desfazer', { schema: corpo({ id: texto(36, 36) }) }, async (req, resposta) => responder(resposta, llm.desfazer(req.body.id)));
+  api.delete('/llm', async () => llm.voltarAoEnv());
 
   // ── página ──
   const verPagina = () => ({ ...pagina.noAr(), versoes: pagina.versoes() });

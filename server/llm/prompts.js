@@ -35,25 +35,18 @@ conceito: the base concept in English, singular, lowercase, 1 to 3 words, using 
 rotulos: that same base concept, lowercase, singular, no article, in Brazilian Portuguese, English, Spanish and Simplified Chinese.
 Always fill in conceito and rotulos, whatever the assunto: the site decides what to show.`;
 
-export const FORMATO_NORMALIZAR = {
-  type: 'json_schema',
-  json_schema: {
-    name: 'normalizacao',
-    strict: true,
-    schema: {
+export const ESQUEMA_NORMALIZAR = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['assunto', 'conceito', 'rotulos'],
+  properties: {
+    assunto: { type: 'string', enum: Object.keys(ASSUNTOS) }, // antes do conceito: na outra ordem, ele obedecia a "devolva o conceito…"
+    conceito: { type: 'string' },
+    rotulos: {
       type: 'object',
       additionalProperties: false,
-      required: ['assunto', 'conceito', 'rotulos'],
-      properties: {
-        assunto: { type: 'string', enum: Object.keys(ASSUNTOS) }, // antes do conceito: na outra ordem, ele obedecia a "devolva o conceito…"
-        conceito: { type: 'string' },
-        rotulos: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['pt', 'en', 'es', 'zh'],
-          properties: { pt: { type: 'string' }, en: { type: 'string' }, es: { type: 'string' }, zh: { type: 'string' } },
-        },
-      },
+      required: ['pt', 'en', 'es', 'zh'],
+      properties: { pt: { type: 'string' }, en: { type: 'string' }, es: { type: 'string' }, zh: { type: 'string' } },
     },
   },
 };

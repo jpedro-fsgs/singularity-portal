@@ -2,28 +2,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { criarApp } from '../app.js';
-import { DIA, HORA, montar, ok, provedorFalso } from './apoio.js';
+import { DIA, HORA, montar, ok, provedorFalso, subirPainel as subir } from './apoio.js';
 
-/** O servidor, com o dono já dentro. `pedir` devolve [código, resposta]. */
-async function subir(opcoes) {
-  const s = montar(opcoes), app = await criarApp(s);
-  let cookie = '';
-  const pedir = async (method, url, payload, headers = {}) => {
-    const r = await app.inject({ method, url: `/api/admin${url}`, payload, headers: { cookie, ...headers } });
-    return [r.statusCode, r.body && r.json(), r];
-  };
-  const entrar = async (senha = s.painel.acesso.trocarSenha()) => {
-    const [, , r] = await pedir('POST', '/sessao', { senha });
-    cookie = r.headers['set-cookie']?.split(';')[0] ?? '';
-    return senha;
-  };
-  await entrar();
-  const situacao = async (conceito) => (await pedir('GET', '/orbitas'))[1].itens.find((i) => i.conceito === conceito)?.situacao;
-  return { ...s, app, pedir, entrar, situacao, noSite: () => s.vivos().map((o) => o.conceito) };
-}
-
+const LLM = { servico: 'openai', protocolo: 'chat', chave: 'sk-x' };
 const ROTAS = [['GET', '/resumo'], ['GET', '/orbitas'], ['GET', '/orbitas/manga'], ['POST', '/orbitas', { texto: 'x' }], ['POST', '/orbitas/manga/apagar'], ['POST', '/orbitas/manga/tirar'],
-  ['PUT', '/orbitas/manga/nomes', { pt: 'x', en: 'x', es: 'x', 'zh-Hans': 'x' }], ['POST', '/desfazer', { id: 'x'.repeat(36) }], ['GET', '/pagina'], ['PUT', '/pagina', { base: 0, mudancas: { 'tagline.pt': 'x' } }]];
+  ['PUT', '/orbitas/manga/nomes', { pt: 'x', en: 'x', es: 'x', 'zh-Hans': 'x' }], ['POST', '/desfazer', { id: 'x'.repeat(36) }], ['GET', '/pagina'], ['PUT', '/pagina', { base: 0, mudancas: { 'tagline.pt': 'x' } }],
+  ['GET', '/llm'], ['DELETE', '/llm'], ['POST', '/llm/modelos', LLM], ['POST', '/llm/testar', { ...LLM, modelo: 'm', esforco: 'none', precos: { entrada: 1, saida: 1, vetor: 0 } }], ['POST', '/llm/desfazer', { id: 'x'.repeat(36) }]];
 
 // ── quem entra ──────────────────────────────────────────────────────────
 test('a senha sai do servidor, entra como foi copiada ou digitada, e trocá-la fecha quem estava dentro', async () => {
@@ -222,10 +206,10 @@ test('a lista vem do mais novo ao mais antigo, em partes, com busca sem acento e
 
 test('o resumo diz como vai o site', async () => {
   const { pedir, criar, vigia, relogio } = await subir();
-  assert.deepEqual((await pedir('GET', '/resumo'))[1].llm, { nome: 'falso', provar: true, provadoEm: null });
+  assert.deepEqual((await pedir('GET', '/resumo'))[1].llm, { nome: 'falso', origem: 'simulado', provar: true, provadoEm: null });
   await vigia.ronda(); await criar('manga'); relogio.t += HORA;
   const [, r] = await pedir('GET', '/resumo');
-  assert.deepEqual(r.llm, { nome: 'falso', provar: true, provadoEm: relogio.t - HORA });
+  assert.deepEqual(r.llm, { nome: 'falso', origem: 'simulado', provar: true, provadoEm: relogio.t - HORA });
   assert.deepEqual([r.avisos, r.copiadoEm, r.pagina, r.gasto.teto], [[], null, { versao: 0, publicadaEm: null }, 2]);
   assert.ok(r.gasto.hoje > 0 && r.gasto.liberado > r.gasto.hoje && r.gasto.liberado < 2);
 });

@@ -7,7 +7,7 @@ import { ErroDeConfig, lerConfig } from './config.js';
 import { criarCopias } from './copias.js';
 import { criarDesejos } from './desejos.js';
 import { criarLimites } from './limites.js';
-import { criarProvedor } from './llm/provedores.js';
+import { criarAtual } from './llm/atual.js';
 import { criarPainel } from './painel/index.js';
 import { criarVigia } from './vigia.js';
 
@@ -22,19 +22,19 @@ const raiz = resolve(fileURLToPath(import.meta.url), '../..');
 const caminho = resolve(raiz, config.banco);
 const banco = abrirBanco(caminho);
 const limites = criarLimites({ banco, limites: config.limites });
-const provedor = criarProvedor(config);
 
 const repasse = {}; // o log só existe depois do Fastify
 const log = Object.fromEntries(['info', 'warn', 'error'].map((nivel) => [nivel, (...a) => repasse.log?.[nivel](...a)]));
+const llm = criarAtual({ config, banco, log }), { provedor } = llm;
 const desejos = criarDesejos({ config, banco, limites, provedor, log });
 const copias = criarCopias({ banco, caminho });
 const vigia = criarVigia({ desejos, limites, provedor, copias, provar: config.producao, log });
-const painel = criarPainel({ config, banco, limites, desejos, vigia, copias, provedor, log });
+const painel = criarPainel({ config, banco, limites, desejos, vigia, copias, llm, log });
 const app = await criarApp({ config, desejos, vigia, painel, dist: resolve(raiz, 'dist'), logger: { level: config.nivelLog } });
 repasse.log = app.log;
 
-if (config.aviso) app.log.warn(config.aviso);
-app.log.info({ provedor: provedor.nome, banco: config.banco, tetoDiarioUsd: config.limites.tetoDiarioUsd, gastoHojeUsd: Number(limites.gastoHoje().toFixed(4)) }, 'singularity portal');
+if (config.aviso && llm.origem() !== 'painel') app.log.warn(config.aviso);
+app.log.info({ llm: provedor().nome, escolhidoEm: llm.origem(), banco: config.banco, tetoDiarioUsd: config.limites.tetoDiarioUsd, gastoHojeUsd: Number(limites.gastoHoje().toFixed(4)) }, 'singularity portal');
 
 const rondas = setInterval(vigia.ronda, 15 * 60 * 1000);
 rondas.unref();
