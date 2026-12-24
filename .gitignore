@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dados/
+*.db
 public/benchmarks/
 test-results/
 playwright-report/

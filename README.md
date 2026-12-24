@@ -6,6 +6,8 @@ Portfólio de **joão pedro gonçalves.**: um sistema 3D com uma singularidade c
 
 Um processo só: Fastify serve a API e o site na mesma porta, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo.
 
+**Situação:** pronto e testado, ainda fora do ar. O que falta, as decisões e as armadilhas estão no [HANDOFF.md](HANDOFF.md).
+
 ## Rodar
 
 ```bash
@@ -34,9 +36,9 @@ cp .env.example .env
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | servidor, limites, geometria e textos, em 2 segundos |
+| `npm test` | servidor, limites, geometria e textos, em 3 segundos |
 | `npm run test:navegador` | monta o site e usa cada parte como um visitante, no Chromium, no Firefox e no WebKit (o motor do Safari) |
-| `npm run avaliar` | faz 125 pedidos ao LLM do `.env` e diz o que piorou, por cerca de US$ 0,02 |
+| `npm run avaliar` | faz 125 pedidos ao LLM do `.env` e diz o que piorou. Custa cerca de US$ 0,02, que contam no teto do dia |
 
 Os testes de navegador usam os navegadores do Playwright, que se instalam uma vez só:
 
@@ -53,7 +55,7 @@ npm run test:navegador -- --project=chromium
 - Cada teste sobe o próprio servidor, com o provedor simulado e o banco em memória: não gasta nada e não mexe nos seus dados.
 - No Linux, o Firefox só tem WebGL com janela. Numa máquina sem monitor, ponha `xvfb-run` na frente do comando.
 
-A avaliação compara o LLM com `testes/llm/referencia.json`, que guarda quantas de 5 vezes cada pedido dava certo. Ela termina com erro se algo piorou ou se um pedido impróprio passou. Mudou as instruções de propósito e gostou do resultado? Grave a referência nova:
+A avaliação compara o LLM com `testes/llm/referencia.json`, que guarda quantas de 5 vezes cada pedido dava certo. Ela termina com erro se algo piorou ou se um pedido impróprio passou. Mudou as instruções de propósito e gostou do resultado? Grave a referência nova, por cerca de US$ 0,06:
 
 ```bash
 npm run avaliar -- --gravar
@@ -78,7 +80,7 @@ exemplo.com {
 ```
 
 - **Sem `CONFIAR_PROXY`, todos os visitantes parecem ter o mesmo IP** e dividem as 3 criações por hora.
-- O banco fica no volume `dados` e se atualiza sozinho em versões novas. Ele só guarda cache, órbitas e limites: se for perdido, os objetos são gerados de novo.
+- O banco fica no volume `dados` e se atualiza sozinho em versões novas.
 - Mudou o `URL_DO_SITE`? Rode o comando acima de novo, porque o endereço entra na montagem do site.
 
 ### Provedor do LLM
@@ -106,6 +108,24 @@ npm run moderar -- bloquear "conceito"
 
 Para aceitar ou recusar um assunto inteiro, mude a tabela `ASSUNTOS` em `server/llm/prompts.js`. O LLM só diz do que o pedido trata; quem decide é ela. Para recusar armas, por exemplo, troque `weapon: 'ok'` por `weapon: 'obsceno'`.
 
+### Copiar e restaurar o banco
+
+O banco guarda os objetos, **a lista de bloqueios**, os limites e o gasto do dia. Se o volume se perder, cada objeto volta quando alguém o pedir de novo, mas os bloqueios não. Ainda não há cópia automática. Para copiar à mão, com uma pausa de alguns segundos no site:
+
+```bash
+docker compose stop && docker compose cp portal:/app/dados/portal.db copia.db; docker compose start
+```
+
+Para trocar o banco atual pela cópia:
+
+```bash
+docker compose stop && docker compose run --rm -T portal sh -c 'rm -f dados/portal.db* && cat > dados/portal.db' < copia.db && docker compose up -d
+```
+
+- **Não copie com o servidor no ar.** Os dados recentes ficam em outro arquivo, o `portal.db-wal`, e a cópia sai incompleta.
+- **Não restaure com `docker compose cp`.** O arquivo volta pertencendo ao root: o site abre, mas ninguém consegue criar nada.
+- **Guarde a cópia em lugar particular.** Ela contém a chave que protege os IPs dos visitantes.
+
 ## Estrutura
 
 ```
@@ -121,6 +141,7 @@ src/app/
   capacidade.js         teste de capacidade em 3 camadas e limiares
   api.js · sessao.js    cliente da API · cookie do objeto da sessão (7 dias)
   config.js             links de contato e dos projetos
+  glitch.js             a saudação que passa por vários idiomas
   estilo.css            layout da página, só com tokens do Alvorada
 src/alvorada/           design system (tokens, Borda, componentes, logos, guia)
 server/
@@ -136,6 +157,10 @@ testes/
   navegador/            o site inteiro em três motores: criação, CAPTCHAs, versão leve, telas, acessibilidade
   llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
 scripts/                desenvolvimento, benchmarks da GPU e gravação do vídeo
+Dockerfile              a imagem, que roda sem privilégios
+compose.yaml            como ela sobe, e o volume do banco
+public/                 tema antes da pintura, vídeos da versão leve e imagem da prévia de link
+.github/workflows/      testes, montagem e imagem Docker a cada envio
 ```
 
 ## API
@@ -146,10 +171,13 @@ POST /api/normalizar {texto, idioma}  → { status, pedido?, rotulos?, objeto? }
        ok         a geração já começou no servidor; o `pedido` serve para buscá-la
        cache      já existia, em órbita ou guardado: vem em `objeto`
        gibberish · meta · obsceno · limite_ip · teto_diario
-POST /api/gerar {pedido}              → Objeto | 404 pedido_vencido (5 min) | 502 sem_resposta
+POST /api/gerar {pedido}              → Objeto | 404 pedido_vencido (5 min)
 GET  /api/saude                       → { ok: true }
 
+texto  = até 200 caracteres, e só os 120 primeiros contam
+idioma = pt | en | es | zh-Hans
 Objeto = { id, conceito, rotulos: { pt, en, es, "zh-Hans" }, geometria: { partes: [...] }, criadoEm }
+Erros  = { erro }: 4xx pedido_invalido · 404 nao_encontrado (rota) · 502 sem_resposta (o LLM falhou) · 500 interno
 ```
 
 O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar os atalhos descritos em `server/llm/expandir.js`, que o servidor converte antes de validar.
@@ -169,10 +197,3 @@ O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar o
 - **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, a cena vem parada e a câmera não segue a rolagem, mas criar funciona. Na versão leve, só uma imagem é baixada.
 - **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
 - **Privacidade:** o texto digitado vai para o provedor do LLM, que o interpreta. O servidor guarda só o conceito resultante; do texto e do IP fica apenas um HMAC. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
-
-## Pendências
-
-- [ ] Chave da OpenAI para produção (a do OpenCode Go é só para desenvolver).
-- [ ] Confirmar projetos e links em `src/app/config.js`. E-mail e LinkedIn estão vazios e não aparecem.
-- [ ] Revisão do chinês por quem fala a língua, incluindo os textos marcados como *extra* em `i18n.js`, que não estavam na nota de textos.
-- [ ] Calibrar os limiares (`LIMIARES` em `capacidade.js`) em aparelhos reais.

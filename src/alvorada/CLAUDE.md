@@ -8,7 +8,7 @@ Este projeto usa o design system **Alvorada**, nesta pasta. Antes de criar ou al
 - Títulos de página e de seção (`alv-display-xl`, `alv-display-l`, `alv-heading`) são em **caixa baixa** ou frase, em Funnel Display, e terminam com o ponto final carmesim: `Projetos<span class="alv-ponto">.</span>`. Títulos de card, botões e rótulos não levam ponto.
 - Todo contorno usa a Borda (`alv-borda`, com `data-borda` = `selecao`, `acao` ou `foco` quando o elemento é interativo) e é preparado com `observarBordas()` ou `aplicarBorda()`. Elementos com Borda usam `background-color`, nunca o atalho `background:`.
 - Tipografia: Funnel Display em títulos; Geist Mono no texto do site e em tudo que é técnico (código, caminhos, tags, metadados); Geist (`.alv-app`) em apps e leitura longa.
-- Acessibilidade: elementos clicáveis de verdade (`<a href>`, `<button>`, ou `role="button"` com `tabindex="0"`), `aria-pressed` em seleções, `aria-current="page"` na navegação, contraste de 4,5:1, e `prefers-reduced-motion` respeitado.
+- Acessibilidade: elementos clicáveis de verdade (`<a href>`, `<button>`, ou `role="button"` com `tabindex="0"`), `aria-pressed` em seleções, `aria-current="page"` na navegação, contraste de 4,5:1, e `prefers-reduced-motion` respeitado. O alto contraste do sistema (`forced-colors`) apaga fundos, degradês e sombras: o que depende deles para mostrar foco ou escolha precisa de uma regra própria.
 
 ## Cor
 - Cerca de 70% neutros, 22% púrpura (`--marca` e `--acento`: estrutura, links, interação) e no máximo ~8% carmesim (`--sinal`).

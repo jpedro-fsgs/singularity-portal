@@ -11,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:${PORTA_LOCAL:-3000}:3000"
     volumes:
-      - dados:/app/dados # o banco: cache de modelos, universo e limites
+      - dados:/app/dados # o banco: objetos, bloqueios e limites
     environment:
       PORTA: 3000
       BANCO: dados/portal.db

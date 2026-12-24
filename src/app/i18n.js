@@ -1,6 +1,6 @@
 // Textos do site em pt · en · es · zh-Hans.
 // Fonte: "Singularity Portal - textos" (interface, CAPTCHA, espera, propaganda).
-// As chaves marcadas com "extra" não estão na nota de textos e foram escritas aqui:
+// O que vem depois de "// extra", em cada idioma, não está na nota de textos e foi escrito aqui:
 // revisar junto com o resto (o chinês, com quem fala a língua).
 
 export const IDIOMAS = ['pt', 'en', 'es', 'zh-Hans'];
@@ -89,6 +89,7 @@ const T = {
     botaoContato: 'Talk to me',
     carregarMesmoAssim: 'Load anyway',
     captchaTitulo: 'Prove you\'re not a philosophical zombie',
+    // extra
     descricaoPagina: 'Portfolio of João Pedro Gonçalves: AI, ML and MLOps. A 3D system where you create objects in orbit around a singularity.',
     secoesRotulo: 'Sections',
     tagline: 'AI, ML and MLOps, from model to container. Down below, you get to create something.',
@@ -146,6 +147,7 @@ const T = {
     botaoContato: 'Hablemos',
     carregarMesmoAssim: 'Cargar de todos modos',
     captchaTitulo: 'Demuestra que no eres un zombi filosófico',
+    // extra
     descricaoPagina: 'Portafolio de João Pedro Gonçalves: IA, ML y MLOps. Un sistema 3D donde creas objetos en órbita alrededor de una singularidad.',
     secoesRotulo: 'Secciones',
     tagline: 'IA, ML y MLOps, del modelo al contenedor. Aquí abajo puedes crear algo.',
@@ -203,6 +205,7 @@ const T = {
     botaoContato: '联系我',
     carregarMesmoAssim: '仍然加载',
     captchaTitulo: '证明你不是哲学僵尸',
+    // extra
     descricaoPagina: 'João Pedro Gonçalves 的作品集：AI、机器学习与 MLOps。在这个 3D 系统里，你可以创造围绕奇点运行的物体。',
     secoesRotulo: '页面导航',
     tagline: 'AI、机器学习与 MLOps，从模型到容器。往下滑，你可以创造点什么。',
