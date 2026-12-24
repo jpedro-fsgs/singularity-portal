@@ -13,7 +13,7 @@ import './app/estilo.css';
 import { observarBordas, temaAtual, definirTema } from './alvorada/js/alvorada.js';
 import { detectarIdioma, textos } from './app/i18n.js';
 import { glitch } from './app/glitch.js';
-import { decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
+import { LIMIARES, decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
 import { api } from './app/api.js';
 import { lerSessao, gravarSessao, limparSessao } from './app/sessao.js';
 import { abrirCaptcha } from './app/captcha.js';
@@ -258,7 +258,7 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
   // medição real escondida na intro (descarta 15 frames, mede 60)
   if (medir) {
     const fps = await cena.medirInicial();
-    if (fps < 30) { salvarResultado('leve', `medido-${Math.round(fps)}fps`); entrarModoLeve('medicao'); return; }
+    if (fps < LIMIARES.fpsMinimo) { salvarResultado('leve', `medido-${Math.round(fps)}fps`); entrarModoLeve('medicao'); return; }
     salvarResultado('completa', ajustes ? 'tier-2' : `medido-${Math.round(fps)}fps`);
   }
   await sincronizarUniverso({ inicial: true });
