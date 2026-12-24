@@ -293,8 +293,8 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   await expect(page.getByText('O LLM está desenhando uma melancia.')).toBeVisible();
   await expect(emUso(page)).toContainText('modo simulado'); // até o desenho chegar, nada muda
   responder();
-  const recado = page.locator('.recado').filter({ visible: true });
-  await expect(recado).toContainText('Deu certo: “melancia”');
+  const dizendo = (hasText) => page.locator('.recado', { hasText }), recado = dizendo('Deu certo: “melancia”'); // por um instante há dois à vista: o de antes só some quando o novo chega
+  await expect(recado).toBeVisible();
   await expect(recado).toContainText('por US$ 0,00035. O site já usa gpt-6-luna.');
   await expect(recado).toContainText('o teto de US$ 2,00 por dia dá para uns 5.700 objetos.');
   await expect(recado).toContainText('1 objeto do modo simulado saiu do site.');
@@ -307,13 +307,13 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   await expect(doLlm(page, 'Chave de API')).toHaveValue(''); // guardada no servidor, não fica na tela
   await expect(page.getByText('Deixe vazio para usar a que já está guardada (…\u20606789).')).toBeVisible();
   await botao(page, 'Desfazer').click();
-  await expect(recado).toContainText('Desfeito. O site está no modo simulado.');
+  await expect(dizendo('Desfeito. O site está no modo simulado.')).toBeVisible();
   await expect(botao(page, 'Desfazer')).toBeFocused();
   await expect(emUso(page)).toBeInViewport();
   await page.keyboard.press('Enter');
-  await expect(recado).toContainText('Desfeito. O site usa gpt-6-luna.');
+  await expect(dizendo('Desfeito. O site usa gpt-6-luna.')).toBeVisible();
   await botao(page, 'Voltar ao .env').click();
-  await expect(recado).toContainText('Pronto. O site está no modo simulado.');
+  await expect(dizendo('Pronto. O site está no modo simulado.')).toBeVisible();
   await expect(page.getByText('já está guardada')).toHaveCount(0);
   expect(await page.content()).not.toContain(CHAVE);
 });
@@ -361,7 +361,7 @@ test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço nã
   await page.getByText('gpt-6-luna').click();
   await expect(doLlm(page, 'Entrada')).toHaveValue('0,00');
   await botao(page, 'Testar e usar').click();
-  await expect(page.locator('.recado').filter({ visible: true })).toContainText('de graça');
+  await expect(page.locator('.recado', { hasText: 'Deu certo' })).toContainText('de graça');
   await expect(page.locator('.numero').nth(1)).toContainText('Este LLM não pede uma.');
   expect(servidor.llm.provedor().conexao).toMatchObject({ servico: 'outro', endereco: 'http://192.168.0.7:1234/v1', chave: '' });
   expect(servico.pedidos.some((p) => p.chave)).toBe(false);
@@ -697,6 +697,8 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
       const conferir = async (onde) => {
         await semViolacoes(page, onde);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${onde}: rolagem para o lado`).toBeLessThanOrEqual(0);
+        const baixos = await page.locator('main button').filter({ visible: true }).evaluateAll((todos) => todos.filter((b) => b.offsetHeight < 24).map((b) => b.getAttribute('aria-label') ?? b.textContent));
+        expect(baixos, `${onde}: baixos demais para o dedo, se a linha quebrar`).toEqual([]);
       };
       for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', 'Pergunta 1: qualia'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
         await abrir(page, `/admin${endereco}`);

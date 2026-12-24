@@ -126,7 +126,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 .secao > .alv-campo { max-width: 640px; } /* os que não se traduzem */
 .campo { display: flex; flex-direction: column; gap: var(--space-2); }
 .campo__estado { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); }
-.campo__estado .alv-btn { padding: 0; }
+.campo__topo .alv-btn, .campo__estado .alv-btn { padding-block: var(--space-1); } /* a linha quebra, e um botão não encosta no de baixo */
 @media (min-width: 900px) {
   .edicao { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: start; }
   .partes { position: sticky; top: var(--space-5); max-height: calc(100vh - var(--barra) - 140px); overflow-y: auto; margin-inline: -3px; padding: 3px; } /* 3px: o anel do foco */
@@ -136,7 +136,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 }
 
 /* a ajuda da IA */
-.campo__topo > .campo__sugerir { margin-left: auto; padding-block: 0; }
+.campo__topo > .campo__sugerir { margin-left: auto; }
 .campo__topo > .alv-meta + .campo__sugerir { margin-left: 0; } /* aqui quem empurra é o contador */
 .campo > .alv-campo { max-width: 640px; }
 .sugestoes { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-3); padding: var(--space-4); border-left: 2px solid var(--acento); background-color: var(--superficie-baixa); }
