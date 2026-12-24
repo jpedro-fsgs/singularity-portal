@@ -10,7 +10,7 @@ export default defineConfig({
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   workers: 2, // sem placa de vídeo, o processador desenha a cena: com mais testes juntos, um atrasa o outro
-  timeout: 60_000,
+  timeout: 120_000, // com 2 processadores, que é o que o GitHub dá a repositório fechado, o teste mais demorado leva 46 s
   expect: { timeout: 10_000 },
   reporter: ci ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   use: {
