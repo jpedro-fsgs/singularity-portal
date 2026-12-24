@@ -9,7 +9,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Painel do dono:** pronto, em `/admin`. Cuida dos objetos em órbita e muda os textos, os projetos e os contatos sem mexer no código. O README explica em "Entrar no painel".
 - **Testes:** 116 automáticos e 130 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
-- **Branches:** o painel está na `claude/funny-maxwell-l24ugl`, e a `main` só o recebe com o ok do dono. A primeira ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), também com o ok do dono.
+- **Branches:** o trabalho acontece na `claude/funny-maxwell-l24ugl`, e a `main` recebe cada etapa pronta, sempre com o ok do dono. A primeira ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), também com o ok do dono.
 - **Nada ficou pela metade.**
 
 ## Retomar em outra sessão
