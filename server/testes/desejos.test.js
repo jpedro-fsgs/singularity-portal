@@ -164,13 +164,16 @@ test('perto de acabar, um bloco de IPv6 vale por um visitante só', async () => 
   assert.equal(await criadas((i) => `198.51.100.${i}`), 6, 'visitantes sem ligação entre si criam um cada');
 });
 
-test('quem chega com o teto esgotado não perde a vez: consegue assim que ele se abre', async () => {
-  const env = { TETO_DIARIO_USD: '0.16', DESEJOS_POR_HORA: '2' };
-  const s = montar({ inicio: Date.UTC(2026, 11, 23), env, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
-  s.banco.somarGasto('2026-12-23', 0.04); // tudo o que o teto libera à meia-noite
-  assert.equal((await s.criar('melancia')).status, 'teto_diario');
-  s.relogio.t += HORA / 2;
-  assert.equal((await s.criar('foguete')).status, 'ok');
+test('sem verba para o objeto inteiro, o pedido nem é lido, e a vez conta', async () => {
+  const s = montar({ inicio: Date.UTC(2026, 11, 23), env: { TETO_DIARIO_USD: '0.16' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  s.banco.somarGasto('2026-12-23', 0.0385); // sobra 0,0015: daria para ler o pedido, mas não para desenhar
+  for (let i = 0; i < 3; i++) assert.equal((await s.criar(`coisa ${i}`)).status, 'teto_diario');
+  assert.equal((await s.criar('coisa 3')).status, 'limite_ip', 'insistir não ajuda');
+  s.banco.somarGasto('2026-12-23', 0.002); // agora não sobra nada
+  assert.equal((await s.criar('coisa 3', '198.51.100.7')).status, 'teto_diario', 'quem chega nessa hora lê o motivo certo');
+  assert.equal(s.provedor.chamadas.normalizar.length, 0);
+  s.relogio.t += HORA + 1;
+  assert.equal((await s.criar('coisa 4')).status, 'ok', 'uma hora depois, o teto já se abriu mais');
 });
 
 test('cota zero continua zero, até perto de acabar', async () => {

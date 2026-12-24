@@ -40,7 +40,7 @@ export function criarLimites({ banco, limites, agora = Date.now }) {
 
   /**
    * Usos por hora de uma rede. Quando sobra pouco, o que custa dinheiro encolhe junto, até 1, e o bloco deixa de valer
-   * por vários: quem insiste não deixa os outros sem nada.
+   * por vários, para quem insiste não deixar os outros sem nada.
    */
   function maximo(tipo, doBloco) {
     const aperto = limites.tetoDiarioUsd * APERTO, usd = sobra();

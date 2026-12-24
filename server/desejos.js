@@ -13,6 +13,8 @@ export class FalhaNaCriacao extends Error { constructor(m) { super(m); this.name
 class TetoAtingido extends Error {}
 /** Quem falhou foi o LLM (502) ou o servidor (500)? */
 export const falhaDoLlm = (e) => e.name === 'ErroLLM' || e.name === 'FalhaNaCriacao';
+/** O pior custo de um objeto, do texto ao desenho. */
+export const custoDeUmObjeto = ({ custoMaximo }) => custoMaximo.normalizar + custoMaximo.gerar;
 
 /** Texto do visitante: uma linha, sem caracteres de controle ou invisíveis, até 120 caracteres. */
 export const limparTexto = (t) => t.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 120).trim();
@@ -55,8 +57,8 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
     const lembrado = banco.lembrar(chave, agora() - MEMORIA_MS);
     if (lembrado) return { ...lembrado, chave };
     if (!limites.podeIp(ip, 'leitura')) return { status: 'limite_ip' };
-    if (!limites.cabe(provedor.custoMaximo.normalizar)) return { status: 'teto_diario' }; // sem gastar a vez de quem pediu
     limites.usarIp(ip, 'leitura');
+    if (!limites.cabe(custoDeUmObjeto(provedor))) return { status: 'teto_diario' }; // não paga para ler o que não poderia desenhar
     const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar(texto, idioma))).json);
     if (!lido) throw new FalhaNaCriacao('o LLM devolveu uma normalização inválida');
     banco.memorizar(chave, lido, agora());

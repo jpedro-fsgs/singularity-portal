@@ -1,11 +1,10 @@
 // O que o servidor faz sozinho, a cada 15 minutos (faxina, cópia do dia, prova do LLM), e os avisos para o dono.
-import { falhaDoLlm } from './desejos.js';
+import { custoDeUmObjeto, falhaDoLlm } from './desejos.js';
 
 const HORA = 3600 * 1000, DIA = 24 * HORA;
 
 /** @param {{ provar: boolean }} o provar: pergunta algo ao LLM uma vez por dia, para a chave vencida aparecer antes do visitante */
 export function criarVigia({ desejos, limites, copias, provedor, provar, agora = Date.now, log = { info() {}, warn() {}, error() {} } }) {
-  const umObjeto = provedor.custoMaximo.normalizar + provedor.custoMaximo.gerar;
   let suspeito = true, llmFalhou = false, provadoEm = -Infinity; // a primeira ronda sempre prova
   let copiaFalhou = false, erroEm = -Infinity, anteriores = '';
 
@@ -14,7 +13,7 @@ export function criarVigia({ desejos, limites, copias, provedor, provar, agora =
 
   const avisos = () => [
     llmFalhou && 'llm',
-    limites.acabou(umObjeto) && 'teto',
+    limites.acabou(custoDeUmObjeto(provedor)) && 'teto',
     copiaFalhou && 'copia',
     agora() - erroEm < HORA && 'erro',
   ].filter(Boolean);
