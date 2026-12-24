@@ -17,7 +17,7 @@ test.after(() => rmSync(pasta, { recursive: true, force: true }));
 
 async function subir(opcoes = {}) {
   const s = montar(opcoes);
-  const app = await criarApp({ config: s.config, desejos: s.desejos, dist: opcoes.dist });
+  const app = await criarApp({ config: s.config, desejos: s.desejos, vigia: s.vigia, dist: opcoes.dist });
   const post = (url, payload, extra = {}) => app.inject({ method: 'POST', url: `/api${url}`, payload, ...extra });
   return { ...s, app, post };
 }
@@ -67,6 +67,14 @@ test('X-Forwarded-For só vale quando o proxy é confiável', async () => {
   const atras = await subir({ env: { CRIACOES_POR_HORA: '1', CONFIAR_PROXY: 'loopback,uniquelocal' } });
   assert.deepEqual([await pedir(atras.post, '1.1.1.1', 'a1'), await pedir(atras.post, '2.2.2.2', 'b2')], ['ok', 'ok']);
   assert.deepEqual(await pedir(atras.post, '9.9.9.9, 1.1.1.1', 'c3'), 'limite_ip', 'um IP forjado antes do salto confiável não engana');
+});
+
+test('HTTPS obrigatório só para quem veio por HTTPS, e só quando quem diz isso é o proxy', async () => {
+  const pedir = async (env, proto) => (await (await subir({ env })).app.inject({ url: '/api/saude', headers: { 'x-forwarded-proto': proto } })).headers['strict-transport-security'];
+  const atras = { CONFIAR_PROXY: 'loopback,uniquelocal' };
+  assert.equal(await pedir(atras, 'https'), 'max-age=31536000');
+  assert.equal(await pedir(atras, 'http'), undefined);
+  assert.equal(await pedir({}, 'https'), undefined, 'sem proxy de confiança, o cabeçalho não vale');
 });
 
 test('site e API na mesma origem, com cabeçalhos de segurança e cache', async () => {

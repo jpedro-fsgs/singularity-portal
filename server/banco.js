@@ -92,6 +92,8 @@ export function abrirBanco(caminho) {
     apagar: db.prepare('DELETE FROM modelos WHERE conceito = ?'),
   };
 
+  const copia = db.prepare('VACUUM INTO ?');
+
   if (!q.segredo.get()) q.gravarSegredo.run(randomBytes(32).toString('hex'));
 
   const montarObjeto = (l) => ({ id: l.id, conceito: l.conceito, rotulos: JSON.parse(l.rotulos), geometria: JSON.parse(l.geometria), criadoEm: l.criado_em });
@@ -167,6 +169,8 @@ export function abrirBanco(caminho) {
     apagar: (conceito) => q.apagar.run(conceito).changes > 0,
 
     faxina({ ipsAte, memoriaAte }) { q.limparIps.run(ipsAte); q.esquecer.run(memoriaAte); },
+    /** Retrato completo num arquivo novo, com o servidor no ar (ver copias.js). */
+    copiarPara: (destino) => { copia.run(destino); },
     fechar: () => db.close(),
   };
 }

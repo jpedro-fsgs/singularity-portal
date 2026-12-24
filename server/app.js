@@ -3,7 +3,7 @@ import Fastify, { LogController } from 'fastify';
 import compress from '@fastify/compress';
 import estatico from '@fastify/static';
 import { existsSync } from 'node:fs';
-import { IDIOMAS } from './desejos.js';
+import { falhaDoLlm, IDIOMAS } from './desejos.js';
 
 // Tudo é servido daqui: nada de script, fonte ou chamada para outro domínio.
 const CSP = [
@@ -28,7 +28,7 @@ const corpoGerar = {
   properties: { pedido: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' } },
 };
 
-export async function criarApp({ config, desejos, dist, logger = false }) {
+export async function criarApp({ config, desejos, vigia, dist, logger = false }) {
   const app = Fastify({
     logger,
     trustProxy: config.confiarProxy,
@@ -36,13 +36,17 @@ export async function criarApp({ config, desejos, dist, logger = false }) {
     logController: new LogController({ disableRequestLogging: true }), // o log padrão grava o IP de cada visitante
   });
 
-  app.addHook('onSend', async (_req, resposta) => { for (const [k, v] of Object.entries(CABECALHOS)) resposta.header(k, v); });
+  app.addHook('onSend', async (req, resposta) => {
+    for (const [k, v] of Object.entries(CABECALHOS)) resposta.header(k, v);
+    // por um ano, quem já veio por HTTPS só volta por HTTPS. Sem includeSubDomains: outros endereços do domínio não são deste site
+    if (req.protocol === 'https') resposta.header('Strict-Transport-Security', 'max-age=31536000');
+  });
 
   app.setErrorHandler((erro, req, resposta) => {
     if (erro.statusCode >= 400 && erro.statusCode < 500) return resposta.code(erro.statusCode).send({ erro: 'pedido_invalido' });
     req.log.error({ erro: erro.message, nome: erro.name, rota: req.routeOptions?.url }, 'falha');
-    const doProvedor = erro.name === 'ErroLLM' || erro.name === 'FalhaNaCriacao';
-    return resposta.code(doProvedor ? 502 : 500).send({ erro: doProvedor ? 'sem_resposta' : 'interno' });
+    vigia.falhou(erro);
+    return falhaDoLlm(erro) ? resposta.code(502).send({ erro: 'sem_resposta' }) : resposta.code(500).send({ erro: 'interno' });
   });
   const temSite = !!dist && existsSync(dist);
   app.setNotFoundHandler((req, resposta) => {
@@ -56,7 +60,11 @@ export async function criarApp({ config, desejos, dist, logger = false }) {
   await app.register(async (api) => {
     api.addHook('onRequest', async (_req, resposta) => { resposta.header('Cache-Control', 'no-store'); });
 
-    api.get('/saude', async () => ({ ok: true }));
+    api.get('/saude', async () => ({ ok: true })); // o processo responde: é o que o Docker confere
+    api.get('/avisos', async (_req, resposta) => { // algo precisa do dono: é o que um monitor de fora confere
+      const avisos = vigia.avisos();
+      return resposta.code(avisos.length ? 503 : 200).send({ avisos });
+    });
 
     api.get('/universo', async (req, resposta) => {
       const { corpo, etag } = desejos.universo();

@@ -11,6 +11,8 @@ const RECUSAS = new Set(['gibberish', 'meta', 'obsceno']);
 
 export class FalhaNaCriacao extends Error { constructor(m) { super(m); this.name = 'FalhaNaCriacao'; } }
 class TetoAtingido extends Error {}
+/** Quem falhou foi o LLM (502) ou o servidor (500)? */
+export const falhaDoLlm = (e) => e.name === 'ErroLLM' || e.name === 'FalhaNaCriacao';
 
 /** Texto do visitante: uma linha, sem caracteres de controle ou invisíveis, até 120 caracteres. */
 export const limparTexto = (t) => t.normalize('NFKC').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 120).trim();
@@ -59,24 +61,29 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
   }
 
   /** Vetor dos rótulos nos quatro idiomas: sinônimos compartilham traduções, vizinhos (gato/cachorro) não. */
-  async function vetorizar(rotulos) {
+  const vetorizar = async (rotulos) => (await pagar('vetor', () => provedor.vetor(Object.values(rotulos).join(', ')))).vetor;
+  async function vetorizarSeDer(rotulos) {
     if (!provedor.vetorModelo) return null;
-    try { return (await pagar('vetor', () => provedor.vetor(Object.values(rotulos).join(', ')))).vetor; }
+    try { return await vetorizar(rotulos); }
     catch (e) { log.warn({ erro: e.message }, 'sem embeddings: seguindo só pelo conceito'); return null; }
   }
 
-  async function fabricar({ conceito, rotulos, vetor }) {
+  async function desenhar(conceito) {
     for (let tentativa = 1; tentativa <= 2; tentativa++) {
       const inicio = agora();
       const { json, custo, corte } = await pagar('gerar', () => provedor.gerar(conceito));
       const geometria = geometriaDoLlm(json);
       log.info({ conceito, tentativa, partes: geometria?.partes.length ?? 0, usd: custo, ms: agora() - inicio, corte }, 'geração');
-      if (!geometria) continue;
-      const objeto = banco.salvarModelo({ conceito, rotulos, geometria, vetor, vetorModelo: provedor.vetorModelo, origem: provedor.nome }, prazo());
-      publicado = null;
-      return objeto;
+      if (geometria) return geometria;
     }
     throw new FalhaNaCriacao(`nenhuma geometria válida para "${conceito}"`);
+  }
+
+  async function fabricar({ conceito, rotulos, vetor }) {
+    const geometria = await desenhar(conceito);
+    const objeto = banco.salvarModelo({ conceito, rotulos, geometria, vetor, vetorModelo: provedor.vetorModelo, origem: provedor.nome }, prazo());
+    publicado = null;
+    return objeto;
   }
 
   function abrirPedido(promessa) {
@@ -107,7 +114,7 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
 
         const igual = banco.modeloPorConceito(conceito);
         if (igual) return entregarPronto(igual);
-        const vetor = emCurso.has(conceito) ? null : await vetorizar(rotulos);
+        const vetor = emCurso.has(conceito) ? null : await vetorizarSeDer(rotulos);
 
         // daqui até iniciar a geração não há await: nenhum outro pedido se mete no meio
         const parecido = vetor && banco.modeloParecido(vetor, provedor.vetorModelo, config.semelhancaMinima);
@@ -153,6 +160,20 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
         publicado = { corpo, etag, versao, valeAte: (objetos[0]?.criadoEm ?? Infinity) + vidaMs }; // até o mais antigo vencer
       }
       return publicado;
+    },
+
+    /** Um pedido de verdade ao LLM, do texto ao desenho, sem guardar nada. false: o teto não deixou; se o LLM falha, lança. */
+    async provar() {
+      try {
+        const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar('uma melancia', 'pt'))).json);
+        if (lido?.status !== 'ok') throw new FalhaNaCriacao('o LLM não entendeu "uma melancia"');
+        if (provedor.vetorModelo) await vetorizar(lido.rotulos);
+        await desenhar(lido.conceito);
+        return true;
+      } catch (e) {
+        if (e instanceof TetoAtingido) return false;
+        throw e;
+      }
     },
 
     faxina() { limites.faxina(MEMORIA_MS); },

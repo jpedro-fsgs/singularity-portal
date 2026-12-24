@@ -3,6 +3,7 @@ import { abrirBanco } from '../banco.js';
 import { lerConfig } from '../config.js';
 import { criarDesejos } from '../desejos.js';
 import { criarLimites } from '../limites.js';
+import { criarVigia } from '../vigia.js';
 
 export const HORA = 3600 * 1000, DIA = 24 * HORA;
 export const CAIXA = { partes: [{ tipo: 'caixa', dim: [1, 1, 1] }] };
@@ -20,15 +21,16 @@ export function provedorFalso({ respostas = {}, gerar = () => CAIXA, vetores = n
   };
 }
 
-export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanco(':memory:'), inicio = Date.UTC(2026, 11, 23, 12) } = {}) {
+export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanco(':memory:'), copias = { emDia: () => true }, inicio = Date.UTC(2026, 11, 23, 12) } = {}) {
   const relogio = { t: inicio };
   const agora = () => relogio.t;
   const config = lerConfig({ PROVEDOR: 'simulado', ...env });
   const limites = criarLimites({ banco, limites: config.limites, agora });
   const desejos = criarDesejos({ config, banco, limites, provedor, agora });
+  const vigia = criarVigia({ desejos, limites, copias, provedor, provar: true, agora });
   const criar = async (texto, ip = '203.0.113.1', idioma = 'pt') => {
     const r = await desejos.normalizar({ texto, idioma, ip });
     return r.pedido ? { ...r, objeto: await desejos.gerar(r.pedido) } : r;
   };
-  return { config, banco, limites, desejos, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
+  return { config, banco, limites, desejos, vigia, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
 }

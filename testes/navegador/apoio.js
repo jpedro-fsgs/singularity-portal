@@ -33,7 +33,7 @@ export const test = base.extend({
   servidor: async ({ env, provedor }, use) => {
     if (!existsSync(dist)) throw new Error('Falta montar o site: npm run build');
     const s = montar({ env, provedor });
-    const app = await criarApp({ config: s.config, desejos: s.desejos, dist });
+    const app = await criarApp({ config: s.config, desejos: s.desejos, vigia: s.vigia, dist });
     const recebidos = []; // os endereços pedidos. No navegador não serve: o WebKit anuncia vídeos que nunca chega a baixar
     app.server.on('request', (req) => recebidos.push(req.url));
     await use({ ...s, recebidos, url: await app.listen({ port: 0, host: '127.0.0.1' }) });
