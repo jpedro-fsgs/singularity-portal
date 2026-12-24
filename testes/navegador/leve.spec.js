@@ -114,6 +114,28 @@ test.describe('aparelho que fica lento depois de aprovado', () => {
     await modoLeve(page);
     expect((await salvo(page)).motivo).toMatch(/^monitor-\d+fps$/);
   });
+  test('é socorrido mesmo quando cada quadro leva mais de um quarto de segundo', async ({ page }) => {
+    await page.addInitScript(frear, 300);
+    await abrir(page);
+    await expect(page.locator('html')).toHaveClass(/sem-blur/, { timeout: 30_000 });
+  });
+  test('aberta em segundo plano, a cena espera a pessoa olhar', async ({ page }) => { // ali o navegador segura os quadros, e parece lentidão
+    await page.addInitScript(() => {
+      let escondida = true;
+      Object.defineProperty(document, 'hidden', { get: () => escondida });
+      window.olhar = () => { escondida = false; document.dispatchEvent(new Event('visibilitychange')); };
+      const original = window.requestAnimationFrame;
+      window.quadros = 0;
+      window.requestAnimationFrame = (f) => original((t) => { window.quadros++; f(t); });
+    });
+    await chegar(page);
+    const quadros = () => page.evaluate(() => window.quadros);
+    const antes = await quadros();
+    await page.waitForTimeout(500);
+    expect(await quadros()).toBe(antes);
+    await page.evaluate(() => window.olhar());
+    await expect.poll(quadros).toBeGreaterThan(antes + 5);
+  });
 });
 
 /** Cada quadro passa a custar pelo menos `ms` de processador, como num aparelho fraco. */

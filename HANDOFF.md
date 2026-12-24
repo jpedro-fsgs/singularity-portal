@@ -6,7 +6,7 @@ Estado em 24/12/2026. Este arquivo é para quem vai continuar o projeto: onde el
 
 O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **ainda não está no ar**. O que falta para publicar depende quase todo do dono do projeto: contato, textos, chave da OpenAI, servidor e domínio.
 
-- **Testes:** 57 automáticos e 98 de navegador, todos passando no GitHub.
+- **Testes:** 57 automáticos e 100 de navegador, todos passando no GitHub.
 - **Branches:** o trabalho acontece em `claude/funny-maxwell-l24ugl`, que também é a branch padrão no GitHub. A `main` só recebe o que já passou nos testes, com o ok do dono. Fazer dela a padrão ficou para depois, por escolha do dono.
 
 ## Comece por aqui
@@ -98,7 +98,7 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 O GitHub roda os testes, a montagem e a imagem Docker a cada envio, em cerca de 5 minutos.
 
 - **57 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, moderação, geometria, cliente do LLM e textos.
-- **98 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400% e só teclado. O Chromium roda todos. O Firefox pula 23 e o WebKit, 26: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **100 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400% e só teclado. O Chromium roda todos. O Firefox pula 23 e o WebKit, 26: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. O contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium.
 - **LLM real** pelo OpenCode Go: 125 pedidos, 5 vezes cada um. Acertou sempre em 122. Nenhum pedido impróprio passou, nenhum objeto comum foi recusado e nenhum dado pessoal virou rótulo.
 - **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, inclusive com IP forjado, que não fura o limite. Também copiar e restaurar o banco, até depois de perder o volume.
@@ -121,6 +121,7 @@ O GitHub roda os testes, a montagem e a imagem Docker a cada envio, em cerca de 
 - **`CONFIAR_PROXY` recusa `true` e números** de propósito: deixariam qualquer um forjar o IP e furar o limite.
 - **O provedor simulado usa outro banco** (`dados/simulado.db`), para receita de mentira não virar cache de produção.
 - **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
+- **A medição de lentidão conta todo quadro, por mais demorado que seja.** Ignorar os longos deixava sem ajuda justamente os aparelhos mais lentos. A aba escondida não engana a conta, porque ali a cena para.
 - **Three.js fixo na 0.160.0**, a versão com que a cena foi ajustada.
 - **Confira a cena em densidade 2** (`deviceScaleFactor: 2`). O three.js já multiplica o tamanho dos pontos pela densidade da tela; multiplicar de novo transformava os objetos em borrões nos celulares, e em densidade 1 nada aparecia.
 

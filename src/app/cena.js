@@ -236,8 +236,8 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     aoRebaixar(degrau); // degrau 2: o app tira o blur do vidro
   }
 
+  /** Conta todo quadro, por mais lento que seja. Em segundo plano o laço para, e um engasgo isolado não completa as janelas seguidas. */
   function monitorar(dtMs) {
-    if (dtMs > 250) return; // aba em segundo plano ou travada por outro motivo
     janela.soma += dtMs; janela.n++;
     if (performance.now() - janela.inicio < 1000) return;
     const fps = 1000 / (janela.soma / janela.n);
@@ -308,6 +308,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     else if (!ativo) { ativo = true; ultimo = performance.now(); relogio.getDelta(); raf = requestAnimationFrame(quadro); }
   };
   document.addEventListener('visibilitychange', visibilidade, { signal: vida.signal });
+  visibilidade(); // aberta já em segundo plano: só desenha e mede quando a pessoa olhar
 
   return {
     adicionarObjeto,
