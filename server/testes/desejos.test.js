@@ -144,6 +144,42 @@ test('o teto se abre ao longo do dia: gastar tudo de uma vez para a criação po
   assert.ok(s.limites.gastoHoje() <= 0.082, 'e no dia inteiro nunca passa do teto');
 });
 
+test('perto de acabar, quem insiste para antes, e ainda sobra para os outros', async () => {
+  const env = { TETO_DIARIO_USD: '0.16', CRIACOES_POR_HORA: '100', DESEJOS_POR_HORA: '100' };
+  const s = montar({ inicio: FIM_DO_DIA, env, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  let n = 0, r;
+  while ((r = await s.criar(`coisa ${n}`)).status === 'ok') n++; // cada uma custa 0,002: o teto daria para 79
+  assert.equal(r.status, 'limite_ip', 'quem para é a cota dele, não o teto');
+  assert.ok(n > 60, `com verba de sobra, a cota é a de sempre (parou em ${n})`);
+  assert.equal(s.provedor.chamadas.normalizar.length, n, 'e para antes de gastar');
+  for (let i = 0; i < 5; i++) assert.equal((await s.criar(`outra ${i}`, `198.51.100.${i}`)).status, 'ok');
+  assert.equal((await s.criar('coisa 0')).status, 'cache', 'o que já existe não custa nada, e segue livre');
+});
+
+test('perto de acabar, um bloco de IPv6 vale por um visitante só', async () => {
+  const s = montar({ inicio: FIM_DO_DIA, env: { TETO_DIARIO_USD: '0.16' }, provedor: provedorFalso({ custo: 0.0001, custoMaximo: 0.0001 }) });
+  s.banco.somarGasto('2026-12-23', 0.157);
+  const criadas = async (ip) => { let n = 0; for (let i = 0; i < 6; i++) n += (await s.criar(`coisa ${ip(i)}`, ip(i))).status === 'ok'; return n; };
+  assert.equal(await criadas((i) => `2001:db8:1:${i}::1`), 1);
+  assert.equal(await criadas((i) => `198.51.100.${i}`), 6, 'visitantes sem ligação entre si criam um cada');
+});
+
+test('quem chega com o teto esgotado não perde a vez: consegue assim que ele se abre', async () => {
+  const env = { TETO_DIARIO_USD: '0.16', DESEJOS_POR_HORA: '2' };
+  const s = montar({ inicio: Date.UTC(2026, 11, 23), env, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  s.banco.somarGasto('2026-12-23', 0.04); // tudo o que o teto libera à meia-noite
+  assert.equal((await s.criar('melancia')).status, 'teto_diario');
+  s.relogio.t += HORA / 2;
+  assert.equal((await s.criar('foguete')).status, 'ok');
+});
+
+test('cota zero continua zero, até perto de acabar', async () => {
+  const s = montar({ inicio: FIM_DO_DIA, env: { TETO_DIARIO_USD: '0.16', CRIACOES_POR_HORA: '0' } });
+  assert.equal((await s.criar('melancia')).status, 'limite_ip');
+  s.banco.somarGasto('2026-12-23', 0.157);
+  assert.equal((await s.criar('foguete')).status, 'limite_ip');
+});
+
 test('pedidos simultâneos não furam o teto', async () => {
   const s = montar({ inicio: FIM_DO_DIA, env: { TETO_DIARIO_USD: '0.005' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
   const r = await Promise.all(Array.from({ length: 20 }, (_, i) => s.criar(`coisa ${i}`, `203.0.113.${i}`).catch((e) => ({ status: e.name }))));

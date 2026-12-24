@@ -49,11 +49,14 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
     catch (e) { acertar(e.cobravel ? provedor.custoMaximo[tipo] : 0); throw e; }
   }
 
-  async function interpretar(texto, idioma) {
+  async function interpretar(texto, idioma, ip) {
     // "manga" muda de sentido com o idioma, e a resposta muda com as instruções do LLM
     const chave = limites.anonimo([provedor.versao, idioma, chaveDoTexto(texto)].join('\n'));
     const lembrado = banco.lembrar(chave, agora() - MEMORIA_MS);
     if (lembrado) return { ...lembrado, chave };
+    if (!limites.podeIp(ip, 'leitura')) return { status: 'limite_ip' };
+    if (!limites.cabe(provedor.custoMaximo.normalizar)) return { status: 'teto_diario' }; // sem gastar a vez de quem pediu
+    limites.usarIp(ip, 'leitura');
     const lido = lerNormalizacao((await pagar('normalizar', () => provedor.normalizar(texto, idioma))).json);
     if (!lido) throw new FalhaNaCriacao('o LLM devolveu uma normalização inválida');
     banco.memorizar(chave, lido, agora());
@@ -108,7 +111,7 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
       if (!limites.podeIp(ip, 'desejo')) return { status: 'limite_ip' };
       limites.usarIp(ip, 'desejo');
       try {
-        const desejo = await interpretar(texto, idioma);
+        const desejo = await interpretar(texto, idioma, ip);
         if (desejo.status !== 'ok') return { status: desejo.status };
         const { conceito, rotulos, chave } = desejo;
 

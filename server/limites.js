@@ -3,8 +3,9 @@ import { createHmac } from 'node:crypto';
 import { isIPv6 } from 'node:net';
 
 const HORA = 3600 * 1000, DIA = 24 * HORA;
-const POR_BLOCO = 8;   // visitantes que um bloco de IPv6 vale: a operadora do celular pode pôr vários no mesmo
-const DE_SAIDA = 0.25; // parte do teto liberada à meia-noite (UTC); o resto se abre ao longo do dia
+const POR_BLOCO = 8;         // visitantes que um bloco de IPv6 vale: a operadora do celular pode pôr vários no mesmo
+const DE_SAIDA = 0.25;       // parte do teto liberada à meia-noite (UTC); o resto se abre ao longo do dia
+const APERTO = DE_SAIDA / 2; // sobrando menos que esta parte do teto, cada visitante passa a poder menos
 
 /**
  * Onde contar cada visitante. Em IPv4, no endereço. Em IPv6, na rede da casa (/64) e no bloco em volta (/48):
@@ -24,21 +25,34 @@ export function redesDoIp(ip) {
 export function criarLimites({ banco, limites, agora = Date.now }) {
   const hmac = (texto) => createHmac('sha256', banco.segredo).update(texto).digest('base64url');
   const dia = () => new Date(agora()).toISOString().slice(0, 10); // dia em UTC
-  const maximos = { criacao: limites.criacoesPorHora, desejo: limites.desejosPorHora };
+  // desejo: qualquer pedido. leitura: texto novo, que o LLM precisa entender. criacao: objeto novo
+  const maximos = { desejo: limites.desejosPorHora, leitura: limites.desejosPorHora, criacao: limites.criacoesPorHora };
   let reservado = 0; // chamadas em andamento, ainda sem custo conhecido
   let negadoEm = -Infinity;
   // quem gastar tudo de uma vez para a criação por um tempo, não até o dia seguinte
   const liberado = () => limites.tetoDiarioUsd * (DE_SAIDA + (1 - DE_SAIDA) * ((agora() % DIA) / DIA));
+  const sobra = () => liberado() - banco.gastoDoDia(dia()) - reservado;
   const cabe = (usd) => {
-    const sim = banco.gastoDoDia(dia()) + reservado + usd <= liberado();
+    const sim = usd <= sobra();
     if (!sim) negadoEm = agora();
     return sim;
   };
 
+  /**
+   * Usos por hora de uma rede. Quando sobra pouco, o que custa dinheiro encolhe junto, até 1, e o bloco deixa de valer
+   * por vários: quem insiste não deixa os outros sem nada.
+   */
+  function maximo(tipo, doBloco) {
+    const aperto = limites.tetoDiarioUsd * APERTO, usd = sobra();
+    const folga = tipo === 'desejo' || usd >= aperto ? 1 : Math.max(0, usd / aperto);
+    const peso = doBloco ? 1 + (POR_BLOCO - 1) * folga : 1;
+    return Math.max(Math.min(1, maximos[tipo]), Math.ceil(maximos[tipo] * folga * peso));
+  }
+
   return {
     anonimo: (texto) => hmac(texto),
 
-    podeIp: (ip, tipo) => redesDoIp(ip).every((rede, i) => banco.contarIp(hmac(rede), tipo, agora() - HORA) < maximos[tipo] * (i ? POR_BLOCO : 1)),
+    podeIp: (ip, tipo) => redesDoIp(ip).every((rede, i) => banco.contarIp(hmac(rede), tipo, agora() - HORA) < maximo(tipo, i > 0)),
     /** Registra o uso e devolve como desfazer (criação que falhou não conta). */
     usarIp(ip, tipo) {
       const ids = redesDoIp(ip).map((rede) => banco.registrarIp(hmac(rede), tipo, agora()));

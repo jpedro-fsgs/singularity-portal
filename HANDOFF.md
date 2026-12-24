@@ -6,8 +6,8 @@ Estado em 24/12/2026. Este arquivo é para quem vai continuar o projeto: onde el
 
 O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **ainda não está no ar**. O que falta para publicar depende quase todo do dono do projeto: contato, textos, chave da OpenAI, servidor e domínio.
 
-- **Testes:** 72 automáticos e 100 de navegador, todos passando no GitHub.
-- **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos, copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar", logo abaixo.
+- **Testes:** 76 automáticos e 100 de navegador, todos passando no GitHub.
+- **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar", logo abaixo.
 - **Branches:** o trabalho acontece em `claude/funny-maxwell-l24ugl`, que também é a branch padrão no GitHub. A `main` só recebe o que já passou nos testes, com o ok do dono. Fazer dela a padrão ficou para depois, por escolha do dono.
 
 ## Comece por aqui
@@ -78,6 +78,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Sinônimos com semelhança mínima de 0,86**, medida com vetores reais: junta traduções e sinônimos, separa vizinhos como *gato* e *cachorro*.
 - **O teto se abre ao longo do dia:** um quarto à meia-noite UTC (21h em Goiânia), o resto aos poucos. Quem gastar tudo de uma vez para a criação por um tempo, e não até o dia seguinte. A frase que o visitante lê, "a cota de criação de hoje", é do dono e ficou como estava.
 - **Um bloco /48 de IPv6 vale por 8 visitantes.** Com bem menos, vizinhos da mesma operadora de celular poderiam ficar sem criar. Com bem mais, limitar o bloco quase não adiantaria.
+- **Quando sobra pouco do teto, cada visitante pode criar menos**, até 1 por hora, e o bloco passa a valer por um visitante só. Quem insiste não deixa os outros sem nada, e um dia de muito movimento dá para mais gente. Só encolhe o que custa dinheiro: repetir um pedido que o servidor já conhece segue livre.
 - **Quem decide que o LLM parou é uma prova feita pelo servidor**, e não o erro de um visitante: um soluço não vira e-mail.
 - **A cópia do banco sai sem nada sobre visitantes**, nem a chave dos HMACs, porque vai ser guardada fora do servidor. Quem restaura perde só o que se renova sozinho: a memória dos textos e os limites da última hora.
 - **Quem pediu menos movimento ao aparelho recebe a cena completa, parada.** A nota mandava para a versão leve, onde a pessoa não criava nada e lia "abra num PC" mesmo estando num PC. A economia de dados continua mandando para a leve.
@@ -97,12 +98,12 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 5 minutos.
 
-- **72 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, geometria, cliente do LLM e textos.
+- **76 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, geometria, cliente do LLM e textos.
 - **100 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400% e só teclado. O Chromium roda todos. O Firefox pula 23 e o WebKit, 26: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. O contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium.
 - **LLM real** pelo OpenCode Go: 125 pedidos, 5 vezes cada um. Acertou sempre em 122. Nenhum pedido impróprio passou, nenhum objeto comum foi recusado e nenhum dado pessoal virou rótulo.
 - **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, com HTTPS obrigatório e com IP forjado, que não fura o limite. O CI perde o volume de propósito e volta pela cópia, com os comandos do README.
-- **Proteção:** 40 redes do mesmo bloco criavam 120 objetos em segundos; agora param em 24. Com a chave recusada, `/api/avisos` acusa assim que o servidor sobe. Cada parte foi conferida ao contrário: 28 defeitos postos de propósito, 28 acusados.
+- **Proteção:** 40 redes do mesmo bloco criavam 120 objetos em segundos; agora param em 24. Numa simulação com dezenas de redes insistindo o dia inteiro, todo visitante ainda criou ao menos 1 objeto. Com a chave recusada, `/api/avisos` acusa assim que o servidor sobe. Cada parte foi conferida ao contrário: 37 defeitos postos de propósito, 37 acusados.
 
 **Nunca testado:** celular de verdade; placa de vídeo real, nem a escolha de versão que o `detect-gpu` faz a partir dela; o Safari em si, porque o WebKit dos testes roda no Linux; leitor de tela; alto contraste num Windows de verdade, porque o dos testes é simulado; a API da OpenAI direta; a prévia de link nas redes, que pede o domínio; e o servidor no ar por vários dias.
 
