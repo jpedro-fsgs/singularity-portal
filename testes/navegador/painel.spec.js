@@ -67,6 +67,18 @@ test('a visão geral mostra como vai o site e leva aos objetos mais novos', asyn
   await expect(detalhe(page).getByRole('heading', { name: 'carro' })).toBeFocused();
 });
 
+test('a visão geral diz se o LLM respondeu ao teste, ou se ali não há teste', async ({ dono: page, servidor }) => {
+  const llm = page.locator('.numero').filter({ hasText: 'LLM' });
+  await abrir(page, '/admin');
+  await expect(llm).toContainText('Ainda não respondeu ao teste desde que o servidor subiu.');
+  await servidor.vigia.ronda();
+  await recarregar(page);
+  await expect(llm).toContainText('Respondeu ao teste ');
+  servidor.vigia.provar = false; // como na máquina de quem desenvolve
+  await recarregar(page);
+  await expect(llm).toContainText('O teste diário só acontece no servidor publicado.');
+});
+
 test.describe('quando falta dinheiro para o LLM', () => {
   test.use({ env: { TETO_DIARIO_USD: '0' }, provedor: async ({}, use) => { await use(provedorFalso()); } }); // o simulado é de graça, e o teto não o pega
   test('o pedido não se perde, e a visão geral avisa e diz o que fazer', async ({ dono: page }) => {

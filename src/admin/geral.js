@@ -20,10 +20,15 @@ const verAvisos = (avisos) => (avisos.length
 const numero = (nome, valor, detalhe) => el('div', { class: 'numero alv-borda' },
   el('dt', { class: 'alv-ui-label', text: nome }), el('dd', { class: 'alv-title', text: valor }), el('dd', { class: 'alv-ui-body-s', text: detalhe }));
 
+const testeDoLlm = ({ provar, provadoEm }) => {
+  if (!provar) return 'O teste diário só acontece no servidor publicado.';
+  return provadoEm ? `Respondeu ao teste ${quando(provadoEm)}.` : 'Ainda não respondeu ao teste desde que o servidor subiu.';
+};
+
 const verNumeros = ({ orbitas: o, gasto, llm, copiadoEm, pagina }) => el('dl', { class: 'numeros' },
   numero('Em órbita', `${o.orbita} de ${o.maximo}`, `Fixados: ${o.fixado}. Fora de órbita: ${o.guardado} guardados e ${o.bloqueado} bloqueados.`),
   numero('Gasto de hoje', dolares(gasto.hoje), `De ${dolares(gasto.liberado)} liberados até agora. O teto do dia é ${dolares(gasto.teto)} e recomeça às ${viradaDoDia()}.`),
-  numero('LLM', llm.nome, llm.provadoEm ? `Respondeu ao teste ${quando(llm.provadoEm)}.` : 'Ainda não foi testado desde que o servidor subiu.'),
+  numero('LLM', llm.nome, testeDoLlm(llm)),
   numero('Cópia do banco', copiadoEm ? quando(copiadoEm) : 'nenhuma ainda', 'Uma por dia, no próprio servidor. Leve uma para fora de vez em quando.'),
   numero('Página', pagina.versao ? `versão ${pagina.versao}` : 'original', pagina.versao ? `No ar desde ${quando(pagina.publicadaEm)}.` : 'Os textos são os do código.'));
 

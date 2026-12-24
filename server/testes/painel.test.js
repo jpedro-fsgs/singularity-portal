@@ -222,10 +222,10 @@ test('a lista vem do mais novo ao mais antigo, em partes, com busca sem acento e
 
 test('o resumo diz como vai o site', async () => {
   const { pedir, criar, vigia, relogio } = await subir();
-  assert.deepEqual((await pedir('GET', '/resumo'))[1].llm, { nome: 'falso', provadoEm: null });
+  assert.deepEqual((await pedir('GET', '/resumo'))[1].llm, { nome: 'falso', provar: true, provadoEm: null });
   await vigia.ronda(); await criar('manga'); relogio.t += HORA;
   const [, r] = await pedir('GET', '/resumo');
-  assert.deepEqual(r.llm, { nome: 'falso', provadoEm: relogio.t - HORA });
+  assert.deepEqual(r.llm, { nome: 'falso', provar: true, provadoEm: relogio.t - HORA });
   assert.deepEqual([r.avisos, r.copiadoEm, r.pagina, r.gasto.teto], [[], null, { versao: 0, publicadaEm: null }, 2]);
   assert.ok(r.gasto.hoje > 0 && r.gasto.liberado > r.gasto.hoje && r.gasto.liberado < 2);
 });

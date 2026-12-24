@@ -16,7 +16,7 @@ export function criarPainel({ config, banco, limites, desejos, vigia, copias, pr
         avisos: vigia.avisos(),
         orbitas: orbitas.contar(),
         gasto: { hoje: limites.gastoHoje(), liberado: limites.liberado(), teto: config.limites.tetoDiarioUsd },
-        llm: { nome: provedor.nome, provadoEm: vigia.provadoEm() },
+        llm: { nome: provedor.nome, provar: vigia.provar, provadoEm: vigia.provadoEm() },
         copiadoEm: copias.ultimaEm(),
         pagina: { versao, publicadaEm: criadaEm },
       };

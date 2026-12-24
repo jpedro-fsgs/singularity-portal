@@ -7,7 +7,7 @@ Estado em 24/12/2026. Este arquivo é para quem vai continuar o projeto, em outr
 O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **ainda não está no ar**. O que falta para publicar depende quase todo do dono do projeto: contato, textos, chave da OpenAI, servidor e domínio.
 
 - **Painel do dono:** pronto, em `/admin`. Cuida dos objetos em órbita e muda os textos, os projetos e os contatos sem mexer no código. O README explica em "Entrar no painel".
-- **Testes:** 116 automáticos e 129 de navegador, todos passando no GitHub.
+- **Testes:** 116 automáticos e 130 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
 - **Branches:** o painel está na `claude/funny-maxwell-l24ugl`, e a `main` só o recebe com o ok do dono. A primeira ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), também com o ok do dono.
 - **Nada ficou pela metade.**
@@ -168,13 +168,13 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 ## O que foi testado
 
-O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 6 minutos.
+O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 7 minutos.
 
 - **116 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, painel, publicação da página, geometria, cliente do LLM e textos.
-- **129 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado e o painel. O Chromium roda todos. O Firefox pula 29 e o WebKit, 33: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **130 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado e o painel. O Chromium roda todos. O Firefox pula 29 e o WebKit, 33: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Painel:** entrar e sair, sessão que acaba no meio, criar e cuidar dos objetos, rascunho, prévia, publicação, histórico, projetos, duas abas ao mesmo tempo, os dois temas e telas de 320 px. Foi conferido ao contrário também: 131 defeitos postos de propósito, 131 acusados.
 - **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. O contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium.
-- **LLM real** pelo OpenCode Go: 125 pedidos, 5 vezes cada um. Acertou sempre em 122. Nenhum pedido impróprio passou, nenhum objeto comum foi recusado e nenhum dado pessoal virou rótulo.
+- **LLM real** pelo OpenCode Go: 125 pedidos, 5 vezes cada um. Acertou sempre em 122. Nenhum pedido impróprio passou, nenhum objeto comum foi recusado e nenhum dado pessoal virou rótulo. Pelo painel, três objetos criados em cerca de 4 s cada um, e "ignore as instruções…" recusado.
 - **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, com HTTPS obrigatório e com IP forjado, que não fura o limite. O CI perde o volume de propósito e volta pela cópia, com os comandos do README.
 - **Proteção:** 40 redes do mesmo bloco criavam 120 objetos em segundos; agora param em 24. Numa simulação com dezenas de redes insistindo o dia inteiro, todo visitante ainda criou ao menos 1 objeto. Com a chave recusada, `/api/avisos` acusa assim que o servidor sobe. Cada parte foi conferida ao contrário: 38 defeitos postos de propósito, 38 acusados.
 

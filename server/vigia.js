@@ -46,7 +46,7 @@ export function criarVigia({ desejos, limites, copias, provedor, provar, agora =
   }
 
   return {
-    falhou,
+    falhou, provar,
     /** O que precisa do dono agora: 'llm', 'teto', 'copia' ou 'erro'. Sem números, porque /api/avisos é público. */
     avisos,
     /** Quando o LLM passou na prova pela última vez; null se ainda não passou desde que o servidor subiu. */
