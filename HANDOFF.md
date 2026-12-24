@@ -9,28 +9,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Testes:** 76 automáticos e 100 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
 - **Branches:** a `main` e a `claude/funny-maxwell-l24ugl` estão iguais. O trabalho até aqui aconteceu na segunda, que ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), com o ok do dono.
-- **Nada ficou pela metade no código.** O que está em andamento é fechar o repositório.
-
-## Em andamento: fechar o repositório e guardar nele o relatório
-
-O dono vai tornar o repositório particular e pôr nele o relatório de lacunas. O relatório tem detalhes de segurança que não cabem num repositório público: **só entra depois de ele estar fechado**. Nesta ordem:
-
-1. **O dono fecha.** No GitHub: Settings → General → Danger Zone → Change visibility.
-2. **Confira antes de pôr qualquer coisa.** Tem que responder `true`:
-
-   ```bash
-   gh api repos/jpedro-fsgs/singularity-portal --jq .private
-   ```
-
-3. **Ponha o relatório,** na `main` ou numa branch só dele, como o dono escolher. É o documento "Singularity Portal: lacunas, soluções e novas funcionalidades", no Claude do dono, que sai em Markdown pelo menu ⋯ → Export. Tire o nome da conta, que vem no topo. O diagrama das ideias não vem junto: refaça como tabela.
-4. **Acerte os documentos:** no [CLAUDE.md](CLAUDE.md), a linha "O repositório é público"; aqui, esta seção e a tabela "Fontes da verdade".
-
-O que muda com ele fechado:
-
-- **Os testes no GitHub passam a ter cota:** [2.000 minutos por mês](https://docs.github.com/en/billing/concepts/product-billing/github-actions) no plano grátis. Cada envio deve gastar uns 25, o que dá uns 80 envios por mês. Sem cartão cadastrado, os testes param quando a cota acaba. O primeiro corte é não rodar em envio só de documento (`paths-ignore`, em `ci.yml`).
-- **As máquinas de teste encolhem,** de 4 para 2 processadores. Os testes de navegador já passaram assim, nos três motores. Um envio deve levar uns 9 minutos, e não 5.
-- **O servidor precisa de uma chave para baixar o código:** Settings → Deploy keys, só de leitura.
-- **Reabrir pede cuidado:** um arquivo apagado continua no histórico. Com o relatório numa branch só dele, dá para publicar uma cópia nova só com a `main`.
+- **Nada ficou pela metade.**
 
 ## Retomar em outra sessão
 
@@ -49,7 +28,7 @@ O que muda com ele fechado:
 
 O ambiente `singularity-portal`, na conta do dono, já tem tudo isto. Em [outro ambiente](https://code.claude.com/docs/en/cloud-environments), refaça:
 
-- **Acesso:** com o repositório fechado, a conta do Claude precisa alcançá-lo no GitHub (https://claude.ai/connect-github).
+- **Acesso:** para enviar mudanças, a conta do Claude precisa estar ligada ao GitHub (https://claude.ai/connect-github).
 - **Rede:** basta a que já vem escolhida (*Limited*, com *Allow package managers* marcado).
 - **Setup script,** para as bibliotecas já virem instaladas:
 
@@ -83,7 +62,7 @@ O README diz como [rodar](README.md#rodar) e [testar](README.md#testar). A chave
 
 ### O que não vem junto
 
-A conversa, os rascunhos e o banco de teste das sessões anteriores não passam para a nova. O que importava neles está neste repositório. Fora dele, com o dono, ficam as chaves, o relatório e as duas notas do Obsidian: peça quando precisar.
+A conversa, os rascunhos e o banco de teste das sessões anteriores não passam para a nova. O que importava neles está neste repositório. Fora dele, com o dono, ficam as chaves, as duas notas do Obsidian e a versão completa do relatório: peça quando precisar.
 
 ### Combinados com o dono
 
@@ -102,7 +81,7 @@ A conversa, os rascunhos e o banco de teste das sessões anteriores não passam 
 - **Currículo:** um PDF por idioma e um botão para baixar.
 - **Aviso de privacidade:** o texto digitado vai para o provedor do LLM, e o site ainda não conta isso ao visitante.
 - **Chinês:** revisão por quem fala a língua, em todos os blocos `zh-Hans` de `src/app/i18n.js`. O que vem depois de `// extra` foi escrito aqui e nem estava na nota de textos.
-- **Vitrine no GitHub,** se um dia o repositório voltar a ser público: faltam descrição, link do site e licença, e o README só existe em português.
+- **Vitrine no GitHub:** faltam descrição, link do site e licença, e o README só existe em português.
 
 ### 2. Publicar (com o dono)
 
@@ -132,7 +111,7 @@ A conversa, os rascunhos e o banco de teste das sessões anteriores não passam 
 
 - Quais contatos publicar?
 - Onde hospedar, e com qual domínio?
-- Se o repositório voltar a ser público, com qual licença?
+- Qual licença pôr no repositório? Sem uma, ninguém pode reaproveitar o código.
 - O que mais pode ser dito sobre a GoiásFomento? Qualquer dado interno pede autorização antes.
 - O site deve contar que teve ajuda de IA?
 
@@ -144,10 +123,11 @@ A conversa, os rascunhos e o banco de teste das sessões anteriores não passam 
 | Textos e traduções | nota "Singularity Portal - textos" → `src/app/i18n.js` |
 | Regras visuais | `src/alvorada/CLAUDE.md`, `src/alvorada/guia/` |
 | Variáveis de ambiente | `.env.example` |
-| Lacunas, prioridades, medições e ideias | relatório particular, no Claude do dono, até entrar no repositório (ver "Em andamento") |
+| Lacunas, soluções e ideias, em 24/12/2026 | [relatório](relatorio/README.md). O que mudou depois está aqui |
 
 ## Decisões que não estão nas notas
 
+- **O repositório é público, com o relatório junto.** O dono pensou em fechá-lo e preferiu deixar aberto. O [relatório](relatorio/README.md) está sem os números dos testes de ataque, que só entram com o ok dele. Se um dia o repositório for fechado, os testes no GitHub passam a ter [cota](https://docs.github.com/en/billing/concepts/product-billing/github-actions), de 2.000 minutos por mês no plano grátis (cada envio gasta uns 25), e máquinas com metade dos processadores, onde já passaram.
 - **Backend em Node + SQLite, num contêiner só.** Um processo, um arquivo de banco, sem fila nem Redis. Escolha do dono.
 - **O modelo é o `gpt-6-luna`.** A escolha inicial era o `gpt-5-mini`, mas o desligamento dele estava marcado para 11/12/2026 ([lista da OpenAI](https://developers.openai.com/api/docs/deprecations), consultada por busca, porque o endereço não abre do ambiente de desenvolvimento). O `gpt-6-luna` entende o pedido em cerca de 1 s e gera em 3 s. O substituto que a OpenAI indica para o `gpt-5-mini` é o `gpt-6.1-terra`, que não foi comparado: para experimentar, use `LLM_MODELO`, `PRECO_ENTRADA` e `PRECO_SAIDA`.
 - **OpenCode Go só para desenvolver.** Os [termos](https://opencode.ai/legal/terms-of-service) dizem "You will only use the Services for your own internal use". Produção usa `PROVEDOR=openai`.

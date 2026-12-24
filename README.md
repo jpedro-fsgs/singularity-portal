@@ -6,7 +6,7 @@ Portfólio de **joão pedro gonçalves.**: um sistema 3D com uma singularidade c
 
 Um processo só: Fastify serve a API e o site na mesma porta, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo.
 
-**Situação:** pronto e testado, ainda fora do ar. O que falta, as decisões e as armadilhas estão no [HANDOFF.md](HANDOFF.md).
+**Situação:** pronto e testado, ainda fora do ar. O que falta, as decisões e as armadilhas estão no [HANDOFF.md](HANDOFF.md). O [relatório](relatorio/README.md) detalha as lacunas e as ideias de novas funcionalidades.
 
 ## Rodar
 
@@ -195,6 +195,7 @@ testes/
   navegador/            o site inteiro, nos três motores (npm run test:navegador)
   llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
 scripts/                desenvolvimento, benchmarks da GPU e gravação do vídeo
+relatorio/              lacunas, soluções e ideias, em 24/12/2026
 Dockerfile              a imagem, que roda sem privilégios
 compose.yaml            como ela sobe, e o volume do banco
 public/                 tema antes da pintura, vídeos da versão leve e imagem da prévia de link
