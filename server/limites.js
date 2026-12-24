@@ -2,17 +2,23 @@
 import { createHmac } from 'node:crypto';
 import { isIPv6 } from 'node:net';
 
-const HORA = 3600 * 1000;
+const HORA = 3600 * 1000, DIA = 24 * HORA;
+const POR_BLOCO = 8;   // visitantes que um bloco de IPv6 vale: a operadora do celular pode pôr vários no mesmo
+const DE_SAIDA = 0.25; // parte do teto liberada à meia-noite (UTC); o resto se abre ao longo do dia
 
-/** Um visitante com IPv6 costuma ter um /64 inteiro: conta a rede, não o endereço. */
-export function redeDoIp(ip) {
+/**
+ * Onde contar cada visitante. Em IPv4, no endereço. Em IPv6, na rede da casa (/64) e no bloco em volta (/48):
+ * trocar de rede dentro do próprio bloco é de graça, e cada bloco tem 65.536 delas.
+ */
+export function redesDoIp(ip) {
   const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (v4) return v4[1];
-  if (!isIPv6(ip)) return ip;
+  if (v4) return [v4[1]];
+  if (!isIPv6(ip)) return [ip];
   const [esq, dir = ''] = ip.split('%')[0].toLowerCase().split('::');
   const a = esq ? esq.split(':') : [], b = dir ? dir.split(':') : [];
   const blocos = ip.includes('::') ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b] : a;
-  return blocos.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+  const rede = (n) => `${blocos.slice(0, n).map((x) => x.replace(/^0+(?=.)/, '')).join(':')}::/${n * 16}`;
+  return [rede(4), rede(3)];
 }
 
 export function criarLimites({ banco, limites, agora = Date.now }) {
@@ -20,20 +26,29 @@ export function criarLimites({ banco, limites, agora = Date.now }) {
   const dia = () => new Date(agora()).toISOString().slice(0, 10); // dia em UTC
   const maximos = { criacao: limites.criacoesPorHora, desejo: limites.desejosPorHora };
   let reservado = 0; // chamadas em andamento, ainda sem custo conhecido
-  const cabe = (usd) => banco.gastoDoDia(dia()) + reservado + usd <= limites.tetoDiarioUsd;
+  let negadoEm = -Infinity;
+  // quem gastar tudo de uma vez para a criação por um tempo, não até o dia seguinte
+  const liberado = () => limites.tetoDiarioUsd * (DE_SAIDA + (1 - DE_SAIDA) * ((agora() % DIA) / DIA));
+  const cabe = (usd) => {
+    const sim = banco.gastoDoDia(dia()) + reservado + usd <= liberado();
+    if (!sim) negadoEm = agora();
+    return sim;
+  };
 
   return {
     anonimo: (texto) => hmac(texto),
 
-    podeIp: (ip, tipo) => banco.contarIp(hmac(redeDoIp(ip)), tipo, agora() - HORA) < maximos[tipo],
+    podeIp: (ip, tipo) => redesDoIp(ip).every((rede, i) => banco.contarIp(hmac(rede), tipo, agora() - HORA) < maximos[tipo] * (i ? POR_BLOCO : 1)),
     /** Registra o uso e devolve como desfazer (criação que falhou não conta). */
     usarIp(ip, tipo) {
-      const id = banco.registrarIp(hmac(redeDoIp(ip)), tipo, agora());
-      return () => banco.desfazerIp(id);
+      const ids = redesDoIp(ip).map((rede) => banco.registrarIp(hmac(rede), tipo, agora()));
+      return () => ids.forEach(banco.desfazerIp);
     },
 
-    /** Cabe no teto de hoje? */
+    /** Cabe no que o teto já liberou hoje? */
     cabe,
+    /** O teto barrou alguém na última hora, ou barraria agora um pedido deste custo. */
+    acabou: (usd) => !cabe(usd) || agora() - negadoEm < HORA,
     /**
      * Reserva o pior custo de uma chamada antes de fazê-la, para chamadas simultâneas não furarem o teto.
      * Devolve null se não couber; senão, uma função que acerta a conta com o custo real.

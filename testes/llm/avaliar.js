@@ -28,7 +28,7 @@ let usd = 0;
 
 const perguntar = (texto, idioma) => insistir(async () => {
   const maximo = provedor.custoMaximo.normalizar, acertar = limites.reservar(maximo);
-  if (!acertar) throw new Error(`o teto de hoje (US$ ${config.limites.tetoDiarioUsd}) acabou`);
+  if (!acertar) throw new Error(`acabou o que o teto de hoje (US$ ${config.limites.tetoDiarioUsd}) já liberou`);
   const pagar = (custo) => { acertar(custo); usd += custo; };
   try {
     const { json, custo } = await provedor.normalizar(limparTexto(texto), idioma);

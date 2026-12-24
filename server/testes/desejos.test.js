@@ -94,6 +94,25 @@ test('um /64 de IPv6 conta como um visitante', async () => {
   assert.equal((await s.criar('b2', '2001:db8:1:3::1')).status, 'ok');
 });
 
+test('trocar de rede dentro do mesmo bloco de IPv6 não abre cota nova sem fim', async () => {
+  const s = montar({ env: { CRIACOES_POR_HORA: '1' } });
+  const rede = (bloco, i) => `2001:db8:${bloco}:${i.toString(16)}::1`;
+  const criadas = async (bloco) => { let n = 0; for (let i = 0; i < 12; i++) n += (await s.criar(`coisa ${bloco} ${i} ${s.relogio.t}`, rede(bloco, i))).status === 'ok'; return n; };
+  assert.equal(await criadas(1), 8, 'o bloco inteiro vale por 8 visitantes');
+  assert.equal((await s.criar('coisa 1 0', rede(1, 99))).status, 'limite_ip');
+  assert.equal((await s.criar('outra', rede(2, 0))).status, 'ok', 'outro bloco não é afetado');
+  s.relogio.t += HORA + 1;
+  assert.equal(await criadas(1), 8, 'a cota do bloco também volta depois de uma hora');
+});
+
+test('criação que falha devolve a cota da rede e a do bloco', async () => {
+  let quebrado = true;
+  const s = montar({ env: { CRIACOES_POR_HORA: '1' }, provedor: provedorFalso({ gerar: () => { if (quebrado) throw new ErroLLM('HTTP 500'); return CAIXA; } }) });
+  for (let i = 0; i < 8; i++) await assert.rejects(s.criar(`coisa ${i}`, `2001:db8:1:${i}::1`), { name: 'ErroLLM' });
+  quebrado = false;
+  assert.equal((await s.criar('melancia', '2001:db8:1:0::1')).status, 'ok');
+});
+
 test('muitos desejos por hora também param, antes de gastar', async () => {
   const s = montar({ env: { DESEJOS_POR_HORA: '2' }, provedor: provedorFalso({ respostas: { x1: { status: 'gibberish' }, x2: { status: 'gibberish' } } }) });
   await s.criar('x1'); await s.criar('x2');
@@ -101,8 +120,10 @@ test('muitos desejos por hora também param, antes de gastar', async () => {
   assert.equal(s.provedor.chamadas.normalizar.length, 2);
 });
 
+const FIM_DO_DIA = Date.UTC(2026, 11, 23, 23, 59); // o teto inteiro já está liberado
+
 test('teto diário: para de gastar, mantém o cache e zera no dia seguinte', async () => {
-  const s = montar({ env: { TETO_DIARIO_USD: '0.0025' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  const s = montar({ inicio: FIM_DO_DIA, env: { TETO_DIARIO_USD: '0.0025' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
   assert.equal((await s.criar('melancia')).status, 'ok'); // 0,002 gastos
   assert.equal((await s.criar('foguete')).status, 'teto_diario');
   assert.equal(s.provedor.chamadas.normalizar.length, 1, 'nem a normalização é chamada');
@@ -111,8 +132,20 @@ test('teto diário: para de gastar, mantém o cache e zera no dia seguinte', asy
   assert.equal((await s.criar('foguete')).status, 'ok');
 });
 
+test('o teto se abre ao longo do dia: gastar tudo de uma vez para a criação por um tempo, não até amanhã', async () => {
+  const env = { TETO_DIARIO_USD: '0.082', CRIACOES_POR_HORA: '1000', DESEJOS_POR_HORA: '1000' };
+  const s = montar({ inicio: Date.UTC(2026, 11, 23), env, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  let n = 0;
+  const ateParar = async () => { const antes = n; while ((await s.criar(`coisa ${n}`)).status === 'ok') n++; return n - antes; }; // cada uma custa 0,002
+  assert.equal(await ateParar(), 10, 'à meia-noite, um quarto');
+  s.relogio.t += 8 * HORA; assert.equal(await ateParar(), 10, 'um terço do dia depois, mais um quarto');
+  s.relogio.t += 8 * HORA; assert.equal(await ateParar(), 10);
+  s.relogio.t += 8 * HORA - 1; assert.ok(await ateParar() > 0);
+  assert.ok(s.limites.gastoHoje() <= 0.082, 'e no dia inteiro nunca passa do teto');
+});
+
 test('pedidos simultâneos não furam o teto', async () => {
-  const s = montar({ env: { TETO_DIARIO_USD: '0.005' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
+  const s = montar({ inicio: FIM_DO_DIA, env: { TETO_DIARIO_USD: '0.005' }, provedor: provedorFalso({ custo: 0.001, custoMaximo: 0.001 }) });
   const r = await Promise.all(Array.from({ length: 20 }, (_, i) => s.criar(`coisa ${i}`, `203.0.113.${i}`).catch((e) => ({ status: e.name }))));
   assert.ok(s.limites.gastoHoje() <= 0.005 + 1e-9, `gastou ${s.limites.gastoHoje()}`);
   assert.ok(r.some((x) => x.status === 'teto_diario'));
