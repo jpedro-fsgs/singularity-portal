@@ -137,6 +137,7 @@ O GitHub roda os testes, a montagem e a imagem Docker a cada envio, em cerca de 
 
 - **O `@playwright/test` fica na versão exata 1.63.0**, a do Chromium que já vem nas sessões na nuvem do Claude Code. Lá só existe ele: para o Firefox e o WebKit, use o CI ou a imagem `mcr.microsoft.com/playwright:v1.63.0-noble`. Fora de lá, qualquer versão serve, com `npx playwright install` depois de trocar.
 - **Abra páginas com `chegar`, `abrir` e `recarregar`** (`testes/navegador/apoio.js`), nunca com `page.goto`. O Playwright perde algumas navegações do Firefox com a página já pronta na tela, e essas funções tentam de novo.
+- **Peça objetos com `desejar`.** A página rola macio: um clique no meio do caminho aperta o botão e solta fora dele, e nada acontece. Essa função chega ao campo antes de digitar.
 - **Pedidos se contam no servidor** (`servidor.recebidos`), não no navegador: o WebKit anuncia vídeos que não chega a baixar.
 - **Não conte com o relógio.** Numa máquina lenta, um prazo fixo acaba antes de o teste olhar. Com `demorado('gerar')`, o LLM simulado só responde quando o teste chama `provedor.terminar()`. Antes de fotografar a cena pausada, `acomodar(page)` espera ela parar de desenhar. E, com menos movimento, uma animação de 0,01 ms ainda aparece como `running` até o quadro seguinte.
 - **Nem todo motor serve para tudo.** No WebKit, tirar uma foto suja o console, porque a CSP barra a folha de estilo que o Playwright injeta, e a cena segue mostrando o último quadro depois de perder o WebGL. O Firefox só simula o alto contraste claro.

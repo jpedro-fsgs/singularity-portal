@@ -106,7 +106,9 @@ export const acomodar = (page) => page.evaluate(() => new Promise((pronto) => {
   });
 }));
 
+/** Chega ao campo de uma vez: a página rola macio, e com a máquina cheia o clique apertava o botão e soltava fora dele. */
 export async function desejar(page, texto) {
+  await page.locator('#desejo').evaluate((e) => e.scrollIntoView({ behavior: 'instant', block: 'center' }));
   await page.locator('#desejo').fill(texto);
   await page.locator('#criar-botao').click();
 }
