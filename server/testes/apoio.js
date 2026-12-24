@@ -25,6 +25,31 @@ export function provedorFalso({ respostas = {}, gerar = () => CAIXA, vetores = n
   };
 }
 
+export const json = (status, corpo, headers) => new Response(typeof corpo === 'string' ? corpo : JSON.stringify(corpo), { status, headers });
+/**
+ * Um serviço compatível com o da OpenAI, no lugar do fetch, para a tela em que o dono escolhe o LLM.
+ * `s.falha(url, corpo)`, se devolver algo, responde no lugar dele. `s.pedidos` guarda o que chegou.
+ */
+export function servicoFalso() {
+  const pedidos = [], s = { pedidos, falha: () => null };
+  const conversar = ({ messages: [{ content: sistema }, { content: usuario }] }) => {
+    if (!sistema.startsWith('A visitor')) return CAIXA;
+    const conceito = JSON.parse(usuario).texto.split(' ').at(-1);
+    return { assunto: 'thing', conceito, rotulos: { pt: conceito, en: conceito, es: conceito, zh: conceito } };
+  };
+  s.fetch = async (url, { headers, body }) => {
+    const corpo = body && JSON.parse(body), chave = headers.Authorization?.slice(7) ?? headers['x-api-key'] ?? null;
+    pedidos.push({ url, chave, corpo });
+    const falha = await s.falha(url, corpo);
+    if (falha instanceof Error) throw falha;
+    if (falha) return falha;
+    if (url.endsWith('/models')) return json(200, { data: [{ id: 'gpt-6-luna' }, { id: 'modelo-sem-preco' }, { id: 'text-embedding-3-small' }, { id: 'whisper-1' }] });
+    if (url.endsWith('/embeddings')) return json(200, { data: [{ index: 0, embedding: [1, 0] }], usage: { prompt_tokens: 10 } });
+    return json(200, { choices: [{ message: { content: JSON.stringify(conversar(corpo)) }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 100 } });
+  };
+  return s;
+}
+
 /** `provedor` faz as vezes do LLM até o painel escolher outro; `deps.fetch`, as do serviço que o painel escolher. */
 export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanco(':memory:'), copias = { emDia: () => true, ultimaEm: () => null }, inicio = Date.UTC(2026, 11, 23, 12), deps } = {}) {
   const relogio = { t: inicio };

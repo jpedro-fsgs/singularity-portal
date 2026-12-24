@@ -21,6 +21,8 @@ html:has(.publicacao) { scroll-padding: 96px 0 180px; } /* o campo em foco apare
 .campo__topo .alv-ui-strong { color: var(--texto); }
 .alv-campo__ajuda:empty { display: none; }
 textarea.alv-campo__entrada { min-height: 0; field-sizing: content; }
+select.alv-campo__entrada { appearance: none; padding-right: var(--space-6); cursor: pointer; }
+.alv-campo__moldura:has(> select)::after { content: ''; position: absolute; top: calc(50% - 6px); right: var(--space-4); width: 7px; height: 7px; border: solid var(--acento); border-width: 0 1px 1px 0; transform: rotate(45deg); pointer-events: none; }
 .idiomas { display: grid; gap: var(--space-4); }
 /* pela largura da tela, e não com @container: no Safari, um texto que muda dentro de um deles encolhe a página por um instante, a rolagem pula e o clique cai fora do botão */
 @media (min-width: 540px) { .idiomas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -31,6 +33,8 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 /* ── recados, vazios e esperas ── */
 .recado { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); padding: 0 var(--space-3); min-height: var(--space-7); border-left: 2px solid var(--acento); background-color: var(--superficie-baixa); }
 .recado--erro { border-left-color: var(--sinal); }
+.recado--longo { scroll-margin: var(--space-4) 0 calc(var(--barra) + var(--space-4)); flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); overflow-wrap: anywhere; }
+.recado--longo .alv-ui-body-s, .recado--longo .alv-code { color: var(--texto-2); }
 .vazio { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-6) 0; color: var(--texto-2); }
 .vazio--esperando { animation: surgir 0s .3s both; } /* o que chega logo nem mostra a espera */
 @keyframes surgir { from { visibility: hidden; } }
@@ -88,6 +92,25 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
   .orbitas__detalhe { align-self: stretch; } /* da altura da lista, para o detalhe ter por onde descer junto com a rolagem */
   .detalhe { position: sticky; top: var(--space-5); max-height: calc(100vh - var(--barra) - var(--space-5) * 2); overflow-y: auto; margin-left: -3px; padding: 3px var(--space-3) 3px 3px; } /* 3px: o anel do foco */
 }
+
+/* ── LLM ── */
+.llm { display: grid; gap: var(--space-6); }
+.llm__parte { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.llm__parte > .alv-btn { align-self: flex-start; }
+.com-efeito { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); color: var(--texto-3); }
+.com-efeito > span:last-child { flex: 1 1 260px; }
+.lado-a-lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.modelos { padding: 1px; background-color: var(--superficie); } /* a lista rola por dentro da Borda, e não por cima dela */
+.modelos__lista { max-height: 300px; margin: 0; padding: var(--space-2) 0; overflow-y: auto; list-style: none; }
+.modelos__nenhum { padding: var(--space-3); color: var(--texto-2); }
+.modelo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); cursor: pointer; }
+.modelo:hover { background-color: var(--superficie-baixa); }
+.modelo input { margin: 0; accent-color: var(--acento); }
+.modelo__nome { flex: 1 1 200px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+.modelo .alv-meta { color: var(--texto-3); }
+.llm__sinonimos { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); color: var(--texto-2); }
+.llm__desenho { width: 160px; aspect-ratio: 1; }
+@media (min-width: 900px) { .llm { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; } }
 
 /* ── página ── */
 .edicao { display: flex; flex-direction: column; gap: var(--space-6); }

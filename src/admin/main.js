@@ -8,6 +8,7 @@ import { ligarTema } from '../app/tema.js';
 import { pedir, quandoPerderSessao } from './api.js';
 import { telaEntrar } from './entrar.js';
 import { telaGeral } from './geral.js';
+import { telaLlm } from './llm.js';
 import { telaOrbitas } from './orbitas.js';
 import { telaPagina } from './pagina.js';
 import { naoCarregou } from './pecas.js';
@@ -16,7 +17,7 @@ const $ = (s) => document.querySelector(s);
 const conteudo = $('#conteudo'), barra = $('#barra');
 
 // endereço → tela. Cada uma devolve { elemento, ir(rota), sair? }; ir() é chamado quando o endereço muda sem sair da tela
-const TELAS = { '': { nome: 'visão geral', criar: telaGeral }, orbitas: { nome: 'órbitas', criar: telaOrbitas }, pagina: { nome: 'página', criar: telaPagina } };
+const TELAS = { '': { nome: 'visão geral', criar: telaGeral }, orbitas: { nome: 'órbitas', criar: telaOrbitas }, pagina: { nome: 'página', criar: telaPagina }, llm: { nome: 'LLM', criar: telaLlm } };
 let atual = null;
 
 /** "#/orbitas?busca=mel" → { tela: 'orbitas', resto: [], filtros } */
@@ -31,7 +32,11 @@ function mostrar({ focar = true } = {}) {
   if (atual?.tela === rota.tela) { atual.ir(rota); return; }
   const { nome, criar } = TELAS[rota.tela];
   document.title = `${nome} · painel`;
-  barra.querySelectorAll('.alv-barra__janela[href]').forEach((a) => (a.getAttribute('href') === `#/${rota.tela}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  for (const a of barra.querySelectorAll('.alv-barra__janela[href]')) {
+    const esta = a.getAttribute('href') === `#/${rota.tela}`;
+    if (esta) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (esta) barra.scrollLeft = a.offsetLeft - (barra.clientWidth - a.offsetWidth) / 2; // no celular, a barra rola para o lado
+  }
   atual?.sair?.();
   atual = { tela: rota.tela, ...criar(rota) };
   conteudo.replaceChildren(atual.elemento);

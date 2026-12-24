@@ -1,4 +1,4 @@
-# cp .env.example .env, preencha LLM_API_KEY e rode: docker compose up -d --build
+# cp .env.example .env e rode: docker compose up -d --build. A chave do LLM vai no .env ou, depois, no painel (/admin)
 services:
   portal:
     build:
@@ -12,6 +12,8 @@ services:
       - "127.0.0.1:${PORTA_LOCAL:-3000}:3000"
     volumes:
       - dados:/app/dados # o banco: objetos, bloqueios e limites
+    # Um LLM que rode nesta máquina (Ollama, LM Studio) fica em http://host.docker.internal:porta
+    extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       PORTA: 3000
       BANCO: dados/portal.db

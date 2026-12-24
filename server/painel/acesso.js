@@ -7,6 +7,8 @@ export const SESSAO_MS = 30 * 24 * 3600 * 1000;
 const LETRAS = '0123456789abcdefghjkmnpqrstvwxyz'; // 32, sem i, l, o e u, que se confundem com outras
 
 const resumir = (texto) => createHash('sha256').update(texto).digest('base64url');
+/** Se um texto tem a forma das senhas daqui, para ela não ser mandada a outro lugar por engano. */
+export const pareceSenha = (texto) => /^([0-9a-hjkmnp-tv-z]{4}-){4}[0-9a-hjkmnp-tv-z]{4}$/i.test(texto);
 /** A senha como foi digitada: maiúsculas, espaços e traços não contam, nem trocar 0 por o ou 1 por l. */
 const ler = (senha) => senha.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/o/g, '0').replace(/[il]/g, '1');
 

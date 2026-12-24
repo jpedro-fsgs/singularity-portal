@@ -6,13 +6,16 @@ import { criarCliente } from '../llm/cliente.js';
 import { lerEndereco } from '../llm/endereco.js';
 import { jeitoInicial, PROTOCOLOS } from '../llm/protocolos.js';
 import { criarProvedor } from '../llm/provedores.js';
-import { MODELO, SERVICOS } from '../llm/servicos.js';
+import { MODELO, precoDe, SERVICOS } from '../llm/servicos.js';
+import { pareceSenha } from './acesso.js';
 
 export const OUTRO = 'outro'; // qualquer serviço que fale um dos formatos, pelo endereço dele
 export const ESFORCOS = ['none', 'low', 'medium', 'high', '']; // '': o padrão do modelo
 const RAIZ = { chat: '/v1', responses: '/v1', anthropic: '/v1', gemini: '/v1beta' }; // o que costuma faltar em quem digita só o endereço do servidor
 const LENTO = { normalizar: 5000, gerar: 10_000 }; // acima disto, o site passa a esperar mais (ver provedores.js)
 
+/** Com que preencher a tela de quem escolhe um serviço que o site já usou. */
+const sugerir = ({ modelo, vetorModelo }) => (modelo ? { modelo, vetorModelo, precos: { ...precoDe(modelo), vetor: precoDe(vetorModelo).entrada } } : null);
 /** Na rede do dono, não se paga por token, ainda que o modelo tenha preço em outro lugar. */
 const comPreco = (endereco) => (modelo) => (endereco.startsWith('http:') ? { ...modelo, precos: { entrada: 0, saida: 0 } } : modelo);
 const mesmaOrigem = (a, b) => new URL(a).origin === new URL(b).origin;
@@ -54,6 +57,7 @@ export function criarEscolha({ llm, config, banco, desejos, vigia, agora = Date.
     if (lido.erro) return { erro: `endereco_${lido.erro}` };
     const chave = digitada.trim().replace(/^Bearer\s+/i, '');
     if (!/^[\x21-\x7e]*$/.test(chave)) return { erro: 'chave_estranha' };
+    if (pareceSenha(chave)) return { erro: 'chave_e_senha' }; // há navegador que preenche sozinho todo campo de senha, e ela iria para o serviço
     const comQual = chave ? { chave } : chaveGuardada(lido.endereco) ?? (proprio ? { chave: '' } : null);
     if (!comQual) return { erro: 'falta_chave' };
     return { conexao: { servico, protocolo, endereco: lido.endereco, ...comQual, jeito: jeitoInicial(protocolo, limite), ...(sessao && { sessao }), ...(bearer && { bearer }) } };
@@ -66,13 +70,14 @@ export function criarEscolha({ llm, config, banco, desejos, vigia, agora = Date.
       origem: llm.origem(),
       nome: llm.provedor().nome,
       conexao: conexao ? verConexao(conexao) : null,
-      doEnv: config.llm && { servico: config.llm.servico, modelo: config.llm.modelo },
+      reserva: config.llm ? `${config.llm.servico}/${config.llm.modelo}` : config.provedor, // o que assume se o painel não escolher
       chaves: [
         guardada?.chave && { de: new URL(guardada.endereco).origin, fim: fimDa(guardada.chave) },
         config.llm?.chave && { de: new URL(config.llm.endereco).origin, fim: fimDa(config.llm.chave), doEnv: true },
       ].filter(Boolean),
-      servicos: Object.entries(SERVICOS).map(([id, { nome, enderecos, local = false, modelo = '', vetorModelo = '' }]) => ({ id, nome, enderecos, local, modelo, vetorModelo })),
+      servicos: Object.entries(SERVICOS).map(([id, s]) => ({ id, nome: s.nome, enderecos: s.enderecos, local: !!s.local, sugestao: sugerir(s) })),
       protocolos: Object.entries(PROTOCOLOS).map(([id, { nome, vetores }]) => ({ id, nome, vetores: !!vetores })),
+      teto: config.limites.tetoDiarioUsd,
     };
   }
 
@@ -113,7 +118,8 @@ export function criarEscolha({ llm, config, banco, desejos, vigia, agora = Date.
     async experimentar({ modelo, vetorModelo, esforco, precos, ...servico }) {
       const { conexao, erro } = preparar(servico);
       if (erro) return { erro };
-      if (!MODELO.test(modelo) || (vetorModelo && !MODELO.test(vetorModelo))) return { erro: 'modelo_estranho' };
+      if (!MODELO.test(modelo)) return { erro: 'modelo_estranho' };
+      if (vetorModelo && !MODELO.test(vetorModelo)) return { erro: 'vetor_estranho' };
       const comVetores = PROTOCOLOS[conexao.protocolo].vetores && vetorModelo;
       const provedor = criarProvedor({ ...conexao, modelo, vetorModelo: comVetores || null, esforco, precos, lento: true }, deps);
       let prova;

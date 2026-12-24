@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { criarApp } from '../../server/app.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
-import { montar } from '../../server/testes/apoio.js';
+import { montar, servicoFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA, textos } from '../../src/app/i18n.js';
 
 export { expect };
@@ -30,10 +30,11 @@ export const test = base.extend({
   movimento: ['pausado', { option: true }], // parada, a cena quase não ocupa o processador
   env: [{}, { option: true }],              // variáveis do servidor, como no .env
   provedor: async ({}, use) => { await use(criarSimulado()); },
+  servico: async ({}, use) => { await use(servicoFalso()); }, // quem responde quando o painel escolhe um LLM
 
-  servidor: async ({ env, provedor }, use) => {
+  servidor: async ({ env, provedor, servico }, use) => {
     if (!existsSync(dist)) throw new Error('Falta montar o site: npm run build');
-    const s = montar({ env, provedor });
+    const s = montar({ env, provedor, deps: { fetch: servico.fetch } });
     const app = await criarApp({ ...s, dist });
     const recebidos = []; // os endereços pedidos. No navegador não serve: o WebKit anuncia vídeos que nunca chega a baixar
     app.server.on('request', (req) => recebidos.push(req.url));

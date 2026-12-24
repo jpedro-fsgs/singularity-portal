@@ -6,33 +6,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { abrirBanco } from '../banco.js';
 import { criarSimulado } from '../llm/simulado.js';
-import { CAIXA, montar, provedorFalso, subirPainel as subir } from './apoio.js';
+import { json, montar, provedorFalso, servicoFalso, subirPainel as subir } from './apoio.js';
 
 const pasta = mkdtempSync(join(tmpdir(), 'escolha-'));
 test.after(() => rmSync(pasta, { recursive: true, force: true }));
 
 const CHAVE = 'sk-do-painel-0123456789', DO_ENV = 'sk-do-env-9876543210';
-const json = (status, corpo, headers) => new Response(typeof corpo === 'string' ? corpo : JSON.stringify(corpo), { status, headers });
-/** Um serviço compatível com o da OpenAI. `s.falha(url, corpo)`, se devolver algo, responde no lugar dele. */
-function servicoFalso() {
-  const pedidos = [], s = { pedidos, falha: () => null };
-  const conversar = ({ messages: [{ content: sistema }, { content: usuario }] }) => {
-    if (!sistema.startsWith('A visitor')) return CAIXA;
-    const conceito = JSON.parse(usuario).texto.split(' ').at(-1);
-    return { assunto: 'thing', conceito, rotulos: { pt: conceito, en: conceito, es: conceito, zh: conceito } };
-  };
-  s.fetch = async (url, { headers, body }) => {
-    const corpo = body && JSON.parse(body), chave = headers.Authorization?.slice(7) ?? headers['x-api-key'] ?? null;
-    pedidos.push({ url, chave, corpo });
-    const falha = s.falha(url, corpo);
-    if (falha instanceof Error) throw falha;
-    if (falha) return falha;
-    if (url.endsWith('/models')) return json(200, { data: [{ id: 'gpt-6-luna' }, { id: 'modelo-sem-preco' }, { id: 'text-embedding-3-small' }, { id: 'whisper-1' }] });
-    if (url.endsWith('/embeddings')) return json(200, { data: [{ index: 0, embedding: [1, 0] }], usage: { prompt_tokens: 10 } });
-    return json(200, { choices: [{ message: { content: JSON.stringify(conversar(corpo)) }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 100 } });
-  };
-  return s;
-}
 const OPENAI = { servico: 'openai', protocolo: 'chat', chave: CHAVE };
 const LUNA = { modelo: 'gpt-6-luna', vetorModelo: '', esforco: 'none', precos: { entrada: 0.125, saida: 0.5, vetor: 0 } };
 const proprio = (endereco, mais) => ({ servico: 'outro', protocolo: 'chat', endereco, ...mais });
@@ -42,8 +21,9 @@ test('do começo ao fim: a lista, o teste, o LLM em uso, voltar e desfazer', asy
   const { servico, pedir, criar, llm, banco, noSite, limites } = await subirCom({ provedor: criarSimulado() });
   await criar('um foguete');
   const [, antes] = await pedir('GET', '/llm');
-  assert.deepEqual([antes.origem, antes.nome, antes.conexao, antes.doEnv, antes.chaves], ['simulado', 'simulado', null, null, []]);
+  assert.deepEqual([antes.origem, antes.nome, antes.conexao, antes.reserva, antes.chaves], ['simulado', 'simulado', null, 'simulado', []]);
   assert.ok(antes.servicos.length > 9 && antes.protocolos.length === 4);
+  assert.deepEqual(antes.servicos.find((x) => x.id === 'openai').sugestao, { modelo: 'gpt-6-luna', vetorModelo: 'text-embedding-3-small', precos: { entrada: 0.125, saida: 0.5, vetor: 0.02 } });
 
   const [, lista] = await pedir('POST', '/llm/modelos', OPENAI);
   assert.deepEqual(lista, { endereco: 'https://api.openai.com/v1', modelos: [
@@ -117,7 +97,7 @@ test('a chave do .env serve para trocar só o modelo, sem ficar copiada no banco
   const env = { PROVEDOR: 'openai', LLM_API_KEY: DO_ENV }, banco = abrirBanco(':memory:');
   const s = await subirCom({ env, banco });
   const [, antes] = await s.pedir('GET', '/llm');
-  assert.deepEqual([antes.origem, antes.nome, antes.doEnv, antes.chaves], ['env', 'openai/gpt-6-luna', { servico: 'openai', modelo: 'gpt-6-luna' }, [{ de: 'https://api.openai.com', fim: '3210', doEnv: true }]]);
+  assert.deepEqual([antes.origem, antes.nome, antes.reserva, antes.chaves], ['env', 'openai/gpt-6-luna', 'openai/gpt-6-luna', [{ de: 'https://api.openai.com', fim: '3210', doEnv: true }]]);
   const [codigo, r] = await s.pedir('POST', '/llm/testar', { servico: 'openai', protocolo: 'chat', ...LUNA, modelo: 'gpt-5-mini' });
   assert.deepEqual([codigo, r.nome, s.servico.pedidos.at(-1).chave, 'chave' in banco.llm()], [200, 'openai/gpt-5-mini', DO_ENV, false]);
 
@@ -146,8 +126,8 @@ test('o que não dá certo diz por quê, e o LLM em uso continua o mesmo', async
   assert.deepEqual(await testar((_url, corpo) => (corpo.messages[0].content.startsWith('A visitor') ? null : json(200, { choices: [{ message: { content: '{"partes":[]}' } }] }))), [502, 'llm', 'nao_desenhou', '']);
 
   const nenhuma = () => null, corpos = [
-    [{ modelo: 'a b' }, 'modelo_estranho'], [{ modelo: '../../x' }, 'modelo_estranho'], [{ vetorModelo: '?x=1' }, 'modelo_estranho'], [{ protocolo: 'gemini' }, 'protocolo'],
-    [{ chave: 'com\nquebra' }, 'chave_estranha'], [{ chave: 'açaí' }, 'chave_estranha'], [{ chave: '' }, 'falta_chave'],
+    [{ modelo: 'a b' }, 'modelo_estranho'], [{ modelo: '../../x' }, 'modelo_estranho'], [{ vetorModelo: '?x=1' }, 'vetor_estranho'], [{ protocolo: 'gemini' }, 'protocolo'],
+    [{ chave: 'com\nquebra' }, 'chave_estranha'], [{ chave: 'açaí' }, 'chave_estranha'], [{ chave: '' }, 'falta_chave'], [{ chave: 'abcd-1234-efgh-5678-jkmn' }, 'chave_e_senha'],
     [proprio('exemplo.com'), 'endereco_invalido'], [proprio('http://exemplo.com/v1'), 'endereco_sem_https'], [proprio('http://169.254.169.254/v1'), 'endereco_proibido'],
   ];
   const antes = s.servico.pedidos.length;

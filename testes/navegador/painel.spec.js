@@ -1,5 +1,5 @@
 // O painel do dono (/admin): entrar, cuidar das órbitas, editar a página, conferir a prévia e publicar.
-import { CAIXA, provedorFalso } from '../../server/testes/apoio.js';
+import { CAIXA, json, provedorFalso } from '../../server/testes/apoio.js';
 import { original } from '../../src/app/catalogo.js';
 import { textos } from '../../src/app/i18n.js';
 import { abrir, chegar, comBorda, expect, percorrerFoco, pt, recarregar, semViolacoes, test as base } from './apoio.js';
@@ -77,6 +77,18 @@ test('a visão geral diz se o LLM respondeu ao teste, ou se ali não há teste',
   servidor.vigia.provar = false; // como na máquina de quem desenvolve
   await recarregar(page);
   await expect(llm).toContainText('O teste diário só acontece no servidor publicado.');
+});
+
+test.describe('no servidor publicado, sem chave', () => {
+  test.use({ env: { NODE_ENV: 'production', PROVEDOR: undefined } });
+  test('a visão geral diz que falta escolher o LLM e leva até lá', async ({ dono: page }) => {
+    await abrir(page, '/admin');
+    await expect(page.locator('.avisos')).toContainText('Falta escolher o LLM.');
+    await page.getByRole('link', { name: 'Escolher o LLM →' }).click();
+    await expect(titulo(page)).toBeFocused();
+    await expect(page.locator('.numero')).toContainText('Ninguém consegue criar nada novo no site até você escolher um.');
+    await expect(page.getByRole('link', { name: '3:llm' })).toHaveAttribute('aria-current', 'page');
+  });
 });
 
 test.describe('quando falta dinheiro para o LLM', () => {
@@ -252,6 +264,123 @@ test('o que não dá para fazer é explicado no lugar, com os botões que cabem 
   await botao(page, 'Voltar às órbitas').click();
   await expect(page.locator('.cartao')).toContainText('apagado');
   await expect(page.getByText('0 de 0 objetos')).toBeVisible(); // o cartão fica, para dar para desfazer, mas não conta
+});
+
+// ── LLM ──────────────────────────────────────────────────────────────────
+const CHAVE = 'sk-uma-chave-qualquer-6789';
+const doLlm = (page, nome) => page.getByLabel(nome, { exact: true });
+const emUso = (page) => page.locator('.numero').first();
+const erroDe = (page, nome) => doLlm(page, nome).locator('xpath=ancestor::div[contains(@class, "alv-campo")][1]').locator('.alv-campo__ajuda');
+
+test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', async ({ dono: page, servidor, servico }) => {
+  await servidor.criar('foguete');
+  await abrir(page, '/admin#/llm');
+  await expect(emUso(page)).toContainText('modo simulado');
+  await expect(doLlm(page, 'Serviço')).toHaveValue('openai');
+  await botao(page, 'Buscar modelos').click();
+  await expect(erroDe(page, 'Chave de API')).toHaveText('Cole a chave deste serviço.');
+  await expect(doLlm(page, 'Chave de API')).toBeFocused();
+  await doLlm(page, 'Chave de API').fill(CHAVE);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('2 modelos para escolher.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /gpt-6-luna/ })).toBeChecked(); // o que o site já usou vem escolhido, com o preço
+  await expect(doLlm(page, 'Entrada')).toHaveValue('0,125');
+
+  let responder;
+  servico.falha = () => new Promise((r) => { responder ??= () => { servico.falha = () => null; r(null); }; });
+  await botao(page, 'Testar e usar').dblclick();
+  await expect(botao(page, 'Testando…')).toBeVisible();
+  await expect(page.getByText('O LLM está desenhando uma melancia.')).toBeVisible();
+  await expect(emUso(page)).toContainText('modo simulado'); // até o desenho chegar, nada muda
+  responder();
+  const recado = page.locator('.recado').filter({ visible: true });
+  await expect(recado).toContainText('Deu certo: “melancia”');
+  await expect(recado).toContainText('por US$ 0,00035. O site já usa gpt-6-luna.');
+  await expect(recado).toContainText('o teto de US$ 2,00 por dia dá para uns 5.700 objetos.');
+  await expect(recado).toContainText('1 objeto do modo simulado saiu do site.');
+  await expect(recado.locator('.desenho__arestas')).toHaveAttribute('d', /^M/);
+  await expect(recado).toBeInViewport({ ratio: 1 }); // nasce embaixo do botão, e a página desce até ele
+  await expect(emUso(page)).toContainText('gpt-6-luna');
+  expect(servico.pedidos.filter((p) => p.corpo).length).toBe(3); // entender, embeddings e desenhar: o clique duplo não paga em dobro
+  expect(servidor.vivos()).toEqual([]);
+
+  await expect(doLlm(page, 'Chave de API')).toHaveValue(''); // guardada no servidor, não fica na tela
+  await expect(page.getByText('Deixe vazio para usar a que já está guardada (…\u20606789).')).toBeVisible();
+  await botao(page, 'Desfazer').click();
+  await expect(recado).toContainText('Desfeito. O site está no modo simulado.');
+  await expect(botao(page, 'Desfazer')).toBeFocused();
+  await expect(emUso(page)).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(recado).toContainText('Desfeito. O site usa gpt-6-luna.');
+  await botao(page, 'Voltar ao .env').click();
+  await expect(recado).toContainText('Pronto. O site está no modo simulado.');
+  await expect(page.getByText('já está guardada')).toHaveCount(0);
+  expect(await page.content()).not.toContain(CHAVE);
+});
+
+test('escolher o LLM: a lista se filtra ao escrever, e o preço acompanha o modelo', async ({ dono: page, servidor }) => {
+  await abrir(page, '/admin#/llm');
+  await doLlm(page, 'Chave de API').fill(CHAVE);
+  await botao(page, 'Buscar modelos').click();
+  const nomes = page.getByRole('radio'), modelo = doLlm(page, 'Modelo');
+  await modelo.fill('sem');
+  await expect(nomes.filter({ visible: true })).toHaveCount(1);
+  await expect(doLlm(page, 'Entrada')).toHaveValue(''); // o preço de um modelo não serve para outro
+  await page.keyboard.press('Enter'); // completa, em vez de testar um pedaço de nome
+  await expect(modelo).toHaveValue('modelo-sem-preco');
+  await botao(page, 'Testar e usar').click();
+  await expect(doLlm(page, 'Entrada')).toBeFocused();
+  await expect(erroDe(page, 'Entrada')).toHaveText('Escreva só o número, como 0,25. Se for de graça, 0.');
+  await doLlm(page, 'Entrada').fill('0.5');
+  await doLlm(page, 'Saída').fill('1,5');
+  await modelo.fill('um-que-nao-esta-na-lista');
+  await expect(page.getByText('Nenhum da lista tem este nome.')).toBeVisible();
+  await expect(doLlm(page, 'Saída')).toHaveValue('1,5'); // o que foi digitado fica
+  await botao(page, 'Testar e usar').click();
+  await expect(emUso(page)).toContainText('um-que-nao-esta-na-lista');
+  expect(servidor.llm.provedor().conexao.precos).toEqual({ entrada: 0.5, saida: 1.5, vetor: 0.02 });
+});
+
+test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço não vai para outro', async ({ dono: page, servidor, servico }) => {
+  await abrir(page, '/admin#/llm');
+  await doLlm(page, 'Chave de API').fill(CHAVE);
+  await doLlm(page, 'Serviço').selectOption('ollama');
+  await expect(doLlm(page, 'Chave de API')).toHaveValue('');
+  await expect(doLlm(page, 'Endereço')).toHaveValue('http://localhost:11434/v1');
+  servico.falha = () => Object.assign(new TypeError('x'), { cause: { code: 'ECONNREFUSED' } });
+  await botao(page, 'Buscar modelos').click();
+  await expect(page.locator('.recado')).toContainText(['Ninguém respondeu neste endereço. Confira se o LLM está no ar. Com o site no Docker, “localhost” é o próprio contêiner']);
+  servico.falha = (url) => (url.includes('/v1/') ? null : json(404, 'não'));
+  await doLlm(page, 'Serviço').selectOption('outro');
+  await doLlm(page, 'Endereço').fill('http://exemplo.com');
+  await botao(page, 'Buscar modelos').click();
+  await expect(erroDe(page, 'Endereço')).toContainText('Fora da sua rede, só com https');
+  await doLlm(page, 'Endereço').fill('http://192.168.0.7:1234');
+  await botao(page, 'Buscar modelos').click();
+  await expect(doLlm(page, 'Endereço')).toHaveValue('http://192.168.0.7:1234/v1');
+  await page.getByText('gpt-6-luna').click();
+  await expect(doLlm(page, 'Entrada')).toHaveValue('0,00');
+  await botao(page, 'Testar e usar').click();
+  await expect(page.locator('.recado').filter({ visible: true })).toContainText('de graça');
+  await expect(page.locator('.numero').nth(1)).toContainText('Este LLM não pede uma.');
+  expect(servidor.llm.provedor().conexao).toMatchObject({ servico: 'outro', endereco: 'http://192.168.0.7:1234/v1', chave: '' });
+  expect(servico.pedidos.some((p) => p.chave)).toBe(false);
+});
+
+test('escolher o LLM: o que não dá certo diz por quê, com as palavras do serviço, e o de antes continua', async ({ dono: page, servico }) => {
+  await abrir(page, '/admin#/llm');
+  await doLlm(page, 'Chave de API').fill(CHAVE);
+  servico.falha = () => json(401, { error: { message: 'Incorrect API key' } });
+  await botao(page, 'Testar e usar').click();
+  await expect(erroDe(page, 'Chave de API')).toHaveText('O serviço recusou a chave. Confira se ela é dele e se ainda vale. O serviço disse: “Incorrect API key”');
+  await expect(doLlm(page, 'Chave de API')).toBeFocused();
+  servico.falha = () => json(402, { error: { message: 'You <b>ran out</b> of credits' } });
+  await botao(page, 'Testar e usar').click();
+  const recado = page.locator('.recado').filter({ visible: true });
+  await expect(recado).toContainText('Falta saldo na conta do serviço.');
+  await expect(recado).toContainText('O serviço disse: “You <b>ran out</b> of credits”');
+  await expect(emUso(page)).toContainText('modo simulado');
+  await expect(doLlm(page, 'Chave de API')).toHaveValue(CHAVE); // para tentar de novo sem colar outra vez
 });
 
 // ── página ───────────────────────────────────────────────────────────────
@@ -434,7 +563,7 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
         await semViolacoes(page, onde);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${onde}: rolagem para o lado`).toBeLessThanOrEqual(0);
       };
-      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', 'Pergunta 1: qualia'], ['#/pagina/historico', 'Versão 1']]) {
+      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', 'Pergunta 1: qualia'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
         await abrir(page, `/admin${endereco}`);
         await expect(page.getByText(pronto, { exact: true }).filter({ visible: true }).first()).toBeVisible();
         await conferir(endereco);
@@ -444,6 +573,16 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
       await botao(page, 'Publicar').click();
       await expect(faixa(page)).toContainText('para publicar');
       await conferir('projeto com erros');
+      await abrir(page, '/admin#/llm');
+      await doLlm(page, 'Chave de API').fill(CHAVE);
+      await botao(page, 'Buscar modelos').click();
+      await expect(page.getByText('2 modelos para escolher.')).toBeVisible();
+      await botao(page, 'Testar e usar').click();
+      await expect(botao(page, 'Desfazer')).toBeVisible();
+      await conferir('LLM escolhido');
+      await doLlm(page, 'Entrada').fill('');
+      await botao(page, 'Testar e usar').click();
+      await conferir('LLM com erro');
       await botao(page, 'sair').click();
       await expect(page.getByLabel('Senha', { exact: true })).toBeVisible();
       await page.getByText('Perdeu a senha?').click();
@@ -470,6 +609,12 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
       await page.locator('.projeto summary').first().click();
       await page.getByLabel('Mostrar no site').first().uncheck(); // com uma mudança, aparecem os botões de publicar e de desfazer
       await conferir(40);
+      await abrir(page, '/admin#/llm');
+      await doLlm(page, 'Chave de API').fill(CHAVE);
+      await botao(page, 'Buscar modelos').click();
+      await expect(page.getByText('2 modelos para escolher.')).toBeVisible();
+      await expect(botao(page, 'Buscar modelos')).not.toHaveClass(/alv-ativo/); // por 1 s depois do clique, a Borda fica cheia com ou sem o foco
+      await conferir(18);
       await botao(page, 'sair').click();
       await page.getByText('Perdeu a senha?').click();
       await conferir(4);
@@ -501,6 +646,9 @@ test.describe('alto contraste', () => {
     await comBorda(page, '.projeto', PROJETOS.length);
     await abrir(page, '/admin#/pagina/historico');
     await comBorda(page, '.versao', 2);
+    await abrir(page, '/admin#/llm');
+    await expect(emUso(page)).toBeVisible();
+    await comBorda(page, 'main .alv-borda', 12); // o que está em uso, 9 campos, buscar e testar
   });
 });
 

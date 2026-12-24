@@ -27,29 +27,43 @@ export async function ocupar(botao, tarefa, texto) {
   finally { botao.removeAttribute('aria-busy'); onde.textContent = antes; }
 }
 
-// ── campo de texto ───────────────────────────────────────────────────────
-/** Rótulo, entrada, contador (só quando o fim está perto) e, embaixo, a ajuda ou o erro. `aoLado` fica na linha do rótulo. */
-export function campoDeTexto({ id, rotulo, ajuda = '', max = 0, longo = false, aoLado = null, ...attrs }) {
-  const contador = el('span', { class: 'alv-meta' });
+// ── campos ───────────────────────────────────────────────────────────────
+/** O que há em volta de toda entrada: em cima, o rótulo e o que fica `aoLado` dele; embaixo, a ajuda ou o erro. */
+function criarCampo(tag, { id, rotulo, ajuda = '', ...attrs }, opcoes, ...aoLado) {
   const mensagem = el('span', { class: 'alv-campo__ajuda', id: `${id}-ajuda`, text: ajuda });
-  const entrada = el(longo ? 'textarea' : 'input', { class: 'alv-campo__entrada', id, 'aria-describedby': `${id}-ajuda`, autocomplete: 'off', ...attrs });
+  const entrada = el(tag, { class: 'alv-campo__entrada', id, 'aria-describedby': `${id}-ajuda`, autocomplete: 'off', ...attrs }, ...opcoes);
   const elemento = el('div', { class: 'alv-campo' },
-    el('div', { class: 'campo__topo' }, el('label', { class: 'alv-campo__rotulo', for: id, text: rotulo }), aoLado, contador),
+    el('div', { class: 'campo__topo' }, el('label', { class: 'alv-campo__rotulo', for: id, text: rotulo }), ...aoLado),
     el('span', { class: 'alv-campo__moldura alv-borda alv-borda--p', 'data-borda': 'foco' }, entrada), mensagem);
+  return {
+    elemento, entrada,
+    ajudar(texto) { ajuda = texto; this.errar(''); },
+    errar(texto) {
+      elemento.classList.toggle('alv-campo--erro', !!texto);
+      entrada.setAttribute('aria-invalid', String(!!texto));
+      mensagem.textContent = texto || ajuda;
+    },
+  };
+}
+/** Com contador, só quando o fim está perto. */
+export function campoDeTexto({ max = 0, longo = false, aoLado = null, ...resto }) {
+  const contador = el('span', { class: 'alv-meta' }), campo = criarCampo(longo ? 'textarea' : 'input', resto, [], aoLado, contador), { entrada } = campo;
   function medir() {
     const texto = entrada.value, n = [...texto.trim()].length;
     contador.textContent = max && n > max * 0.8 ? `${n} de ${max}` : '';
     if (longo) entrada.rows = Math.min(12, texto.split('\n').reduce((linhas, l) => linhas + Math.max(1, Math.ceil(l.length / 45)), 0)); // onde field-sizing não existe
   }
   entrada.addEventListener('input', medir);
+  return { ...campo, escrever(texto) { if (entrada.value !== texto) entrada.value = texto; medir(); } };
+}
+/** `opcoes`: [valor, nome]. */
+export function campoDeEscolha({ opcoes = [], ...resto }) {
+  const criar = (lista) => lista.map(([value, nome]) => el('option', { value, text: nome }));
+  const campo = criarCampo('select', resto, criar(opcoes)), { entrada } = campo;
   return {
-    elemento, entrada,
-    escrever(texto) { if (entrada.value !== texto) entrada.value = texto; medir(); },
-    errar(texto) {
-      elemento.classList.toggle('alv-campo--erro', !!texto);
-      entrada.setAttribute('aria-invalid', String(!!texto));
-      mensagem.textContent = texto || ajuda;
-    },
+    ...campo,
+    /** Troca as opções e fica com `valor` ou, se ele não estiver entre elas, com a primeira. */
+    oferecer(lista, valor = entrada.value) { entrada.replaceChildren(...criar(lista)); entrada.value = lista.some(([v]) => v === valor) ? valor : lista[0]?.[0] ?? ''; },
   };
 }
 
@@ -70,5 +84,10 @@ const DIA = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }), HORA = new
 export const quando = (ms) => `${DIA.format(ms) === DIA.format(Date.now()) ? 'hoje' : DIA.format(ms)} às ${HORA.format(ms)}`;
 /** A meia-noite de Londres, que é quando o servidor vira o dia, na hora de quem lê. */
 export const viradaDoDia = () => HORA.format(Date.UTC(2026, 0, 1));
-const DOLAR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
+const DOLAR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }), DECIMAL = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 export const dolares = (usd) => DOLAR.format(usd);
+/** "0,125", para um campo: um preço de milésimos não pode ser arredondado. */
+export const decimal = (n) => DECIMAL.format(n);
+const MIUDO = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumSignificantDigits: 2 });
+/** "US$ 0,00028": o que custa uma pergunta ao LLM. */
+export const custo = (usd) => MIUDO.format(usd);
