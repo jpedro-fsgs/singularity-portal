@@ -4,7 +4,7 @@
 
 Portfólio de **joão pedro gonçalves.**: um sistema 3D com uma singularidade carmesim no centro e sólidos em wireframe em órbita. O visitante completa a frase **"Que haja…"**, responde a um CAPTCHA existencial (que é o loading disfarçado) e o objeto pedido, gerado por um LLM, entra em órbita. A identidade visual é o design system **Alvorada** (`src/alvorada/`).
 
-Um processo só: Fastify serve a API e o site na mesma porta, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo.
+Um processo só: Fastify serve a API e o site na mesma porta, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo. O dono cuida dos objetos e dos textos em `/admin`, sem mexer no código.
 
 **Situação:** pronto e testado, ainda fora do ar. O que falta, as decisões e as armadilhas estão no [HANDOFF.md](HANDOFF.md). O [relatório](relatorio/README.md) detalha as lacunas e as ideias de novas funcionalidades.
 
@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-Abre em http://localhost:5173, e a API reinicia ao salvar. Sem chave, a API usa o **provedor simulado**: respostas prontas e de graça, com banco, cache, limites e validação de verdade.
+Abre em http://localhost:5173, e a API reinicia ao salvar. O painel fica em http://localhost:5173/admin. Sem chave, a API usa o **provedor simulado**: respostas prontas e de graça, com banco, cache, limites e validação de verdade.
 
 Para usar um LLM, copie o exemplo e preencha `LLM_API_KEY`:
 
@@ -29,6 +29,7 @@ cp .env.example .env
 | Comando | O que faz |
 |---|---|
 | `npm run build` e depois `npm start` | monta o site e serve tudo em http://localhost:3000 |
+| `npm run senha` | cria a senha do painel, ou troca a que se perdeu |
 | `npm run moderar` | lista, bloqueia ou apaga conceitos |
 | `npm run copiar` | copia o banco na hora, com o site no ar. A cópia diária é automática |
 | `npm run gravar-leve` | refaz o vídeo da versão leve e a prévia de link (pede ffmpeg e o Chromium do Playwright) |
@@ -37,8 +38,8 @@ cp .env.example .env
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | servidor, limites, avisos, cópia do banco, geometria e textos, em 3 segundos |
-| `npm run test:navegador` | monta o site e usa cada parte como um visitante, no Chromium, no Firefox e no WebKit (o motor do Safari) |
+| `npm test` | servidor, limites, avisos, cópia do banco, painel, geometria e textos, em 3 segundos |
+| `npm run test:navegador` | monta o site e usa cada parte como um visitante, e o painel como o dono, no Chromium, no Firefox e no WebKit (o motor do Safari) |
 | `npm run avaliar` | faz 125 pedidos ao LLM do `.env` e diz o que piorou. Custa cerca de US$ 0,02, que contam no teto do dia |
 
 Os testes de navegador usam os navegadores do Playwright, que se instalam uma vez só:
@@ -85,6 +86,21 @@ exemplo.com {
 - O banco fica no volume `dados` e se atualiza sozinho em versões novas.
 - Mudou o `URL_DO_SITE`? Rode o comando acima de novo, porque o endereço entra na montagem do site.
 
+### Entrar no painel
+
+Em `/admin` dá para ver como o site está, cuidar dos objetos em órbita e mudar os textos, os projetos e os contatos. A senha nasce no servidor, que a mostra uma vez só:
+
+```bash
+docker compose exec portal node server/senha.js
+```
+
+Perdeu a senha? Rode de novo: sai outra, e a antiga deixa de valer, junto com as sessões abertas. Fora do Docker, o comando é `npm run senha`.
+
+- **Órbitas:** criar, fixar (o objeto fica sem prazo; cabe até metade da órbita), tirar, bloquear, trocar os nomes e apagar. Vale na hora, e um clique desfaz a última mudança de cada objeto.
+- **Página:** o que você escreve é rascunho, guardado no seu navegador, até clicar em "Publicar". "Ver prévia" abre o site com o rascunho, que só você vê. O histórico guarda as 50 últimas versões, e qualquer uma volta para o rascunho.
+- **O banco guarda só o que você mudou.** Os originais continuam no código, e um texto em que ninguém mexeu acompanha as versões novas dele.
+- **Chinês, inglês e espanhol não se traduzem sozinhos:** o painel avisa quando uma mudança ficou só em alguns idiomas.
+
 ### Provedor do LLM
 
 - **`openai`** é o de produção. O padrão é `gpt-6-luna` para texto e `text-embedding-3-small` para juntar sinônimos.
@@ -113,23 +129,21 @@ Para receber um e-mail, cadastre `https://exemplo.com/api/avisos` num serviço q
 
 ### Moderar
 
-Com o servidor no ar; a mudança vale na hora:
+No painel, abra o objeto e clique em "Bloquear": ele sai de órbita, e o site passa a recusá-lo, junto com os sinônimos. "Liberar" desfaz, e "Apagar" faz o próximo pedido gerar outro desenho.
 
-```bash
-npm run moderar
-```
+Pelo terminal dá também para bloquear o que ninguém pediu ainda. Aí o bloqueio vale só para o nome exato, em inglês:
 
 ```bash
 npm run moderar -- bloquear "conceito"
 ```
 
-`bloquear` tira o conceito de órbita e passa a recusá-lo, junto com os sinônimos. Se ninguém pediu o conceito ainda, o bloqueio vale só para o nome exato. `liberar` desfaz, e `apagar` faz o próximo pedido gerar outro modelo. O conceito é o nome em inglês que aparece na lista. No Docker, troque `npm run moderar --` por `docker compose exec portal node server/moderar.js`.
+Sem nada depois, `npm run moderar` lista tudo; `liberar` e `apagar` fazem o mesmo que no painel. No Docker, troque `npm run moderar --` por `docker compose exec portal node server/moderar.js`.
 
 Para aceitar ou recusar um assunto inteiro, mude a tabela `ASSUNTOS` em `server/llm/prompts.js`. O LLM só diz do que o pedido trata; quem decide é ela. Para recusar armas, por exemplo, troque `weapon: 'ok'` por `weapon: 'obsceno'`.
 
 ### Copiar e restaurar o banco
 
-O banco guarda os objetos, **a lista de bloqueios**, os limites e o gasto do dia. O servidor faz uma cópia por dia, com o site no ar, confere se ela abre e guarda as 7 últimas em `dados/copias/`. Nela não vai nada sobre visitantes.
+O banco guarda os objetos, **a lista de bloqueios**, **o que você publicou na página**, os limites e o gasto do dia. O servidor faz uma cópia por dia, com o site no ar, confere se ela abre e guarda as 7 últimas em `dados/copias/`. Nela não vai nada sobre visitantes, nem a senha do painel.
 
 Essas cópias moram no mesmo volume do banco: se ele se perder, elas vão junto. Traga-as para fora:
 
@@ -158,6 +172,7 @@ docker compose stop && \
   docker compose up -d
 ```
 
+- **Depois de restaurar, crie a senha do painel de novo** ("Entrar no painel", acima).
 - **Não copie o `portal.db` direto com o servidor no ar.** Os dados recentes ficam em outro arquivo, o `portal.db-wal`, e a cópia sai incompleta.
 - **Não restaure com `docker compose cp`.** O arquivo volta pertencendo ao root: o site abre, mas ninguém consegue criar nada.
 
@@ -165,6 +180,7 @@ docker compose stop && \
 
 ```
 index.html              as três telas: sistema · "Que haja…" · janela da nave
+admin.html              o painel do dono
 src/main.js             textos, modos (completa/leve), sessão, fluxo de criação e scroll
 src/app/
   i18n.js               textos pt · en · es · zh-Hans (detecção pelo navegador; ?lang=xx força)
@@ -175,9 +191,17 @@ src/app/
   captcha.js            as 10 perguntas do CAPTCHA e a animação de espera
   capacidade.js         teste de capacidade em 3 camadas e limiares
   api.js · sessao.js    cliente da API · cookie do objeto da sessão (7 dias)
-  config.js             links de contato e dos projetos
+  config.js             contatos, links dos projetos e título da página: os originais
+  conteudo.js           junta os originais com o que o dono publicou pelo painel
+  catalogo.js           cada campo que o painel muda, quanto cabe nele e a conferência
   glitch.js             a saudação que passa por vários idiomas
   estilo.css            layout da página, só com tokens do Alvorada
+  base.js · moldura.css · tema.js · dom.js   o que o site e o painel dividem: fontes, barra, tema, elementos
+src/admin/              o painel (só em português), que o site não carrega
+  main.js · api.js      entrada, telas por endereço · cliente de /api/admin
+  geral.js · orbitas.js · pagina.js · projetos.js   as telas
+  rascunho.js           as mudanças que ainda não foram publicadas, no navegador do dono
+  previa.js             a faixa no alto do site quando o dono confere o rascunho (/?previa)
 src/alvorada/           design system (tokens, Borda, componentes, logos, guia)
 server/
   index.js · app.js     sobe o servidor · rotas, CSP e arquivos do site
@@ -187,12 +211,14 @@ server/
   banco.js              SQLite: modelos, órbitas, memória, limites
   copias.js             cópia diária do banco, conferida e sem dados de visitantes
   vigia.js              o que roda sozinho a cada 15 minutos, e os avisos para o dono
+  painel/               o painel: senha e sessão, órbitas com desfazer, publicação e rotas
+  senha.js              cria a senha do painel, pelo terminal
   moderar.js            moderação pelo terminal
   copiar.js             cópia do banco na hora, pelo terminal
   llm/                  cliente HTTP, instruções, provedores, provedor simulado, atalhos de geometria
-  testes/               servidor, limites, avisos, cópia do banco, geometria e textos (npm test)
+  testes/               servidor, limites, avisos, cópia do banco, painel, geometria e textos (npm test)
 testes/
-  navegador/            o site inteiro, nos três motores (npm run test:navegador)
+  navegador/            o site e o painel, nos três motores (npm run test:navegador)
   llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
 scripts/                desenvolvimento, benchmarks da GPU e gravação do vídeo
 relatorio/              lacunas, soluções e ideias, em 24/12/2026
@@ -223,6 +249,37 @@ Erros  = { erro }: 4xx pedido_invalido · 404 nao_encontrado (rota)
 
 O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar os atalhos descritos em `server/llm/expandir.js`, que o servidor converte antes de validar.
 
+### Do painel
+
+Tudo em `/api/admin`. Fora `/sessao`, só responde a quem entrou, e mudanças só valem vindas do próprio site.
+
+```
+GET    /sessao                 → { dentro, temSenha }
+POST   /sessao {senha}         → { dentro, temSenha } e o cookie sp_painel, de 30 dias | 401 senha_errada
+DELETE /sessao                 → sai
+GET    /resumo                 → { avisos, orbitas, gasto, llm, copiadoEm, pagina }
+
+GET    /orbitas?busca&situacao&em&conceito   → { itens: Item[], mais, contagem }   de 24 em 24, do mais novo ao mais antigo
+       situacao       orbita | fixado | guardado | bloqueado
+       em, conceito   do último que já veio: entrouEm (ou criadoEm) e conceito
+GET    /orbitas/:conceito      → { item } | 404 nao_encontrado
+POST   /orbitas {texto}        → { status, item }   sem o limite por visitante, mas dentro do teto do dia
+POST   /orbitas/:conceito/por | tirar | fixar | soltar | bloquear | liberar | apagar
+                               → { item, desfazer } | 409 bloqueado, muitos_fixados
+PUT    /orbitas/:conceito/nomes {pt, en, es, "zh-Hans"}   → { item, desfazer } | 400 nome_vazio
+POST   /desfazer {id}          → { item } | 410 tarde_demais   só a última mudança de cada objeto
+
+GET    /pagina                 → { versao, mudancas, criadaEm, versoes }   versão 0: a do código
+PUT    /pagina {base, mudancas}   → o mesmo | 409 conflito, com o mesmo | 422 nao_confere { erros }
+       base           a versão que a pessoa estava vendo
+       mudancas       { "tagline.pt": "…", "contato.email": null }   null volta ao original
+
+Item  = { conceito, rotulos, geometria, situacao, fixado, criadoEm, entrouEm, saiEm }
+Erros = 401 sem_sessao · 403 outro_site
+```
+
+Os campos de `mudancas` estão em `src/app/catalogo.js`.
+
 ## Como cada decisão da nota virou código
 
 - **Três telas** num scroll só. A cena fica fixa atrás; a 2ª tela aproxima a câmera; na 3ª, um vidro fosco entra conforme o scroll. O centro da cena vai para a maior área livre da tela, e o que passa atrás do texto esmaece.
@@ -237,4 +294,5 @@ O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar o
 - **3D que falha:** se a cena não abre, ou se o navegador toma o WebGL e não devolve em 5 s, entra a versão leve com um aviso. Nada fica salvo, então recarregar tenta de novo.
 - **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, a cena vem parada e a câmera não segue a rolagem, mas criar funciona. Na versão leve, só uma imagem é baixada.
 - **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
+- **Textos do painel:** o servidor põe no HTML o que o dono publicou. A página já nasce com os textos novos, e os buscadores e as prévias de link leem o título e a descrição certos. Um projeto escondido não vai nem no código da página.
 - **Privacidade:** o texto digitado vai para o provedor do LLM, que o interpreta. O servidor guarda só o conceito resultante; do texto e do IP fica apenas um HMAC, que não vai para as cópias do banco. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.

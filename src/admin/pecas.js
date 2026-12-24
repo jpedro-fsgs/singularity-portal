@@ -36,15 +36,15 @@ export function campoDeTexto({ id, rotulo, ajuda = '', max = 0, longo = false, a
   const elemento = el('div', { class: 'alv-campo' },
     el('div', { class: 'campo__topo' }, el('label', { class: 'alv-campo__rotulo', for: id, text: rotulo }), aoLado, contador),
     el('span', { class: 'alv-campo__moldura alv-borda alv-borda--p', 'data-borda': 'foco' }, entrada), mensagem);
-  const contar = () => { const n = [...entrada.value.trim()].length; contador.textContent = max && n > max * 0.8 ? `${n} de ${max}` : ''; };
-  entrada.addEventListener('input', contar);
+  function medir() {
+    const texto = entrada.value, n = [...texto.trim()].length;
+    contador.textContent = max && n > max * 0.8 ? `${n} de ${max}` : '';
+    if (longo) entrada.rows = Math.min(12, texto.split('\n').reduce((linhas, l) => linhas + Math.max(1, Math.ceil(l.length / 45)), 0)); // onde field-sizing não existe
+  }
+  entrada.addEventListener('input', medir);
   return {
     elemento, entrada,
-    escrever(texto) {
-      if (entrada.value !== texto) entrada.value = texto;
-      if (longo) entrada.rows = Math.min(10, texto.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 34)), 0) + 1); // onde field-sizing não existe
-      contar();
-    },
+    escrever(texto) { if (entrada.value !== texto) entrada.value = texto; medir(); },
     errar(texto) {
       elemento.classList.toggle('alv-campo--erro', !!texto);
       entrada.setAttribute('aria-invalid', String(!!texto));

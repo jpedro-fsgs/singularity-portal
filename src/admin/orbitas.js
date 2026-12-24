@@ -65,14 +65,21 @@ function criarDetalhe(ficha, { fechar, aoMudar }) {
   const situacao = el('p', { class: 'alv-code' }), datas = el('p', { class: 'alv-ui-body-s' });
   const recado = el('p', { class: 'recado' }), acoes = el('ul', { class: 'detalhe__acoes' });
 
+  const apagado = () => ({ ...ficha.item, situacao: 'apagado', fixado: false, entrouEm: null, saiEm: null });
+  /** O servidor recusou: outra aba, ou o prazo, mudou o objeto. Relido, aparecem os botões que cabem agora. */
+  const reler = () => pedir('GET', caminho).then((r) => r.item, (e) => (e.status === 404 ? apagado() : ficha.item));
+
   /** Faz, mostra o resultado aqui mesmo e deixa o foco onde a pessoa estava. */
   async function mudar(botao, tarefa, feito) {
     try {
       const r = await ocupar(botao, tarefa);
       if (!r) return;
-      ficha.item = r.item ?? { ...ficha.item, situacao: 'apagado', fixado: false, entrouEm: null, saiEm: null };
+      ficha.item = r.item ?? apagado();
       ficha.recado = { texto: feito, desfazer: r.desfazer };
-    } catch (e) { ficha.recado = { texto: e.message, erro: true, desfazer: e.corpo?.erro === 'tarde_demais' ? null : ficha.recado?.desfazer }; }
+    } catch (e) {
+      ficha.recado = { texto: e.message, erro: true, desfazer: e.corpo?.erro === 'tarde_demais' ? null : ficha.recado?.desfazer };
+      if (e.status) ficha.item = await reler();
+    }
     atualizar();
     aoMudar();
     anunciar(ficha.recado.texto);
@@ -174,7 +181,9 @@ export function telaOrbitas(rota) {
     const totais = { '': c.orbita + c.guardado + c.bloqueado, ...c };
     filtros.forEach(({ situacao, total }) => { total.textContent = totais[situacao]; });
     const total = totais[filtro.situacao];
-    quantos.textContent = `${cartoes.childElementCount} de ${total} ${total === 1 ? 'objeto' : 'objetos'}`;
+    // o que acabou de sair do filtro, ou de ser apagado, continua na tela para dar para desfazer, mas não conta
+    const cabem = [...fichas.values()].filter(({ item, cartao }) => cartao?.elemento.isConnected && ({ '': item.situacao !== 'apagado', fixado: item.fixado }[filtro.situacao] ?? item.situacao === filtro.situacao));
+    quantos.textContent = `${cabem.length} de ${total} ${total === 1 ? 'objeto' : 'objetos'}`;
   }
   const consultar = (depoisDe) => pedir('GET', `/orbitas?${new URLSearchParams({ ...filtro, ...depoisDe })}`);
 

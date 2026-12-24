@@ -14,6 +14,7 @@ import { montar } from './apoio.js';
 const HTML = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const dist = mkdtempSync(join(tmpdir(), 'portal-pagina-'));
 writeFileSync(join(dist, 'index.html'), HTML);
+writeFileSync(join(dist, 'admin.html'), readFileSync(new URL('../../admin.html', import.meta.url)));
 test.after(() => rmSync(dist, { recursive: true, force: true }));
 
 /** O servidor com o site, o dono já dentro e um jeito de publicar por cima do que está no ar. */
@@ -37,7 +38,10 @@ test('todo texto do site está no painel, menos os que são fixos de propósito'
 });
 
 test('o que está no código cabe nos limites do painel, e voltar a ele não muda uma letra', () => {
-  for (const chave of CHAVES.keys()) assert.deepEqual(conferir(chave, original(chave)), { valor: original(chave) }, chave);
+  for (const [chave, { idioma }] of CHAVES) {
+    assert.deepEqual(conferir(chave, original(chave)), { valor: original(chave) }, chave);
+    assert.deepEqual(montarConteudo({ [chave]: original(chave) }, idioma ?? 'pt'), montarConteudo({}, idioma ?? 'pt'), `${chave}: o original de outro lugar`);
+  }
   const ids = GRUPOS.flatMap((g) => g.secoes).flatMap((s) => s.campos).map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length, 'cada campo aparece uma vez só');
 });
@@ -84,7 +88,8 @@ test('projetos: cada erro diz onde está, e ao menos um fica à mostra', () => {
   assert.match(erros(projetos((l) => l.forEach((p) => { p.visivel = false; })))[''], /ao menos um projeto/);
   for (const ruim of [[], null, 'x']) assert.match(erros(ruim)[''], /ao menos um projeto/);
   assert.match(erros(Array(13).fill(projetosOriginais()[0]))[''], /até 12/);
-  assert.ok(erros([null])['0.titulo.pt'], 'um item vazio não derruba o servidor');
+  const vazio = Object.keys(erros([null])); // um item vazio não derruba o servidor
+  assert.deepEqual([vazio.length, vazio[0], vazio.at(-1)], [13, '0.titulo.pt', '0.slug'], 'os erros vêm na ordem do formulário');
   assert.deepEqual(conferir('projetos', projetos((l) => { l[0].extra = '<script>'; })).valor, projetosOriginais(), 'o que não é campo cai fora');
 });
 
@@ -102,8 +107,19 @@ test('cada idioma mostra só as mudanças dele, e os textos do código não muda
 });
 
 // ── publicar ────────────────────────────────────────────────────────────
+test('o painel abre em /admin com as travas do site, fora dos buscadores, e nada dele fica no cache', async () => {
+  const { app } = await subir();
+  for (const url of ['/admin', '/admin/']) {
+    const { statusCode, headers, body } = await app.inject(url);
+    assert.deepEqual([statusCode, headers['cache-control']], [200, 'no-cache'], url);
+    assert.match(headers['content-security-policy'], /default-src 'none'.*frame-ancestors 'none'/);
+    assert.match(body, /<meta name="robots" content="noindex/);
+  }
+  assert.equal((await app.inject('/api/admin/sessao')).headers['cache-control'], 'no-store');
+});
+
 test('publicar muda o site na hora, no HTML que os robôs leem e no que o site mostra', async () => {
-  const { publicar, html, noSite } = await subir(), antes = await html();
+  const { app, publicar, html, noSite } = await subir(), antes = await html();
   assert.equal(antes.body, HTML, 'sem mudanças, a página é a do código');
   assert.equal((await html({ 'if-none-match': antes.headers.etag })).statusCode, 304);
 
@@ -112,6 +128,8 @@ test('publicar muda o site na hora, no HTML que os robôs leem e no que o site m
   assert.deepEqual(await noSite(), r.mudancas);
   const depois = await html({ 'if-none-match': antes.headers.etag });
   assert.equal(depois.statusCode, 200);
+  const errado = await app.inject({ url: '/nao-existe', headers: { accept: 'text/html' } });
+  assert.deepEqual([errado.statusCode, errado.body], [404, depois.body], 'quem erra o endereço também cai na página de agora');
   for (const trecho of ['<title>Outro título</title>', '<meta name="description" content="Outra descrição">', '<meta property="og:title" content="Outra prévia">', '<meta property="og:description" content="E outra">']) assert.ok(depois.body.includes(trecho), trecho);
 });
 
@@ -156,12 +174,13 @@ test('duas abas: a segunda não apaga o que a primeira publicou, e recebe a vers
 });
 
 test('o histórico guarda as 50 últimas versões, e publicar sem mudar nada não cria outra', async () => {
-  const { publicar, painel } = await subir();
+  const { publicar, painel, banco } = await subir();
   for (let i = 1; i <= 52; i++) await publicar({ 'tagline.pt': `versão ${i}` });
   assert.equal((await publicar({ 'tagline.pt': 'versão 52' }))[1].versao, 52);
   assert.equal((await publicar({}))[1].versao, 52);
   const versoes = painel.pagina.versoes();
   assert.deepEqual([versoes.length, versoes[0].versao, versoes.at(-1).versao, versoes.at(-1).mudancas], [50, 52, 3, { 'tagline.pt': 'versão 3' }]);
+  assert.equal(banco.paginas(100).length, 50, 'e o banco não cresce sem fim');
 });
 
 test('mudança que uma versão nova do código não conhece mais fica de fora, sem derrubar o site', () => {

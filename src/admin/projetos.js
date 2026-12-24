@@ -80,7 +80,7 @@ export function criarProjetos({ rascunho, mudou, exigir }) {
     } });
 
     const indice = el('span', { class: 'alv-card__indice' }), nome = el('span', { class: 'alv-title' }), marca = el('span', { class: 'alv-meta' });
-    const elemento = el('details', { class: 'projeto alv-borda' }, el('summary', {}, indice, nome, marca),
+    const elemento = el('details', {}, el('summary', {}, indice, nome, marca),
       el('div', { class: 'projeto__corpo' }, ...grupos,
         el('div', { class: 'idiomas idiomas--longos' },
           ligar('link', { rotulo: OUTROS.link, ajuda: 'Sem link, o cartão é só leitura.', inputmode: 'url' }, () => projeto.link, (t) => { projeto.link = t; }),
@@ -88,7 +88,7 @@ export function criarProjetos({ rascunho, mudou, exigir }) {
         el('label', { class: 'marcar' }, visivel, 'Mostrar no site'),
         el('div', { class: 'acoes-em-linha' }, subir, descer, repetir, remover)));
     const ficha = {
-      projeto, elemento, item: el('li', {}, elemento),
+      projeto, elemento, item: el('li', { class: 'projeto alv-borda' }, elemento), // num <details> fechado, as camadas da Borda somem
       nome: () => projeto.titulo.pt.trim() || 'Projeto sem nome',
       focar(lugar) { elemento.open = true; (campos.get(lugar)?.entrada ?? elemento.querySelector('summary')).focus(); },
       atualizar(i, erros) {
@@ -115,9 +115,8 @@ export function criarProjetos({ rascunho, mudou, exigir }) {
       incluir.hidden = fichas.length >= PROJETO.projetos;
     },
     /** "2.titulo.en", ou vazio para o começo da lista. */
-    focar(lugar) {
-      const [i, ...resto] = lugar.split('.');
-      const f = fichas[i || 0];
+    focar(lugar = '') {
+      const [i, ...resto] = lugar.split('.'), f = fichas[i || 0];
       if (f && lugar) f.focar(resto.join('.')); else (f?.elemento.querySelector('summary') ?? incluir).focus();
     },
   };

@@ -86,13 +86,76 @@ export async function semViolacoes(page, onde) {
   expect(resumo, onde).toEqual([]);
 }
 
+/**
+ * Dá a volta na página com o Tab e fotografa cada controle com o foco e sem ele. Devolve quantos controles há e quais não mudaram.
+ * `umDeCada`: numa tela cheia de campos iguais, basta fotografar um de cada tipo.
+ */
+export async function percorrerFoco(page, { umDeCada = false } = {}) {
+  const semFoco = [], tipos = new Set();
+  let paradas = 0;
+  await page.mouse.move(0, 0); // o que está debaixo do mouse já muda de aparência, com o foco ou sem ele
+  for (;;) {
+    await page.keyboard.press('Tab');
+    const alvo = await page.evaluate(() => {
+      const e = document.activeElement, volta = (window.__volta ??= new Set());
+      if (e === document.body) return {}; // a passagem pela janela do navegador
+      if (volta.has(e)) { delete window.__volta; return null; }
+      volta.add(e);
+      return { nome: e.id || e.textContent.trim(), tipo: [e.tagName, e.type, e.className, e.getAttribute('aria-current')].join(' ') };
+    });
+    if (!alvo) break;
+    if (!alvo.tipo) continue;
+    paradas++;
+    if (umDeCada && tipos.has(alvo.tipo)) continue;
+    tipos.add(alvo.tipo);
+    const clip = await page.evaluate(() => {
+      const e = document.activeElement;
+      e.style.caretColor = 'transparent'; // o cursor de texto piscando não conta como foco à mostra
+      if (e.matches('input, textarea')) e.style.forcedColorAdjust = 'none'; // no alto contraste, a cor dele só vale assim
+      e.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = (e.closest('.alv-borda:not(article)') ?? e).getBoundingClientRect(); // a moldura mostra o foco do que envolve
+      return { x: Math.max(0, r.left - 6), y: Math.max(0, r.top - 6), width: r.width + 12, height: r.height + 12 };
+    });
+    const com = await page.screenshot({ clip, animations: 'disabled' });
+    await page.evaluate(() => { window.__foco = document.activeElement; window.__foco.blur(); });
+    const sem = await page.screenshot({ clip, animations: 'disabled' });
+    if (com.equals(sem)) semFoco.push(alvo.nome);
+    await page.evaluate(() => window.__foco.focus({ focusVisible: true, preventScroll: true }));
+  }
+  return { paradas, semFoco };
+}
+
+/** No alto contraste, cada moldura que está à vista tem uma linha nos 4 lados. */
+export async function comBorda(page, seletor, quantas) {
+  const molduras = await page.locator(seletor).filter({ visible: true }).all();
+  expect(molduras).toHaveLength(quantas);
+  for (const m of molduras) expect(await ladosComLinha(page, await m.screenshot({ animations: 'disabled' })), await m.innerText()).toBe(4);
+}
+/** Em quantos dos 4 lados da foto corre uma linha que se destaca do que há dentro. */
+const ladosComLinha = (page, foto) => page.evaluate(async (src) => {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const { width: w, height: h } = img, tela = new OffscreenCanvas(w, h).getContext('2d');
+  tela.drawImage(img, 0, 0);
+  const { data } = tela.getImageData(0, 0, w, h);
+  const difere = (x, y, x2, y2) => [0, 1, 2].some((c) => Math.abs(data[(y * w + x) * 4 + c] - data[(y2 * w + x2) * 4 + c]) > 127);
+  const dentro = 5; // depois da borda mais grossa, que tem 3 px, e antes do texto
+  const linha = (n, em) => [0, 1, 2].some((d) => Array.from({ length: n - 2 * dentro }, (_, i) => em(i + dentro, d)).filter(Boolean).length > (n - 2 * dentro) * 0.9); // sem os cantos
+  return [
+    linha(w, (i, d) => difere(i, d, i, dentro)), linha(w, (i, d) => difere(i, h - 1 - d, i, h - 1 - dentro)),
+    linha(h, (i, d) => difere(d, i, dentro, i)), linha(h, (i, d) => difere(w - 1 - d, i, w - 1 - dentro, i)),
+  ].filter(Boolean).length;
+}, `data:image/png;base64,${foto.toString('base64')}`);
+
 // ── gestos ───────────────────────────────────────────────────────────────
 /**
  * No Firefox, o Playwright perde de 1 a 7 navegações em cada 100: a página fica pronta na tela e o aviso não chega.
  * Pedir de novo resolve. Nos outros motores a segunda tentativa nunca acontece.
  */
-const insistir = (navegar) => navegar({ timeout: 10_000 }).catch(() => navegar());
-export const abrir = (page, caminho = '/') => insistir((o) => page.goto(caminho, o));
+const insistir = (navegar, antes = () => {}) => navegar({ timeout: 10_000 }).catch(async () => { await antes(); return navegar(); });
+/** Entre as tentativas, uma página em branco: com "#" no endereço, o navegador acharia que já está nele e não carregaria nada. */
+export const abrir = (page, caminho = '/') => insistir((o) => page.goto(caminho, o), () => page.goto('about:blank'));
 export const recarregar = (page) => insistir((o) => page.reload(o));
 
 /** Abre o site e espera a cena (ou o vídeo, na versão leve). */

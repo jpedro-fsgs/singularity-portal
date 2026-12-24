@@ -190,20 +190,16 @@ function lerProjetos(bruto) {
   const ler = (onde, r) => { for (const [dentro, e] of Object.entries(r.erros ?? {})) erros[dentro ? `${onde}.${dentro}` : onde] = e; return r.valor; };
   const lidos = Array.isArray(bruto) ? bruto : [];
   if (lidos.length > PROJETO.projetos) return falha(`Cabem até ${PROJETO.projetos} projetos.`);
-  lidos.forEach((p, i) => {
+  lidos.forEach((p, i) => { // na ordem do formulário: o painel leva ao primeiro erro
     const emCada = (nome, leitor) => Object.fromEntries(IDIOMAS.map((idioma) => [idioma, ler(`${i}.${nome}.${idioma}`, leitor(p?.[nome]?.[idioma]))]));
-    const slug = umaLinha(p?.slug);
+    const titulo = emCada('titulo', (t) => lerTexto(t, PROJETO.titulo));
+    const descricao = emCada('descricao', (t) => lerTexto(t, PROJETO.descricao));
+    const tags = emCada('tags', (t) => lerLista(t, PROJETO.etiqueta, PROJETO.etiquetas, 'etiquetas'));
+    const link = ler(`${i}.link`, lerLink(p?.link, 300)), slug = umaLinha(p?.slug);
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) erros[`${i}.slug`] = 'Use só letras minúsculas sem acento, números e traços.';
     else if (slugs.has(slug)) erros[`${i}.slug`] = 'Outro projeto já usa este nome.';
     slugs.add(slug);
-    valor.push({
-      slug,
-      link: ler(`${i}.link`, lerLink(p?.link, 300)),
-      visivel: p?.visivel !== false,
-      titulo: emCada('titulo', (t) => lerTexto(t, PROJETO.titulo)),
-      descricao: emCada('descricao', (t) => lerTexto(t, PROJETO.descricao)),
-      tags: emCada('tags', (t) => lerLista(t, PROJETO.etiqueta, PROJETO.etiquetas, 'etiquetas')),
-    });
+    valor.push({ slug, link, visivel: p?.visivel !== false, titulo, descricao, tags });
   });
   if (!valor.some((p) => p.visivel)) return falha('Deixe ao menos um projeto à mostra: a barra do site tem uma janela só para eles.');
   return Object.keys(erros).length ? { erros } : { valor };

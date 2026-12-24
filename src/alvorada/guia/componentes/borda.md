@@ -16,6 +16,7 @@ aplicarBorda();               // prepara todos os .alv-borda da página
 - **Repouso:** trilho e colchetes. Só o canto inferior direito é carmesim, e ele faz o papel do ponto final.
 - **Hover e foco pelo teclado:** o carmesim do canto inferior direito cresce pela base e pela direita, até encostar nos colchetes vizinhos, sem cobrir o púrpura.
 - **Ação** (classe `alv-ativo`): o colchete superior esquerdo vira carmesim e percorre o perímetro em duas frentes, até fechar no canto inferior direito.
+- **Escolhido e com o foco do teclado:** com o perímetro todo em carmesim, não sobra como mostrar o foco. Entra em volta o anel `--foco`.
 - **Em paralelo:** hover e ação são camadas independentes. Se acontecem em sequência, as duas crescem ao mesmo tempo até se encontrarem.
 - **Recolhimento:** a ação recolhe de uma vez, em 0,14 s. Crescer devagar e recolher rápido deixa o clique com cara de resposta.
 - **Alto contraste do sistema** (`forced-colors`): o navegador apaga degradês, sombras e cores de fundo, e com eles o trilho e os colchetes. No lugar fica uma linha simples, que em ação engrossa na cor de destaque da pessoa. O foco vira um contorno em volta (`base.css`).

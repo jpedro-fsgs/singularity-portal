@@ -1,8 +1,8 @@
 // O painel do dono (/admin): entrar, cuidar das órbitas, editar a página, conferir a prévia e publicar.
-import { provedorFalso } from '../../server/testes/apoio.js';
+import { CAIXA, provedorFalso } from '../../server/testes/apoio.js';
 import { original } from '../../src/app/catalogo.js';
 import { textos } from '../../src/app/i18n.js';
-import { abrir, chegar, expect, pt, recarregar, semViolacoes, test as base } from './apoio.js';
+import { abrir, chegar, comBorda, expect, percorrerFoco, pt, recarregar, semViolacoes, test as base } from './apoio.js';
 
 const test = base.extend({
   /** A página, com o dono já dentro do painel. */
@@ -101,6 +101,7 @@ test('criar, tirar de órbita, desfazer e bloquear valem na hora no site', async
   await expect(lado).toContainText('Fora de órbita.');
   await expect(page.locator('.cartao')).toContainText('guardado');
   await expect(page.getByRole('link', { name: 'Guardados 1' })).toBeVisible();
+  await expect(page.getByText('1 de 1 objeto')).toBeVisible();
   expect(noSite()).toEqual([]);
   await botao(page, 'Desfazer', lado).click();
   await expect(lado).toContainText('Desfeito.');
@@ -126,7 +127,10 @@ test('os nomes mudam nos 4 idiomas, e um nome em branco não passa', async ({ do
   await expect(nomes.getByText('Falta escrever.')).toBeVisible();
   await expect(nomes.getByLabel('inglês')).toBeFocused();
   await nomes.getByLabel('inglês').fill('farm watermelon');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await page.locator('.cartao').click();
+  await expect(nomes.getByLabel('inglês')).toHaveValue('farm watermelon'); // fechar sem querer não perde o que foi digitado
+  await nomes.getByLabel('inglês').press('Enter');
   await expect(detalhe(page).getByRole('heading', { name: 'melancia da roça' })).toBeVisible();
   await expect(cartoes(page)).toHaveText(['melancia da roça']);
   expect(servidor.vivos()[0].rotulos).toMatchObject({ pt: 'melancia da roça', en: 'farm watermelon', es: 'sandía' });
@@ -143,6 +147,10 @@ test.describe('com muitos objetos', () => {
     await botao(page, 'Mostrar mais').click();
     await expect(cartoes(page)).toHaveCount(26);
     await expect(page.locator('.cartao').nth(24)).toBeFocused();
+    await page.locator('.cartao').last().click(); // lá embaixo, o detalhe abre à vista
+    await expect(detalhe(page).getByRole('heading', { name: 'coisa 1' })).toBeInViewport();
+    await expect(botao(page, '← Fechar')).toBeInViewport();
+    await botao(page, '← Fechar').click();
 
     const busca = page.getByLabel('Procurar pelo nome');
     await busca.fill('coisa 2');
@@ -156,25 +164,92 @@ test.describe('com muitos objetos', () => {
     await expect(cartoes(page)).toHaveText(['coisa 7']);
     await page.goBack();
     await expect(cartoes(page)).toHaveCount(24);
+
+    let soltar; // a resposta de "coisa 1" só chega depois da de "coisa 13"
+    await page.route(/busca=coisa\+1&/, async (rota) => { await new Promise((r) => { soltar = r; }); await rota.continue(); });
+    const atrasada = page.waitForRequest(/busca=coisa\+1&/);
+    await busca.fill('coisa 1');
+    const pedido = await atrasada;
+    await busca.fill('coisa 13');
+    await expect(cartoes(page)).toHaveText(['coisa 13']);
+    soltar();
+    await (await pedido.response()).finished();
+    await expect(page.getByText('1 de 1 objeto')).toBeVisible();
+    await expect(cartoes(page)).toHaveText(['coisa 13']);
   });
 });
 
-test('com o teclado: abrir, fechar e voltar ao mesmo cartão', async ({ dono: page, servidor }) => {
-  await servidor.criar('melancia'); servidor.relogio.t += 1000; await servidor.criar('carro');
-  await abrir(page, '/admin#/orbitas');
-  await page.locator('.cartao').nth(1).focus();
-  await page.keyboard.press('Enter');
-  await expect(detalhe(page).getByRole('heading', { name: 'melancia' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(detalhe(page)).toHaveCount(0);
-  await expect(page.locator('.cartao').nth(1)).toBeFocused();
+test.describe('com o LLM devagar', () => {
+  test.use({ provedor: async ({}, use) => { await use(provedorFalso({ gerar: () => new Promise((r) => { setTimeout(r, 400, CAIXA); }) })); } });
+  test('clicar duas vezes cria uma vez só, e o botão diz o que está acontecendo', async ({ dono: page, servidor }) => {
+    await abrir(page, '/admin#/orbitas');
+    await page.getByLabel('Que haja…').fill('farol');
+    await botao(page, 'Criar objeto').dblclick();
+    await expect(botao(page, 'Desenhando…')).toBeVisible();
+    await expect(detalhe(page)).toContainText('farol entrou em órbita.');
+    await expect(botao(page, 'Criar objeto')).toBeVisible();
+    expect(servidor.provedor.chamadas.normalizar).toEqual(['farol']);
+  });
+});
+
+for (const width of [1280, 375]) {
+  test.describe(`em ${width} px`, () => {
+    test.use({ viewport: { width, height: 700 } });
+    test('com o teclado: abrir um objeto, girar, fechar e voltar ao mesmo cartão', async ({ dono: page, servidor }) => {
+      const nomes = ['melancia', 'livro', 'cadeira', 'estrela', 'casa', 'foguete', 'planeta', 'carro'];
+      for (const [i, nome] of nomes.entries()) { await servidor.criar(nome, `203.0.113.${i}`); servidor.relogio.t += 1000; }
+      await abrir(page, '/admin#/orbitas');
+      await expect(cartoes(page)).toHaveText(nomes.toReversed());
+      await botao(page, 'Pular para o conteúdo').focus();
+      await page.keyboard.press('Enter');
+      await expect(titulo(page)).toBeFocused();
+      const ultimo = page.locator('.cartao').last(); // no fim da lista, com a página rolada
+      await ultimo.focus();
+      await page.keyboard.press('Enter');
+      const nome = detalhe(page).getByRole('heading', { name: 'melancia' });
+      await expect(nome).toBeFocused();
+      await expect(nome).toBeInViewport();
+      await expect(botao(page, '← Fechar')).toBeInViewport(); // desde o começo, não do meio
+      await expect(page.locator('.cartoes')).toBeVisible({ visible: width > 1000 }); // sem lugar para os dois, o detalhe toma o da lista
+      const arestas = detalhe(page).locator('.desenho__arestas'), antes = await arestas.getAttribute('d');
+      await page.getByLabel('Girar').press('ArrowRight');
+      await expect(arestas).not.toHaveAttribute('d', antes);
+      await page.keyboard.press('Escape');
+      await expect(detalhe(page)).toHaveCount(0);
+      await expect(ultimo).toBeFocused();
+      await expect(ultimo).toBeInViewport();
+    });
+  });
+}
+
+test('o que não dá para fazer é explicado no lugar, com os botões que cabem agora', async ({ dono: page, servidor }) => {
+  await servidor.criar('melancia');
+  await abrir(page, '/admin#/orbitas?item=watermelon');
+  await expect(botao(page, 'Fixar em órbita')).toBeVisible();
+  servidor.painel.orbitas.agir('watermelon', 'bloquear'); // em outra aba
+  await botao(page, 'Fixar em órbita').click();
+  await expect(detalhe(page)).toContainText('Este objeto está bloqueado. Libere antes.');
+  await expect(botao(page, 'Liberar')).toBeVisible();
+  servidor.painel.orbitas.agir('watermelon', 'apagar');
+  await botao(page, 'Liberar').click();
+  await expect(detalhe(page)).toContainText('Este objeto não existe mais.');
+  await expect(botao(page, 'Liberar')).toHaveCount(0);
+
+  await abrir(page, '/admin#/orbitas?item=nada');
+  await expect(page.getByRole('alert')).toContainText('Este objeto não existe mais.');
+  await botao(page, 'Voltar às órbitas').click();
+  await expect(page.locator('.cartao')).toContainText('apagado');
+  await expect(page.getByText('0 de 0 objetos')).toBeVisible(); // o cartão fica, para dar para desfazer, mas não conta
 });
 
 // ── página ───────────────────────────────────────────────────────────────
 test('escrever, conferir a prévia e publicar: só então o visitante vê', async ({ dono: page, visitante }) => {
   const site = await visitante(), tagline = site.locator('[data-i18n="tagline"]');
   await abrir(page, '/admin#/pagina/abertura');
-  await campo(page, 'tagline.pt').fill('Escrita no painel');
+  await campo(page, 'tagline.pt').fill('');
+  await expect(campo(page, 'tagline.pt')).toHaveAttribute('aria-invalid', 'false'); // ainda está escrevendo
+  await campo(page, 'tagline.pt').pressSequentially('Escrita no painel');
+  await expect(campo(page, 'tagline.pt')).toHaveValue('Escrita no painel');
   await expect(faixa(page)).toContainText('1 mudança ainda não publicada');
   await expect(page.getByText('Mudou só em português.')).toBeVisible();
 
@@ -204,6 +279,11 @@ test('escrever, conferir a prévia e publicar: só então o visitante vê', asyn
 test('com um campo errado, nada vai ao ar, e o foco vai até ele', async ({ dono: page, servidor }) => {
   await abrir(page, '/admin#/pagina/contato');
   await campo(page, 'contato.email').fill('sem arroba');
+  await page.keyboard.press('Tab');
+  await expect(campo(page, 'contato.email')).toHaveAttribute('aria-invalid', 'true'); // ao sair do campo, já se sabe
+  await campo(page, 'botaoContato.pt').fill('um botão com letras demais');
+  await expect(page.getByText('26 de 30')).toBeVisible();
+  await campo(page, 'botaoContato.pt').fill(pt.botaoContato);
   await page.getByRole('link', { name: 'Sobre e stack' }).click();
   await campo(page, 'stack.en').fill('Python, um nome comprido demais para caber numa etiqueta só');
   await botao(page, 'Publicar').click();
@@ -220,41 +300,62 @@ test('com um campo errado, nada vai ao ar, e o foco vai até ele', async ({ dono
   expect(servidor.painel.pagina.noAr().mudancas).toEqual({ 'contato.email': 'eu@exemplo.com', 'stack.en': ['Python', 'Docker'] });
 });
 
-test('projetos: criar, mudar a ordem, esconder, remover e desfazer', async ({ dono: page, visitante }) => {
+const PROJETOS = original('projetos').map((p) => p.titulo.pt);
+const nomesDosProjetos = (page) => page.locator('.projeto summary .alv-title');
+
+test('projetos: criar, mudar a ordem e esconder', async ({ dono: page, visitante }) => {
   await abrir(page, '/admin#/pagina/projetos');
-  const cabecalhos = page.locator('.projeto summary .alv-title');
-  const nomes = original('projetos').map((p) => p.titulo.pt);
-  await expect(cabecalhos).toHaveText(nomes);
+  await expect(nomesDosProjetos(page)).toHaveText(PROJETOS);
 
   await botao(page, 'Novo projeto').click();
   const novo = page.locator('.projeto').last(), noNovo = (nome, idioma) => novo.getByRole('group', { name: nome }).getByLabel(idioma);
+  await expect(noNovo('Título', 'português')).toBeFocused();
+  await novo.locator('summary').click(); // fechado, publicar o abre no primeiro erro
+  await botao(page, 'Publicar').click();
+  await expect(faixa(page)).toContainText('Faltam acertar 13 campos para publicar');
   await expect(noNovo('Título', 'português')).toBeFocused();
   await noNovo('Título', 'português').fill('Projeto Átomo');
   await noNovo('Descrição', 'português').fill('Um teste.');
   await noNovo('Etiquetas', 'português').fill('Um, Dois');
   await expect(novo.getByLabel('Pasta')).toHaveValue('projeto-atomo');
+  await noNovo('Título', 'inglês').fill('Atom Project');
   await botao(page, 'Repetir o português nos vazios').click();
   await expect(noNovo('Etiquetas', 'chinês')).toHaveValue('Um, Dois');
+  await expect(noNovo('Título', 'inglês')).toHaveValue('Atom Project'); // o que já está traduzido fica
   await botao(page, 'Subir', novo).click();
-  await expect(cabecalhos).toHaveText([...nomes.slice(0, 3), 'Projeto Átomo', nomes[3]]);
+  await expect(nomesDosProjetos(page)).toHaveText([...PROJETOS.slice(0, 3), 'Projeto Átomo', PROJETOS[3]]);
 
   const primeiro = page.locator('.projeto').first();
   await primeiro.locator('summary').click();
   await primeiro.getByLabel('Mostrar no site').uncheck();
-  const segundo = page.locator('.projeto').nth(1);
-  await segundo.locator('summary').click();
-  await botao(page, 'Remover projeto', segundo).click();
-  await expect(cabecalhos).toHaveCount(4);
-  await botao(page, 'Desfazer').first().click();
-  await expect(cabecalhos).toHaveCount(5);
-  await expect(segundo.locator('summary')).toBeFocused();
+  await expect(primeiro.locator('summary')).toContainText('escondido');
   await botao(page, 'Publicar').click();
   await expect(faixa(page)).toContainText('Versão 1 no ar.');
 
   const site = await visitante();
   await chegar(site);
-  await expect(site.locator('.alv-card__titulo')).toHaveText([`[1]${nomes[1]}`, `[2]${nomes[2]}`, '[3]Projeto Átomo', `[4]${nomes[3]}`]);
-  expect(await site.content()).not.toContain(`"titulo":{"pt":"${nomes[0]}"`);
+  await expect(site.locator('.alv-card__titulo')).toHaveText([PROJETOS[1], PROJETOS[2], 'Projeto Átomo', PROJETOS[3]].map((nome, i) => `[${i + 1}]${nome}`));
+  expect(await site.content()).not.toContain(`"titulo":{"pt":"${PROJETOS[0]}"`);
+});
+
+test('projetos: remover e voltar atrás, de um em um ou todos de uma vez', async ({ dono: page }) => {
+  await abrir(page, '/admin#/pagina/projetos');
+  const segundo = page.locator('.projeto').nth(1), resumo = segundo.locator('summary');
+  await resumo.click();
+  await botao(page, 'Remover projeto', segundo).click();
+  await expect(nomesDosProjetos(page)).toHaveText(PROJETOS.toSpliced(1, 1));
+  await expect(botao(page, 'Desfazer')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(nomesDosProjetos(page)).toHaveText(PROJETOS);
+  await expect(resumo).toBeFocused();
+  await expect(faixa(page)).toBeHidden();
+
+  await botao(page, 'Subir', segundo).click();
+  await expect(nomesDosProjetos(page)).toHaveText([PROJETOS[1], PROJETOS[0], ...PROJETOS.slice(2)]);
+  await expect(botao(page, 'Descer', page.locator('.projeto').first())).toBeFocused(); // já é o primeiro: o "Subir" saiu
+  await botao(page, 'Desfazer: Projetos: Cartões').click();
+  await expect(nomesDosProjetos(page)).toHaveText(PROJETOS);
+  await expect(page.locator('.projeto summary').first()).toBeFocused();
 });
 
 test('outra aba publicou antes: nada se perde, e o painel mostra o que mudou nos dois lugares', async ({ dono: page, servidor }) => {
@@ -263,7 +364,9 @@ test('outra aba publicou antes: nada se perde, e o painel mostra o que mudou nos
   await campo(page, 'saudacao.pt').fill('Olá, sou');
   servidor.painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'Da outra aba' } });
   await botao(page, 'Publicar').click();
-  await expect(faixa(page)).toContainText('Outra aba publicou a versão 1');
+  await expect(faixa(page)).toContainText('Outra aba publicou a versão 1, e ela mexe em um texto que também mudou aqui.');
+  await botao(page, 'Primeira tela: Apresentação (português)', faixa(page)).click();
+  await expect(campo(page, 'tagline.pt')).toBeFocused();
   await expect(page.getByText('Outra aba publicou aqui também: “Da outra aba”.')).toBeVisible();
   await expect(campo(page, 'tagline.pt')).toHaveValue('Desta aba');
   await botao(page, 'Publicar').click();
@@ -272,6 +375,7 @@ test('outra aba publicou antes: nada se perde, e o painel mostra o que mudou nos
 
   await page.getByRole('link', { name: 'Histórico' }).click();
   await expect(page.locator('.versao')).toHaveCount(3);
+  await expect(page.locator('.versao').first()).toContainText('Primeira tela: Saudação (português) e Primeira tela: Apresentação (português)');
   await botao(page, 'Trazer para o rascunho: versão 1').click();
   await expect(faixa(page)).toContainText('2 mudanças ainda não publicadas');
   await botao(page, 'Descartar', faixa(page)).click();
@@ -286,8 +390,24 @@ test('procurar um texto leva ao campo, em qualquer parte da página', async ({ d
   await abrir(page, '/admin#/pagina');
   await page.getByLabel('Procurar um texto').fill(textos('es').erroVazio.slice(0, 20));
   await botao(page, 'Que haja…: Aviso de campo vazio').click();
-  await expect(campo(page, 'erroVazio.pt')).toBeFocused();
+  await expect(campo(page, 'erroVazio.es')).toBeFocused();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Que haja….');
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Contato.');
+});
+
+test('duas abas abertas: o que se escreve ou publica numa aparece na outra', async ({ dono: page }) => {
+  await abrir(page, '/admin#/pagina/abertura');
+  const outra = await page.context().newPage();
+  await abrir(outra, '/admin#/pagina/abertura');
+  await campo(page, 'saudacao.pt').fill('Olá, sou');
+  await expect(campo(outra, 'saudacao.pt')).toHaveValue('Olá, sou');
+  await expect(faixa(outra)).toContainText('1 mudança ainda não publicada');
+  await botao(page, 'Publicar').click();
+  await expect(outra.getByText('No ar: a versão 1')).toBeVisible();
+  await expect(faixa(outra)).toBeHidden();
+  await abrir(outra, '/?previa');
+  await expect(outra.getByText('prévia sem mudanças')).toBeVisible();
 });
 
 // ── para todos ───────────────────────────────────────────────────────────
@@ -319,6 +439,58 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
     });
   });
 }
+
+for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tema dia', 'dia', 'none'], ['alto contraste', 'noite', 'active']]) {
+  test.describe(`foco visível, ${nome}`, () => {
+    test.skip(({ browserName }) => browserName !== 'chromium', 'compara fotos: um motor basta');
+    test.use({ tema, forcedColors, colorScheme: 'dark', reducedMotion: 'reduce' });
+    test('todo tipo de controle muda de aparência ao receber o foco', async ({ dono: page, servidor }) => {
+      for (const nome of ['melancia', 'carro']) await servidor.criar(nome);
+      const conferir = async (minimo) => {
+        const { paradas, semFoco } = await percorrerFoco(page, { umDeCada: true });
+        expect(semFoco, page.url()).toEqual([]);
+        expect(paradas, page.url()).toBeGreaterThan(minimo);
+      };
+      await abrir(page, '/admin#/orbitas?item=watermelon');
+      await expect(detalhe(page)).toBeVisible();
+      await conferir(25);
+      await abrir(page, '/admin#/pagina/projetos');
+      await page.locator('.projeto summary').first().click();
+      await page.getByLabel('Mostrar no site').first().uncheck(); // com uma mudança, aparecem os botões de publicar e de desfazer
+      await conferir(40);
+      await botao(page, 'sair').click();
+      await page.getByText('Perdeu a senha?').click();
+      await conferir(4);
+    });
+  });
+}
+
+test.describe('alto contraste', () => {
+  test.skip(({ browserName }) => browserName === 'webkit', 'o Safari não tem esse modo');
+  test.use({ forcedColors: 'active', colorScheme: 'light', tema: 'dia', reducedMotion: 'reduce' }); // o claro, que é o único que o Firefox simula
+  test('campos, botões, cartões e versões têm borda, e dá para ver o que está escolhido', async ({ dono: page, servidor }) => {
+    for (const nome of ['melancia', 'carro']) await servidor.criar(nome);
+    servidor.painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'No ar' } });
+    /** Não escolhido num endereço, escolhido no outro: a foto muda. O mouse fica onde está. */
+    const muda = async (alvo, antes, depois) => {
+      const fotos = [];
+      for (const endereco of [antes, depois]) { await abrir(page, `/admin${endereco}`); fotos.push(await alvo.screenshot({ animations: 'disabled' })); }
+      expect(fotos[0].equals(fotos[1]), `${antes} → ${depois}`).toBe(false);
+    };
+    await muda(page.getByRole('link', { name: '1:órbitas' }), '#/', '#/orbitas');
+    await muda(page.getByRole('link', { name: 'Fixados 0' }), '#/orbitas', '#/orbitas?situacao=fixado');
+    await muda(page.locator('.cartao', { hasText: 'melancia' }), '#/orbitas?item=car', '#/orbitas?item=watermelon');
+    await comBorda(page, 'main .alv-borda', 20); // desejo, criar, busca, 5 filtros, 2 cartões, desenho, 4 ações, 4 nomes e salvar
+    await muda(page.getByRole('link', { name: 'Contato' }), '#/pagina/abertura', '#/pagina/contato');
+    await campo(page, 'contato.email').fill('eu@exemplo.com');
+    await comBorda(page, 'main .alv-borda:not(.publicacao *)', 16); // procura, 3 endereços e 3 textos nos 4 idiomas
+    await comBorda(page, '.publicacao .alv-borda', 2); // publicar e ver prévia
+    await abrir(page, '/admin#/pagina/projetos');
+    await comBorda(page, '.projeto', PROJETOS.length);
+    await abrir(page, '/admin#/pagina/historico');
+    await comBorda(page, '.versao', 2);
+  });
+});
 
 test('quem visita o site não baixa nada do painel', async ({ page, servidor }) => {
   await chegar(page);

@@ -64,8 +64,30 @@ test('outra aba publicou: o rascunho continua, e só o que mudou nos dois lugare
     assert.deepEqual(r.paraEnviar(), { base: 2, mudancas: { 'tagline.pt': 'Minha', 'saudacao.pt': 'Olá, sou' } }, `${quem}: o e-mail já está no ar igual`);
     assert.deepEqual(['tagline.pt', 'saudacao.pt'].map(r.disputada), [true, false], quem);
   }
+  const enviadas = aba.paraEnviar().mudancas, tres = { versao: 3, mudancas: { ...dois.mudancas, ...enviadas } };
+  aba.escrever('tagline.pt', 'Minha, melhor'); // enquanto publica
+  aba.acertar({ ...tres, versoes: [tres, dois, um] }, { minha: true });
+  assert.deepEqual([aba.paraEnviar(), aba.disputada('tagline.pt')], [{ base: 3, mudancas: { 'tagline.pt': 'Minha, melhor' } }, false], 'publicou a sua: não há mais disputa');
   aba.desfazer(['tagline.pt']);
-  assert.deepEqual([aba.valor('tagline.pt'), abrir(estado).disputada('tagline.pt')], ['Da outra', false]);
+  assert.deepEqual([aba.valor('tagline.pt'), abrir({ ...tres, versoes: [tres, dois, um] }).mudadas()], ['Minha', []]);
+});
+
+test('rascunho de uma versão que nem está mais no histórico: tudo fica marcado para conferir', () => {
+  const { dados, abrir } = navegador(), agora = { versao: 60, mudancas: {} };
+  dados.set(RASCUNHO, JSON.stringify({ base: 1, mudancas: { 'tagline.pt': 'Minha' } }));
+  const r = abrir({ ...agora, versoes: [agora] });
+  assert.deepEqual([r.valor('tagline.pt'), r.disputada('tagline.pt')], ['Minha', true]);
+});
+
+test('duas abas abertas: reler o que não mudou não acorda a outra', () => {
+  const { dados, abrir } = navegador();
+  abrir().escrever('tagline.pt', 'Minha');
+  const um = { versao: 1, mudancas: { 'tagline.pt': 'Da outra' } }, estado = { ...um, versoes: [um] };
+  const aba = abrir(estado), guardado = dados.get(RASCUNHO), gravados = [];
+  assert.ok(aba.disputada('tagline.pt'));
+  dados.set = (_k, v) => gravados.push(v); dados.delete = () => gravados.push(null); // o navegador só avisa as outras abas quando o valor muda
+  aba.acertar(estado);
+  assert.deepEqual([...new Set(gravados)], [guardado]);
 });
 
 test('publicar o próprio rascunho o esvazia, sem disputa', () => {

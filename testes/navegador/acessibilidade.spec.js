@@ -4,7 +4,7 @@ import { geometriaDoLlm } from '../../server/llm/expandir.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
 import { provedorFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA } from '../../src/app/i18n.js';
-import { acomodar, chegar, desejar, esperarCriado, expect, pt, semViolacoes, sortear, test } from './apoio.js';
+import { acomodar, chegar, comBorda, desejar, esperarCriado, expect, percorrerFoco, pt, semViolacoes, sortear, test } from './apoio.js';
 
 const nunca = () => { throw new ErroLLM('HTTP 500', { status: 500 }); };
 
@@ -69,28 +69,30 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
     test('todo controle muda de aparência ao receber o foco', async ({ page }) => {
       await chegar(page);
       await page.locator('.leve__video').evaluate((v) => { v.style.visibility = 'hidden'; });
-      const semFoco = [];
-      let paradas = 0;
-      for (; paradas < 30; paradas++) {
-        await page.keyboard.press('Tab');
-        const alvo = await page.evaluate(() => {
-          const e = document.activeElement;
-          if (e === document.body) return null;
-          e.style.caretColor = 'transparent'; // o cursor de texto piscando não conta como foco à mostra
-          if (e.matches('input')) e.style.forcedColorAdjust = 'none'; // no alto contraste, a cor dele só vale assim
-          e.scrollIntoView({ block: 'center', behavior: 'instant' });
-          const r = (e.closest('.alv-borda:not(article)') ?? e).getBoundingClientRect(); // a moldura mostra o foco do que envolve
-          return { nome: e.id || e.textContent.trim(), clip: { x: Math.max(0, r.left - 6), y: Math.max(0, r.top - 6), width: r.width + 12, height: r.height + 12 } };
-        });
-        if (!alvo) break;
-        const com = await page.screenshot({ clip: alvo.clip, animations: 'disabled' });
-        await page.evaluate(() => { window.__foco = document.activeElement; window.__foco.blur(); });
-        const sem = await page.screenshot({ clip: alvo.clip, animations: 'disabled' });
-        if (com.equals(sem)) semFoco.push(alvo.nome);
-        await page.evaluate(() => window.__foco.focus({ focusVisible: true, preventScroll: true }));
-      }
+      const { paradas, semFoco } = await percorrerFoco(page);
       expect(paradas).toBeGreaterThan(8);
       expect(semFoco).toEqual([]);
+    });
+
+    test.describe('CAPTCHA', () => {
+      test.use({ modo: 'completa', provedor: async ({}, use) => { await use(provedorFalso({ gerar: nunca })); } });
+      test('o que já foi escolhido também mostra o foco', async ({ page }) => {
+        await chegar(page);
+        for (const tipo of ['qualia', 'sonho', 'checkbox']) { // ladrilhos, lista e caixa de marcar
+          await sortear(page, tipo);
+          await desejar(page, 'farol');
+          const opcao = page.locator('#captcha').locator('[role=button], input').first();
+          await expect(opcao).toBeVisible();
+          for (const escolhida of [false, true]) {
+            if (escolhida) { await opcao.focus(); await page.keyboard.press('Space'); }
+            const { paradas, semFoco } = await percorrerFoco(page, { umDeCada: true });
+            expect(paradas).toBeGreaterThan(1);
+            expect(semFoco, `${tipo}${escolhida ? ', escolhida' : ''}`).toEqual([]);
+          }
+          await page.keyboard.press('Escape');
+          await expect(page.locator('#desejo-ajuda')).toHaveText(pt.erroFalha);
+        }
+      });
     });
   });
 }
@@ -103,18 +105,13 @@ test.describe('alto contraste', () => {
 
   test('campo, botões, cartões e CAPTCHA têm borda, e dá para ver a escolha e o foco', async ({ page }) => {
     const foto = (alvo) => alvo.screenshot({ animations: 'disabled' });
-    const todosComBorda = async (seletor, quantos) => {
-      const molduras = await page.locator(seletor).filter({ visible: true }).all();
-      expect(molduras).toHaveLength(quantos);
-      for (const m of molduras) expect(await ladosComLinha(page, await foto(m)), await m.innerText()).toBe(4);
-    };
     await chegar(page);
-    await todosComBorda('main .alv-borda', 7); // campo, criar, 4 cartões e contato
+    await comBorda(page, 'main .alv-borda', 7); // campo, criar, 4 cartões e contato
     for (const [tipo, quantos] of [['qualia', 11], ['sonho', 5], ['morcego', 3], ['bonde', 2]]) { // com o diálogo e o botão
       await sortear(page, tipo);
       await desejar(page, 'farol');
       await expect(page.locator('#captcha')).toBeVisible();
-      await todosComBorda('#captcha, #captcha .alv-borda', quantos);
+      await comBorda(page, '#captcha, #captcha .alv-borda', quantos);
       if (tipo === 'qualia') {
         const ladrilho = page.locator('.captcha__ladrilho').nth(4), solto = await foto(ladrilho);
         await ladrilho.click();
@@ -132,23 +129,6 @@ test.describe('alto contraste', () => {
     }
   });
 });
-
-/** Em quantos dos 4 lados da foto corre uma linha que se destaca do que há dentro. */
-const ladosComLinha = (page, foto) => page.evaluate(async (src) => {
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  const { width: w, height: h } = img, tela = new OffscreenCanvas(w, h).getContext('2d');
-  tela.drawImage(img, 0, 0);
-  const { data } = tela.getImageData(0, 0, w, h);
-  const difere = (x, y, x2, y2) => [0, 1, 2].some((c) => Math.abs(data[(y * w + x) * 4 + c] - data[(y2 * w + x2) * 4 + c]) > 127);
-  const linha = (n, em) => [0, 1, 2].some((d) => Array.from({ length: n }, (_, i) => em(i, d)).filter(Boolean).length > n * 0.9);
-  const dentro = 7;
-  return [
-    linha(w, (i, d) => difere(i, d, i, dentro)), linha(w, (i, d) => difere(i, h - 1 - d, i, h - 1 - dentro)),
-    linha(h, (i, d) => difere(d, i, dentro, i)), linha(h, (i, d) => difere(w - 1 - d, i, w - 1 - dentro, i)),
-  ].filter(Boolean).length;
-}, `data:image/png;base64,${foto.toString('base64')}`);
 
 // ── contraste sobre a cena: o axe não enxerga o que está atrás do texto ──
 const universoCheio = async () => {

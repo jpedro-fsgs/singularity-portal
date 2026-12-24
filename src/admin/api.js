@@ -6,6 +6,7 @@ const MOTIVOS = {
   bloqueado: 'Este objeto está bloqueado. Libere antes.',
   muitos_fixados: 'Metade da órbita já está fixada, e a outra metade é dos visitantes. Solte um objeto antes.',
   nome_vazio: 'Escreva os quatro nomes, com letras ou números.',
+  nao_confere: 'O servidor não aceitou um dos campos. Recarregue a página, que o rascunho continua, e confira.',
   tarde_demais: 'Não dá mais para desfazer: o objeto mudou de novo, ou o servidor reiniciou.',
   sem_resposta: 'O LLM não respondeu. Tente de novo em instantes.',
 };

@@ -21,6 +21,8 @@
 .alv-borda.alv-ativo>.alv-al{height:100%;transition-duration:var(--alv-d);transition-delay:0s}
 .alv-borda.alv-ativo>.alv-ar{height:100%;transition-duration:var(--alv-d);transition-delay:var(--alv-d)}
 .alv-borda.alv-ativo>.alv-ab{width:100%;transition-duration:var(--alv-d);transition-delay:var(--alv-d)}
+/* O item escolhido já tem o contorno inteiro em carmesim, e a Borda não tem mais como mostrar o foco: entra o anel. */
+.alv-borda.alv-ativo:not([data-borda=foco],[data-borda=acao]):is(:focus-visible,:has(>:focus-visible)){box-shadow:var(--foco)}
 @media (prefers-reduced-motion:reduce){.alv-borda>.alv-b{transition:none!important}}
 /* Alto contraste: o navegador apaga degradês e cores de fundo. Fica uma linha simples, grossa em ação; o foco é o contorno de base.css. */
 @media (forced-colors:active){

@@ -27,14 +27,12 @@ export function criarRascunho(guarda) {
     if (igual(limpo, publicado(chave))) { delete mudancas[chave]; disputadas.delete(chave); }
     else mudancas[chave] = igual(limpo, original(chave)) ? null : limpo;
   }
-  /** Troca o rascunho inteiro e devolve o que havia nele, para dar para voltar atrás. */
-  function trocar(novas) {
-    const antes = mudancas;
+  function refazer(novas) {
     mudancas = {}; disputadas = new Set();
     for (const [chave, v] of Object.entries(novas)) if (CHAVES.has(chave)) por(chave, v ?? original(chave)); // uma versão nova do código pode ter tirado o campo
-    guardar();
-    return antes;
   }
+  /** Troca o rascunho inteiro e devolve o que havia nele, para dar para voltar atrás. */
+  function trocar(novas) { const antes = mudancas; refazer(novas); guardar(); return antes; }
 
   return {
     valor, publicado, trocar,
@@ -62,9 +60,9 @@ export function criarRascunho(guarda) {
       const guardado = ler(), base = minha ? versao : guardado.base ?? versao, jaDisputadas = minha ? [] : guardado.disputadas ?? [];
       const antes = base === versao ? novas : base === 0 ? {} : versoes.find((v) => v.versao === base)?.mudancas;
       noAr = { versao, mudancas: novas };
-      trocar(guardado.mudancas ?? {});
+      refazer(guardado.mudancas ?? {});
       disputadas = new Set(Object.keys(mudancas).filter((chave) => jaDisputadas.includes(chave) || !antes || !igual(em(antes, chave), publicado(chave))));
-      guardar();
+      guardar(); // uma vez só, no fim: gravar um meio-termo acordaria a outra aba, que acordaria esta, sem parar
     },
   };
 }

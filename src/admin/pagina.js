@@ -34,8 +34,6 @@ export function telaPagina(rota) {
   let tentou = false;        // já tentou publicar: agora todo erro aparece
   const vivos = new Map();   // chave → { atualizar(), focar(lugar) } do que está na tela
 
-  const camposMudados = (chaves = rascunho.mudadas()) => new Set(chaves.map((chave) => CHAVES.get(chave).campo));
-
   // ── um campo, nos 4 idiomas quando se traduz ──
   function criarCampo(campo) {
     const { ler, escrever } = FORMATOS[campo.tipo] ?? FORMATOS.texto, longo = campo.itens || (campo.tipo === 'texto' && campo.max > 30);
@@ -89,16 +87,19 @@ export function telaPagina(rota) {
     return { grupo, quantas, link: el('a', { class: 'partes__link', href: `#/pagina/${grupo.id}` }, el('span', { text: grupo.titulo }), quantas) };
   });
   const listaDePartes = el('ul', { class: 'partes__lista' }, ...links.map(({ link }) => el('li', {}, link)));
-  const achados = el('ul', { class: 'partes__lista', hidden: true }), nadaAchado = el('p', { class: 'alv-ui-body-s', role: 'status' });
+  const achados = el('ul', { class: 'partes__lista', hidden: true }), quantosAchados = el('p', { class: 'alv-ui-body-s', role: 'status' });
   const procura = campoDeTexto({ id: 'procura', rotulo: 'Procurar um texto', type: 'search', oninput: procurar });
   function procurar() {
-    const termo = simples(procura.entrada.value.trim());
-    const campos = termo ? GRUPOS.flatMap(camposDe).filter((c) => simples(`${nomeDoCampo(c)}\n${chavesDe(c).map((chave) => JSON.stringify(rascunho.valor(chave))).join('\n')}`).includes(termo)) : [];
-    achados.replaceChildren(...campos.map((c) => el('li', {}, discreto(nomeDoCampo(c), { onclick: () => irPara(chavesDe(c)[0]) }))));
+    const termo = simples(procura.entrada.value.trim()), tem = (t) => simples(t).includes(termo);
+    const campos = !termo ? [] : GRUPOS.flatMap(camposDe).flatMap((campo) => {
+      const chave = chavesDe(campo).find((c) => tem(JSON.stringify(rascunho.valor(c)))) ?? (tem(nomeDoCampo(campo)) && chavesDe(campo)[0]); // no idioma em que o texto está
+      return chave ? [el('li', {}, discreto(nomeDoCampo(campo), { onclick: () => irPara(chave) }))] : [];
+    });
+    achados.replaceChildren(...campos);
     achados.hidden = !termo; listaDePartes.hidden = !!termo;
-    nadaAchado.textContent = termo ? (campos.length ? `${campos.length === 1 ? '1 campo' : `${campos.length} campos`}` : 'Nenhum texto assim.') : '';
+    quantosAchados.textContent = !termo ? '' : ['Nenhum texto assim.', '1 campo'][campos.length] ?? `${campos.length} campos`;
   }
-  const partes = el('nav', { class: 'partes', 'aria-label': 'Partes da página' }, el('form', { role: 'search', onsubmit: (ev) => ev.preventDefault() }, procura.elemento), nadaAchado, achados, listaDePartes);
+  const partes = el('nav', { class: 'partes', 'aria-label': 'Partes da página' }, el('form', { role: 'search', onsubmit: (ev) => ev.preventDefault() }, procura.elemento), quantosAchados, achados, listaDePartes);
 
   // ── no meio, os campos de uma parte ou o histórico ──
   const meio = el('section', { class: 'edicao__campos', 'aria-labelledby': 'parte-titulo' }, carregando());
@@ -171,7 +172,7 @@ export function telaPagina(rota) {
 
   function atualizar() {
     vivos.forEach((v) => v.atualizar());
-    const mudados = camposMudados();
+    const mudados = new Set(rascunho.mudadas().map((chave) => CHAVES.get(chave).campo));
     for (const { grupo, quantas } of links) { const n = camposDe(grupo).filter((c) => mudados.has(c)).length; quantas.textContent = n ? mudancasNoTexto(n) : ''; }
     noAr.textContent = estado.versao ? `No ar: a versão ${estado.versao}, publicada ${quando(estado.criadaEm)}.` : 'No ar: os textos originais, do código.';
     situacao.textContent = mudados.size ? `${mudancasNoTexto(mudados.size)} ainda não ${mudados.size === 1 ? 'publicada' : 'publicadas'}` : '';

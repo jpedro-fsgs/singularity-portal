@@ -21,10 +21,10 @@ html:has(.publicacao) { scroll-padding: 96px 0 180px; } /* o campo em foco apare
 .campo__topo .alv-ui-strong { color: var(--texto); }
 .alv-campo__ajuda:empty { display: none; }
 textarea.alv-campo__entrada { min-height: 0; field-sizing: content; }
-.edicao__campos, .detalhe { container-type: inline-size; } /* a largura que conta é a da coluna, não a da tela */
 .idiomas { display: grid; gap: var(--space-4); }
-@container (min-width: 480px) { .idiomas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (min-width: 760px) { .idiomas:not(.idiomas--longos) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* pela largura da tela, e não com @container: no Safari, um texto que muda dentro de um deles encolhe a página por um instante, a rolagem pula e o clique cai fora do botão */
+@media (min-width: 540px) { .idiomas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1040px) { .edicao .idiomas:not(.idiomas--longos) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 
@@ -84,7 +84,9 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 @media (max-width: 1023px) { .orbitas--com-detalhe .orbitas__lista { display: none; } } /* uma coisa de cada vez */
 @media (min-width: 1024px) { /* o mesmo de orbitas.js */
   .orbitas--com-detalhe .orbitas__colunas { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: var(--space-6); }
-  .detalhe { position: sticky; top: var(--space-5); max-height: calc(100vh - var(--barra) - var(--space-5) * 2); overflow-y: auto; padding: 1px var(--space-3) 1px 1px; }
+  .detalhe .idiomas { grid-template-columns: minmax(0, 1fr); }
+  .orbitas__detalhe { align-self: stretch; } /* da altura da lista, para o detalhe ter por onde descer junto com a rolagem */
+  .detalhe { position: sticky; top: var(--space-5); max-height: calc(100vh - var(--barra) - var(--space-5) * 2); overflow-y: auto; margin-left: -3px; padding: 3px var(--space-3) 3px 3px; } /* 3px: o anel do foco */
 }
 
 /* ── página ── */
@@ -92,9 +94,10 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 .edicao__campos { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .partes { display: flex; flex-direction: column; gap: var(--space-4); }
 .partes__lista { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; }
-.partes__link { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; color: var(--texto-2); text-decoration: none; }
+.partes__link { --atual: inset 0 -1px var(--sinal); display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) 0; color: var(--texto-2); text-decoration: none; }
 .partes__link:hover { color: var(--texto); }
-.partes__link[aria-current] { color: var(--texto); box-shadow: inset 0 -1px var(--sinal); }
+.partes__link[aria-current] { color: var(--texto); box-shadow: var(--atual); }
+.partes__link[aria-current]:focus-visible { box-shadow: var(--foco), var(--atual); }
 .partes__link .alv-meta { color: var(--acento); }
 .partes .alv-btn--texto { padding: var(--space-1) 0; text-align: left; }
 .secao > .alv-campo { max-width: 640px; } /* os que não se traduzem */
@@ -103,9 +106,10 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 .campo__estado .alv-btn { padding: 0; }
 @media (min-width: 900px) {
   .edicao { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: start; }
-  .partes { position: sticky; top: var(--space-5); max-height: calc(100vh - var(--barra) - 140px); overflow-y: auto; padding: 1px; }
+  .partes { position: sticky; top: var(--space-5); max-height: calc(100vh - var(--barra) - 140px); overflow-y: auto; margin-inline: -3px; padding: 3px; } /* 3px: o anel do foco */
   .partes__lista { flex-direction: column; }
-  .partes__link[aria-current] { padding-left: var(--space-3); box-shadow: inset 1px 0 var(--sinal); }
+  .partes__link { --atual: inset 1px 0 var(--sinal); }
+  .partes__link[aria-current] { padding-left: var(--space-3); }
 }
 
 .projetos, .versoes { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
@@ -114,7 +118,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 .projeto summary::-webkit-details-marker { display: none; }
 .projeto summary .alv-meta { margin-left: auto; color: var(--texto-3); }
 .projeto summary::after { content: '+'; font-family: var(--font-mono); color: var(--acento); }
-.projeto[open] summary::after { content: '−'; }
+.projeto [open] summary::after { content: '−'; }
 .projeto__corpo { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) var(--space-4) var(--space-4); }
 .projeto .alv-campo__moldura { background-color: var(--superficie-baixa); }
 .marcar { display: flex; align-items: center; gap: var(--space-2); }

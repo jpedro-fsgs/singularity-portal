@@ -121,6 +121,14 @@ test('só a última mudança de cada objeto se desfaz, e uma vez só', async () 
   const desfazer = async (id) => (await pedir('POST', '/desfazer', { id }))[0];
   assert.deepEqual([await desfazer(primeira), await desfazer(segunda), await desfazer(segunda), await desfazer(outra)], [410, 200, 410, 200]);
   assert.deepEqual([await situacao('manga'), await situacao('uva')], ['guardado', 'orbita']);
+  await agir('uva', 'fixar'); await desfazer(await agir('uva', 'bloquear'));
+  assert.ok((await pedir('GET', '/orbitas/uva'))[1].item.fixado, 'o fixado volta fixado');
+});
+
+test('ficam guardados os 100 últimos desfazeres', async () => {
+  const { pedir, banco } = await subir(), ids = [];
+  for (let i = 0; i <= 100; i++) { banco.bloquear(`coisa ${i}`, 0); ids.push((await pedir('POST', `/orbitas/coisa ${i}/bloquear`))[1].desfazer); }
+  assert.deepEqual([(await pedir('POST', '/desfazer', { id: ids[0] }))[0], (await pedir('POST', '/desfazer', { id: ids[1] }))[0]], [410, 200]);
 });
 
 test('objeto fixado não vence nem sai para dar lugar, e ao soltar o prazo recomeça', async () => {
@@ -152,7 +160,10 @@ test('a resposta pronta do universo não segura um objeto vencido, com ou sem fi
   await criar('manga'); await pedir('POST', '/orbitas/manga/fixar');
   relogio.t += DIA; await criar('uva');
   assert.deepEqual(noSite(), ['manga', 'uva']);
-  relogio.t += 7 * DIA; assert.deepEqual(noSite(), ['manga']);
+  relogio.t += 7 * DIA;
+  const [, { itens, contagem }] = await pedir('GET', '/orbitas'); // nem a lista do painel, mesmo que ninguém tenha aberto o site
+  assert.deepEqual([itens.map((i) => [i.conceito, i.situacao]), contagem.orbita], [[['uva', 'guardado'], ['manga', 'orbita']], 1]);
+  assert.deepEqual(noSite(), ['manga']);
 });
 
 test('trocar os nomes muda os 4 idiomas no site, sem mexer no desenho', async () => {
