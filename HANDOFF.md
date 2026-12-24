@@ -77,7 +77,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **O LLM diz do que o pedido trata, e o servidor decide o que passa** (`ASSUNTOS`, em `server/llm/prompts.js`). Só com a opção "impróprio", ele punha espada, vampiro e beijo ali. Com nome também para os assuntos permitidos, cada um vai para o seu lugar.
 - **Sinônimos com semelhança mínima de 0,86**, medida com vetores reais: junta traduções e sinônimos, separa vizinhos como *gato* e *cachorro*.
 - **O teto se abre ao longo do dia:** um quarto à meia-noite UTC (21h em Goiânia), o resto aos poucos. Quem gastar tudo de uma vez para a criação por um tempo, e não até o dia seguinte. A frase que o visitante lê, "a cota de criação de hoje", é do dono e ficou como estava.
-- **Um bloco /48 de IPv6 vale por 8 visitantes.** Com bem menos, vizinhos da mesma operadora de celular poderiam ficar sem criar. Com bem mais, um bloco só gastaria o teto tão depressa quanto ele se abre.
+- **Um bloco /48 de IPv6 vale por 8 visitantes.** Com bem menos, vizinhos da mesma operadora de celular poderiam ficar sem criar. Com bem mais, limitar o bloco quase não adiantaria.
 - **Quem decide que o LLM parou é uma prova feita pelo servidor**, e não o erro de um visitante: um soluço não vira e-mail.
 - **A cópia do banco sai sem nada sobre visitantes**, nem a chave dos HMACs, porque vai ser guardada fora do servidor. Quem restaura perde só o que se renova sozinho: a memória dos textos e os limites da última hora.
 - **Quem pediu menos movimento ao aparelho recebe a cena completa, parada.** A nota mandava para a versão leve, onde a pessoa não criava nada e lia "abra num PC" mesmo estando num PC. A economia de dados continua mandando para a leve.
