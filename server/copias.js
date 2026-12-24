@@ -1,7 +1,8 @@
 // Cópia diária do banco, com o servidor no ar, em dados/copias/. O README diz como levar para fora e restaurar.
-// Vão os objetos, os bloqueios e os gastos. Nada sobre visitantes: nem os HMACs, nem a chave deles (o servidor cria outra).
+// Vão os objetos, os bloqueios, o que o dono publicou na página e os gastos. Nada sobre visitantes: nem os HMACs, nem
+// a chave deles (o servidor cria outra). Nem a senha do painel: uma cópia velha traria de volta uma senha já trocada.
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 const GUARDAR = 7;
@@ -14,6 +15,8 @@ export function criarCopias({ banco, caminho, agora = Date.now }) {
 
   return {
     emDia: () => existsSync(doDia()),
+    /** Quando a última cópia ficou pronta; null se ainda não há nenhuma. */
+    ultimaEm: () => { const arquivo = existsSync(pasta) && guardadas().at(-1); return arquivo ? statSync(join(pasta, arquivo)).mtimeMs : null; },
 
     /** Faz a cópia de hoje, confere e só então apaga as que passam de 7. Devolve o arquivo. */
     copiar() {
@@ -25,7 +28,7 @@ export function criarCopias({ banco, caminho, agora = Date.now }) {
         const copia = new DatabaseSync(nova);
         try {
           // secure_delete: o que sai é zerado no arquivo, não só marcado como livre
-          copia.exec("PRAGMA secure_delete = ON; DELETE FROM memoria; DELETE FROM eventos_ip; DELETE FROM ajustes WHERE nome = 'segredo';");
+          copia.exec("PRAGMA secure_delete = ON; DELETE FROM memoria; DELETE FROM eventos_ip; DELETE FROM sessoes; DELETE FROM ajustes;");
           const { integrity_check: estado } = copia.prepare('PRAGMA integrity_check').get();
           if (estado !== 'ok') throw new Error(`a cópia saiu com defeito: ${estado}`);
         } finally { copia.close(); }

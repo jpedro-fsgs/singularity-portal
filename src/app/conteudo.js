@@ -1,0 +1,45 @@
+// O conteúdo da página: os textos do código, com o que o dono mudou pelo painel por cima.
+// Cada mudança é um caminho e um valor: { "tagline.pt": "…", "contato.email": "…", "projetos": […] }.
+// O que pode mudar, e quanto cabe em cada campo, está em catalogo.js.
+import { CONTATO, LINKS_PROJETOS } from './config.js';
+import { IDIOMAS, textos } from './i18n.js';
+
+export const RASCUNHO = 'sp:rascunho'; // no localStorage: { base, mudancas } que o painel ainda não publicou
+
+/** O que está no ar. O servidor põe no HTML (server/painel/pagina.js), para a página já nascer certa. */
+export function mudancasNoAr() {
+  const meta = document.querySelector('meta[name="sp:mudancas"]');
+  return meta ? JSON.parse(meta.content) : {};
+}
+/** O que o dono ainda não publicou, deste navegador. */
+export function mudancasDoRascunho() {
+  try { return JSON.parse(localStorage.getItem(RASCUNHO))?.mudancas ?? {}; } catch { return {}; } // sem storage, ou com lixo nele
+}
+
+/** Cópia de `alvo` com `valor` no fim do caminho. Um caminho que não existe não muda nada. */
+function trocar(alvo, [nome, ...resto], valor) {
+  if (Object(alvo) !== alvo || !Object.hasOwn(alvo, nome)) return alvo;
+  const copia = Array.isArray(alvo) ? [...alvo] : { ...alvo };
+  copia[nome] = resto.length ? trocar(alvo[nome], resto, valor) : valor;
+  return copia;
+}
+
+/** Os projetos do código, no formato que o painel edita: cada um com os textos dos 4 idiomas. */
+export const projetosOriginais = () => textos('pt').projetos.map(({ slug }, i) => {
+  const emCada = (campo) => Object.fromEntries(IDIOMAS.map((idioma) => [idioma, textos(idioma).projetos[i][campo]]));
+  return { slug, link: LINKS_PROJETOS[slug] ?? '', visivel: true, titulo: emCada('titulo'), descricao: emCada('descricao'), tags: emCada('tags') };
+});
+
+/** Tudo o que a página mostra num idioma. Uma mudança null, que só existe no rascunho, vale o original. */
+export function montarConteudo(mudancas, idioma) {
+  let t = textos(idioma);
+  const contato = { ...CONTATO }, doIdioma = `.${idioma}`;
+  for (const [chave, valor] of Object.entries(mudancas)) {
+    if (valor === null) continue;
+    if (chave.startsWith('contato.')) contato[chave.slice('contato.'.length)] = valor;
+    else if (chave.endsWith(doIdioma)) t = trocar(t, chave.slice(0, -doIdioma.length).split('.'), valor);
+  }
+  const projetos = (mudancas.projetos ?? projetosOriginais()).filter((p) => p.visivel)
+    .map(({ slug, link, titulo, descricao, tags }) => ({ slug, link, titulo: titulo[idioma], descricao: descricao[idioma], tags: tags[idioma] }));
+  return { t, contato, projetos };
+}

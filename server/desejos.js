@@ -24,7 +24,7 @@ const chaveDoTexto = (t) => t.toLowerCase().replace(new RegExp(`^${BORDA}|${BORD
 
 // O que o LLM devolve também é entrada não confiável: só passam letras, números e pouca pontuação.
 export const limparConceito = (c) => String(c ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
-const limparRotulo = (r) => (typeof r === 'string' ? r.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' ’·-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim() : '');
+export const limparRotulo = (r) => (typeof r === 'string' ? r.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' ’·-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim() : '');
 
 export function lerNormalizacao(json) {
   if (RECUSAS.has(json?.status)) return { status: json.status };
@@ -106,7 +106,8 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
   }
 
   return {
-    /** @returns {Promise<{status: string, objeto?: object, pedido?: string, rotulos?: object}>} */
+    /** `ip` null é o dono, pelo painel: sem limite por visitante, mas com o teto do dia.
+     * @returns {Promise<{status: string, objeto?: object, pedido?: string, rotulos?: object}>} */
     async normalizar({ texto: bruto, idioma, ip }) {
       const texto = limparTexto(bruto);
       if (!texto) return { status: 'gibberish' };
@@ -162,10 +163,12 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
         const objetos = banco.universo(prazo());
         const corpo = JSON.stringify(objetos);
         const etag = `W/"${createHash('sha1').update(corpo).digest('base64url')}"`;
-        publicado = { corpo, etag, versao, valeAte: (objetos[0]?.criadoEm ?? Infinity) + vidaMs }; // até o mais antigo vencer
+        publicado = { corpo, etag, versao, valeAte: (banco.primeiroAVencer() ?? Infinity) + vidaMs };
       }
       return publicado;
     },
+    /** O painel mexeu nos objetos: a resposta pronta não vale mais. */
+    mudaramAsOrbitas() { publicado = null; },
 
     /** Um pedido de verdade ao LLM, do texto ao desenho, sem guardar nada. false: o teto não deixou; se o LLM falha, lança. */
     async provar() {

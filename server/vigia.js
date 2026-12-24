@@ -49,6 +49,8 @@ export function criarVigia({ desejos, limites, copias, provedor, provar, agora =
     falhou,
     /** O que precisa do dono agora: 'llm', 'teto', 'copia' ou 'erro'. Sem números, porque /api/avisos é público. */
     avisos,
+    /** Quando o LLM passou na prova pela última vez; null se ainda não passou desde que o servidor subiu. */
+    provadoEm: () => (Number.isFinite(provadoEm) ? provadoEm : null),
     /** Nunca lança: uma tarefa que quebra não impede as outras nem derruba o servidor. */
     async ronda() {
       for (const tarefa of [desejos.faxina, copiar, provarLlm, anotar]) {

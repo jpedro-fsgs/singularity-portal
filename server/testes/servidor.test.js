@@ -17,7 +17,7 @@ test.after(() => rmSync(pasta, { recursive: true, force: true }));
 
 async function subir(opcoes = {}) {
   const s = montar(opcoes);
-  const app = await criarApp({ config: s.config, desejos: s.desejos, vigia: s.vigia, dist: opcoes.dist });
+  const app = await criarApp({ ...s, dist: opcoes.dist });
   const post = (url, payload, extra = {}) => app.inject({ method: 'POST', url: `/api${url}`, payload, ...extra });
   return { ...s, app, post };
 }

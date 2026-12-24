@@ -12,6 +12,7 @@
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
     "copiar": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/copiar.js",
     "moderar": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/moderar.js",
+    "senha": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/senha.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"server/testes/*.test.js\" \"testes/llm/*.test.js\"",
     "test:navegador": "node --disable-warning=ExperimentalWarning node_modules/@playwright/test/cli.js test",
     "avaliar": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning testes/llm/avaliar.js",

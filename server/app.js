@@ -3,7 +3,9 @@ import Fastify, { LogController } from 'fastify';
 import compress from '@fastify/compress';
 import estatico from '@fastify/static';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { falhaDoLlm, IDIOMAS } from './desejos.js';
+import { rotasDoPainel } from './painel/rotas.js';
 
 // Tudo é servido daqui: nada de script, fonte ou chamada para outro domínio.
 const CSP = [
@@ -28,7 +30,7 @@ const corpoGerar = {
   properties: { pedido: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' } },
 };
 
-export async function criarApp({ config, desejos, vigia, dist, logger = false }) {
+export async function criarApp({ config, desejos, vigia, painel, dist, logger = false }) {
   const app = Fastify({
     logger,
     trustProxy: config.confiarProxy,
@@ -49,10 +51,17 @@ export async function criarApp({ config, desejos, vigia, dist, logger = false })
     return falhaDoLlm(erro) ? resposta.code(502).send({ erro: 'sem_resposta' }) : resposta.code(500).send({ erro: 'interno' });
   });
   const temSite = !!dist && existsSync(dist);
+  /** A página, com o que o dono publicou pelo painel. */
+  function entregarPagina(req, resposta) {
+    const { corpo, etag } = painel.pagina.html(join(dist, 'index.html'));
+    resposta.header('Cache-Control', 'no-cache').header('ETag', etag);
+    if (resposta.statusCode === 200 && req.headers['if-none-match'] === etag) return resposta.code(304).send();
+    return resposta.type('text/html; charset=utf-8').send(corpo);
+  }
   app.setNotFoundHandler((req, resposta) => {
     resposta.code(404);
     const visita = req.method === 'GET' && !req.url.startsWith('/api') && req.headers.accept?.includes('text/html');
-    return temSite && visita ? resposta.sendFile('index.html') : resposta.send({ erro: 'nao_encontrado' }); // endereço errado também cai no portfólio
+    return temSite && visita ? entregarPagina(req, resposta) : resposta.send({ erro: 'nao_encontrado' }); // endereço errado também cai no portfólio
   });
 
   await app.register(compress, { threshold: 1024 });
@@ -84,9 +93,16 @@ export async function criarApp({ config, desejos, vigia, dist, logger = false })
       const objeto = await desejos.gerar(req.body.pedido);
       return objeto ?? resposta.code(404).send({ erro: 'pedido_vencido' });
     });
+
+    // no npm run dev, quem entrega o HTML é o Vite, e o site busca aqui o que está publicado
+    if (!config.producao) api.get('/mudancas', async () => painel.pagina.publicas());
+
+    await api.register(rotasDoPainel(painel), { prefix: '/admin' });
   }, { prefix: '/api' });
 
   if (temSite) {
+    for (const url of ['/', '/index.html']) app.get(url, entregarPagina);
+    for (const url of ['/admin', '/admin/']) app.get(url, (_req, resposta) => resposta.sendFile('admin.html'));
     await app.register(estatico, {
       root: dist,
       cacheControl: false,

@@ -1,5 +1,6 @@
-// Links de contato. Deixe vazio o que ainda não estiver confirmado: só os preenchidos aparecem.
-// Ponto em aberto na nota: "Confirmar a lista de projetos e os links de contato".
+// O que vale enquanto o dono não muda nada pelo painel (/admin). Lá, tudo isto se edita sem mexer no código.
+
+// Links de contato. Só os preenchidos aparecem.
 export const CONTATO = {
   email: '',                                   // ex.: 'voce@dominio.com'
   github: 'https://github.com/jpedro-fsgs',
@@ -12,4 +13,11 @@ export const LINKS_PROJETOS = {
   hermes: '',
   goiasfomento: '',
   nexolab: '',
+};
+
+// Aba do navegador e prévia de link. Iguais aos do index.html, porque as redes sociais só leem o HTML.
+export const PAGINA = {
+  titulo: 'joão pedro gonçalves. · Singularity Portal',
+  previaTitulo: 'joão pedro gonçalves.',
+  previaDescricao: 'IA, ML e MLOps, do modelo ao contêiner. E um universo onde você cria alguma coisa.',
 };

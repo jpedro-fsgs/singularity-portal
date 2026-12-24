@@ -39,10 +39,29 @@ const MIGRACOES = [
    CREATE TABLE ajustes (nome TEXT PRIMARY KEY, valor TEXT NOT NULL) STRICT;`,
   // conceito bloqueado pelo dono do site (server/moderar.js): nunca entra em órbita
   'ALTER TABLE modelos ADD COLUMN bloqueado INTEGER NOT NULL DEFAULT 0;',
+  // o painel do dono (server/painel/)
+  `ALTER TABLE objetos ADD COLUMN fixado INTEGER NOT NULL DEFAULT 0; -- fica em órbita sem prazo
+   CREATE TABLE sessoes (            -- quem está dentro do painel
+     id TEXT PRIMARY KEY,            -- resumo do cookie, nunca o cookie
+     criada_em INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE paginas (            -- cada publicação dos textos, projetos e contatos; a última está no ar
+     versao INTEGER PRIMARY KEY,
+     mudancas TEXT NOT NULL,         -- {"tagline.pt": "…"}: só o que difere do código
+     criada_em INTEGER NOT NULL
+   ) STRICT;`,
 ];
+const PAGINAS_GUARDADAS = 50;
 
 const paraVetor = (blob) => new Float32Array(blob.buffer.slice(blob.byteOffset, blob.byteOffset + blob.byteLength));
 const paraBlob = (v) => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+/** Para buscar sem ligar para acento nem maiúscula. */
+const simples = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+
+const DOS_ITENS = 'FROM modelos m LEFT JOIN objetos o ON o.modelo_id = m.id';
+const COM_A_BUSCA = "(:busca = '' OR tem(m.conceito, m.rotulos, :busca))";
+const SITUACAO = "CASE WHEN m.bloqueado = 1 THEN 'bloqueado' WHEN o.id IS NULL THEN 'guardado' ELSE 'orbita' END";
+const ITEM = `SELECT m.conceito, m.rotulos, m.geometria, m.criado_em, o.criado_em AS entrou_em, o.fixado, ${SITUACAO} AS situacao ${DOS_ITENS}`;
 
 export function abrirBanco(caminho) {
   if (caminho !== ':memory:') mkdirSync(dirname(caminho), { recursive: true });
@@ -58,6 +77,8 @@ export function abrirBanco(caminho) {
   if (versao > MIGRACOES.length) throw new Error(`o banco ${caminho} é de uma versão mais nova do servidor`);
   MIGRACOES.slice(versao).forEach((sql, i) => emTransacao(() => { db.exec(sql); db.exec(`PRAGMA user_version = ${versao + i + 1}`); }));
 
+  db.function('tem', { deterministic: true }, (conceito, rotulos, busca) => Number([conceito, ...Object.values(JSON.parse(rotulos))].some((nome) => simples(nome).includes(busca))));
+
   const q = {
     segredo: db.prepare("SELECT valor FROM ajustes WHERE nome = 'segredo'"),
     gravarSegredo: db.prepare("INSERT INTO ajustes (nome, valor) VALUES ('segredo', ?)"),
@@ -69,8 +90,9 @@ export function abrirBanco(caminho) {
       FROM objetos o JOIN modelos m ON m.id = o.modelo_id ORDER BY o.criado_em, o.rowid`),
     vivoDoModelo: db.prepare('SELECT id, criado_em FROM objetos WHERE modelo_id = ? ORDER BY criado_em DESC LIMIT 1'),
     inserirObjeto: db.prepare('INSERT INTO objetos (id, modelo_id, criado_em) VALUES (?, ?, ?)'),
-    expirar: db.prepare('DELETE FROM objetos WHERE criado_em <= ?'),
-    cortarFila: db.prepare('DELETE FROM objetos WHERE rowid IN (SELECT rowid FROM objetos ORDER BY criado_em DESC, rowid DESC LIMIT -1 OFFSET ?)'),
+    expirar: db.prepare('DELETE FROM objetos WHERE criado_em <= ? AND fixado = 0'),
+    primeiroAVencer: db.prepare('SELECT MIN(criado_em) AS em FROM objetos WHERE fixado = 0'),
+    cortarFila: db.prepare('DELETE FROM objetos WHERE rowid IN (SELECT rowid FROM objetos ORDER BY fixado DESC, criado_em DESC, rowid DESC LIMIT -1 OFFSET ?)'),
     lembrar: db.prepare('SELECT status, conceito, rotulos FROM memoria WHERE chave = ? AND criado_em > ?'),
     memorizar: db.prepare('INSERT OR REPLACE INTO memoria (chave, status, conceito, rotulos, criado_em) VALUES (?, ?, ?, ?, ?)'),
     esquecer: db.prepare('DELETE FROM memoria WHERE criado_em <= ?'),
@@ -90,6 +112,31 @@ export function abrirBanco(caminho) {
     liberar: db.prepare('UPDATE modelos SET bloqueado = 0 WHERE conceito = ? AND bloqueado = 1'),
     apagarVazio: db.prepare(`DELETE FROM modelos WHERE conceito = ? AND geometria = '{"partes":[]}'`),
     apagar: db.prepare('DELETE FROM modelos WHERE conceito = ?'),
+
+    item: db.prepare(`${ITEM} WHERE m.conceito = ?`),
+    itens: db.prepare(`SELECT * FROM (${ITEM} WHERE ${COM_A_BUSCA})
+      WHERE (:situacao = '' OR situacao = :situacao OR (:situacao = 'fixado' AND fixado = 1))
+        AND (:em IS NULL OR (COALESCE(entrou_em, criado_em), conceito) < (:em, :conceito))
+      ORDER BY COALESCE(entrou_em, criado_em) DESC, conceito DESC LIMIT :limite`),
+    contagem: db.prepare(`SELECT ${SITUACAO} AS situacao, COUNT(*) AS n, COALESCE(SUM(o.fixado), 0) AS fixados ${DOS_ITENS} WHERE ${COM_A_BUSCA} GROUP BY 1`),
+    fixar: db.prepare('UPDATE objetos SET fixado = 1 WHERE modelo_id = ?'),
+    soltar: db.prepare('UPDATE objetos SET fixado = 0, criado_em = ? WHERE modelo_id = ? AND fixado = 1'),
+    renomear: db.prepare('UPDATE modelos SET rotulos = ? WHERE conceito = ?'),
+    objetosDoModelo: db.prepare('SELECT id, criado_em, fixado FROM objetos WHERE modelo_id = ?'),
+    devolverModelo: db.prepare(`INSERT INTO modelos (conceito, rotulos, geometria, vetor, vetor_modelo, origem, criado_em, bloqueado)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`),
+    devolverObjeto: db.prepare('INSERT INTO objetos (id, modelo_id, criado_em, fixado) VALUES (?, ?, ?, ?)'),
+
+    senha: db.prepare("SELECT valor FROM ajustes WHERE nome = 'senha'"),
+    trocarSenha: db.prepare("INSERT OR REPLACE INTO ajustes (nome, valor) VALUES ('senha', ?)"),
+    abrirSessao: db.prepare('INSERT INTO sessoes (id, criada_em) VALUES (?, ?)'),
+    sessao: db.prepare('SELECT 1 FROM sessoes WHERE id = ? AND criada_em > ?'),
+    fecharSessao: db.prepare('DELETE FROM sessoes WHERE id = ?'),
+    fecharSessoes: db.prepare('DELETE FROM sessoes WHERE criada_em <= ?'),
+
+    paginas: db.prepare('SELECT versao, mudancas, criada_em FROM paginas ORDER BY versao DESC LIMIT ?'),
+    publicar: db.prepare('INSERT INTO paginas (mudancas, criada_em) VALUES (?, ?) RETURNING versao'),
+    cortarPaginas: db.prepare(`DELETE FROM paginas WHERE versao <= ? - ${PAGINAS_GUARDADAS}`),
   };
 
   const copia = db.prepare('VACUUM INTO ?');
@@ -104,6 +151,13 @@ export function abrirBanco(caminho) {
     q.cortarFila.run(maxObjetos); // FIFO: sai o mais antigo
     return montarObjeto({ ...modelo, id, criado_em: agora });
   };
+  const trazerModelo = (modelo, prazo) => {
+    q.expirar.run(prazo.agora - prazo.vidaMs);
+    const vivo = q.vivoDoModelo.get(modelo.id);
+    return vivo ? { objeto: montarObjeto({ ...modelo, ...vivo }), novo: false } : { objeto: colocarEmOrbita(modelo, prazo), novo: true };
+  };
+  const montarItem = (l) => ({ conceito: l.conceito, rotulos: JSON.parse(l.rotulos), geometria: JSON.parse(l.geometria), situacao: l.situacao, fixado: l.fixado === 1, criadoEm: l.criado_em, entrouEm: l.entrou_em });
+  const montarPagina = (l) => ({ versao: l.versao, mudancas: JSON.parse(l.mudancas), criadaEm: l.criada_em });
 
   return {
     segredo: q.segredo.get().valor,
@@ -114,14 +168,10 @@ export function abrirBanco(caminho) {
       q.expirar.run(agora - vidaMs);
       return q.vivos.all().map(montarObjeto);
     },
+    /** Quando entrou em órbita o próximo objeto a vencer; null se nenhum tem prazo. */
+    primeiroAVencer: () => q.primeiroAVencer.get().em,
     /** O objeto deste modelo que já está em órbita ou, se não houver, um novo com a geometria guardada. */
-    trazerModelo(modelo, prazo) {
-      return emTransacao(() => {
-        q.expirar.run(prazo.agora - prazo.vidaMs);
-        const vivo = q.vivoDoModelo.get(modelo.id);
-        return vivo ? { objeto: montarObjeto({ ...modelo, ...vivo }), novo: false } : { objeto: colocarEmOrbita(modelo, prazo), novo: true };
-      });
-    },
+    trazerModelo: (modelo, prazo) => emTransacao(() => trazerModelo(modelo, prazo)),
 
     // ── modelos ──
     modeloPorConceito: (conceito) => q.modeloPorConceito.get(conceito) ?? null,
@@ -167,6 +217,58 @@ export function abrirBanco(caminho) {
     liberar: (conceito) => emTransacao(() => { const n = q.liberar.run(conceito).changes; q.apagarVazio.run(conceito); return n > 0; }),
     /** Apaga o modelo: quem pedir de novo recebe um recém-gerado. */
     apagar: (conceito) => q.apagar.run(conceito).changes > 0,
+
+    // ── painel: órbitas ──
+    /** Um conceito guardado, com a situação dele: 'orbita', 'guardado' ou 'bloqueado'. */
+    item(conceito, { agora, vidaMs }) {
+      q.expirar.run(agora - vidaMs);
+      const l = q.item.get(conceito);
+      return l ? montarItem(l) : null;
+    },
+    /** Do mais novo ao mais antigo, a partir do que vem depois de `antes` ({ em, conceito }). */
+    itens({ busca, situacao, antes, limite }) {
+      return q.itens.all({ busca: simples(busca), situacao, em: antes?.em ?? null, conceito: antes?.conceito ?? null, limite }).map(montarItem);
+    },
+    contagem({ busca, agora, vidaMs }) {
+      q.expirar.run(agora - vidaMs);
+      const n = { orbita: 0, guardado: 0, bloqueado: 0, fixado: 0 };
+      for (const l of q.contagem.all({ busca: simples(busca) })) { n[l.situacao] = l.n; n.fixado += l.fixados; }
+      return n;
+    },
+    tirar: (conceito) => { q.tirarDeOrbita.run(conceito); },
+    fixar: (modelo, prazo) => emTransacao(() => { trazerModelo(modelo, prazo); q.fixar.run(modelo.id); }),
+    /** Volta a ter prazo, contado de agora: senão, o que é antigo sumiria no mesmo instante. */
+    soltar: (modelo, agora) => { q.soltar.run(agora, modelo.id); },
+    renomear: (conceito, rotulos) => { q.renomear.run(JSON.stringify(rotulos), conceito); },
+    /** Tudo sobre um conceito, para poder voltar atrás. */
+    retrato(conceito) {
+      const modelo = q.modeloPorConceito.get(conceito);
+      return modelo ? { modelo, objetos: q.objetosDoModelo.all(modelo.id) } : null;
+    },
+    /** O conceito volta a ser o do retrato. O que mudou nele desde então se perde. */
+    restaurar: ({ modelo: m, objetos }) => emTransacao(() => {
+      q.apagar.run(m.conceito);
+      const { id } = q.devolverModelo.get(m.conceito, m.rotulos, m.geometria, m.vetor, m.vetor_modelo, m.origem, m.criado_em, m.bloqueado); // o id antigo já pode ser de outro
+      for (const o of objetos) q.devolverObjeto.run(o.id, id, o.criado_em, o.fixado);
+    }),
+
+    // ── painel: quem entra ──
+    /** Resumo da senha, ou null se o dono ainda não criou uma. */
+    senha: () => q.senha.get()?.valor ?? null,
+    /** Troca a senha e fecha todas as sessões. */
+    trocarSenha: (resumo) => emTransacao(() => { q.trocarSenha.run(resumo); q.fecharSessoes.run(Number.MAX_SAFE_INTEGER); }),
+    abrirSessao: (id, agora, vencidasAte) => { q.fecharSessoes.run(vencidasAte); q.abrirSessao.run(id, agora); },
+    temSessao: (id, desde) => !!q.sessao.get(id, desde),
+    fecharSessao: (id) => { q.fecharSessao.run(id); },
+
+    // ── painel: página ──
+    /** As últimas publicações, da mais nova à mais antiga. A primeira está no ar. */
+    paginas: (quantas = PAGINAS_GUARDADAS) => q.paginas.all(quantas).map(montarPagina),
+    publicar: (mudancas, agora) => emTransacao(() => {
+      const { versao } = q.publicar.get(JSON.stringify(mudancas), agora);
+      q.cortarPaginas.run(versao);
+      return versao;
+    }),
 
     faxina({ ipsAte, memoriaAte }) { q.limparIps.run(ipsAte); q.esquecer.run(memoriaAte); },
     /** Retrato completo num arquivo novo, com o servidor no ar (ver copias.js). */

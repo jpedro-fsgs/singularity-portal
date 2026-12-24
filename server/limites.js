@@ -9,9 +9,10 @@ const APERTO = DE_SAIDA / 2; // sobrando menos que esta parte do teto, cada visi
 
 /**
  * Onde contar cada visitante. Em IPv4, no endereço. Em IPv6, na rede da casa (/64) e no bloco em volta (/48):
- * trocar de rede dentro do próprio bloco é de graça, e cada bloco tem 65.536 delas.
+ * trocar de rede dentro do próprio bloco é de graça, e cada bloco tem 65.536 delas. null (o dono, pelo painel): em lugar nenhum.
  */
 export function redesDoIp(ip) {
+  if (ip === null) return [];
   const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
   if (v4) return [v4[1]];
   if (!isIPv6(ip)) return [ip];
@@ -79,6 +80,8 @@ export function criarLimites({ banco, limites, agora = Date.now }) {
       };
     },
     gastoHoje: () => banco.gastoDoDia(dia()),
+    /** Quanto do teto já se abriu hoje. */
+    liberado,
     faxina: (memoriaMs) => banco.faxina({ ipsAte: agora() - HORA, memoriaAte: agora() - memoriaMs }),
   };
 }

@@ -1,0 +1,241 @@
+// O que o dono pode mudar na página: cada campo, como se chama, onde aparece e quanto cabe nele.
+// O painel usa para montar os formulários, e o servidor, para conferir antes de publicar. A página não carrega este módulo.
+import { CONTATO, PAGINA } from './config.js';
+import { projetosOriginais } from './conteudo.js';
+import { IDIOMAS, textos } from './i18n.js';
+
+// ── campos ───────────────────────────────────────────────────────────────
+/** Um texto nos 4 idiomas. `id` é o caminho dele em textos(). */
+const texto = (id, rotulo, max, ajuda) => ({ id, tipo: 'texto', rotulo, max, ajuda, traduz: true });
+/** Várias linhas nos 4 idiomas: parágrafos ou etiquetas. `max` vale para cada uma. */
+const lista = (id, tipo, rotulo, max, itens, ajuda) => ({ id, tipo, rotulo, max, itens, ajuda, traduz: true });
+/** O mesmo em qualquer idioma. */
+const unico = (id, tipo, rotulo, max, ajuda) => ({ id, tipo, rotulo, max, ajuda, traduz: false });
+
+const PERGUNTAS = ['qualia', 'experiência subjetiva', 'sonho', 'Navio de Teseu', 'monte de areia', 'morcego', 'Quarto Chinês', 'Berkeley', 'alavanca', 'Russell'];
+
+export const GRUPOS = [
+  { id: 'contato', titulo: 'Contato', secoes: [
+    { titulo: 'Endereços', ajuda: 'Só os preenchidos viram botão. O primeiro deles é o botão principal.', campos: [
+      unico('contato.email', 'email', 'E-mail', 100),
+      unico('contato.github', 'link', 'GitHub', 200),
+      unico('contato.linkedin', 'link', 'LinkedIn', 200),
+    ] },
+    { titulo: 'Textos', campos: [
+      texto('secoes.contato', 'Título da seção', 30),
+      texto('contatoTexto', 'Convite', 200, 'Entre o título e os botões.'),
+      texto('botaoContato', 'Botão que traz até aqui', 30, 'Aparece com cada resposta do “Que haja…”.'),
+    ] },
+  ] },
+  { id: 'projetos', titulo: 'Projetos', secoes: [
+    { campos: [
+      texto('secoes.projetos', 'Título da seção', 30),
+      { id: 'projetos', tipo: 'projetos', rotulo: 'Cartões', traduz: false },
+    ] },
+  ] },
+  { id: 'sobre', titulo: 'Sobre e stack', secoes: [
+    { titulo: 'Sobre', campos: [
+      texto('secoes.sobre', 'Título da seção', 30),
+      lista('sobre', 'paragrafos', 'Parágrafos', 400, 8, 'Uma linha em branco separa um do outro.'),
+    ] },
+    { titulo: 'Stack', campos: [
+      texto('secoes.stack', 'Título da seção', 30),
+      lista('stack', 'etiquetas', 'Tecnologias', 40, 20, 'Separe com vírgulas.'),
+    ] },
+  ] },
+  { id: 'abertura', titulo: 'Primeira tela', secoes: [
+    { campos: [
+      texto('saudacao', 'Saudação', 20, 'Vem antes de “João Pedro”.'),
+      texto('tagline', 'Apresentação', 160, 'Abaixo do nome.'),
+      texto('rolar', 'Convite para rolar', 40, 'No canto de baixo. A seta entra sozinha.'),
+      texto('emOrbita', 'Aviso para quem já criou', 30, 'O nome do objeto vem depois: “em órbita · melancia”.'),
+    ] },
+    { titulo: 'Quando o 3D não abre', campos: [
+      texto('carregarMesmoAssim', 'Botão que insiste no 3D', 40, 'Se mudar, mude também a resposta “economia de dados”, que cita este nome.'),
+      texto('carregando', 'O mesmo botão, carregando', 40),
+      texto('sem3d', 'Aviso de que não abriu', 160),
+    ] },
+  ] },
+  { id: 'criar', titulo: 'Que haja…', secoes: [
+    { campos: [
+      texto('campo', 'Começo da frase', 30, 'O título do campo. As reticências entram sozinhas.'),
+      texto('placeholder', 'Exemplo dentro do campo', 40),
+      texto('campoAjuda', 'Ajuda abaixo do campo', 100),
+      texto('criar', 'Botão de criar', 24),
+      texto('criando', 'O mesmo botão, esperando', 24),
+      texto('dispensar', 'Botão de deixar para lá', 24),
+      texto('erroVazio', 'Aviso de campo vazio', 120),
+      texto('erroFalha', 'Aviso de falha', 120, 'Quando o LLM ou o servidor não responde.'),
+    ] },
+  ] },
+  { id: 'respostas', titulo: 'Respostas', secoes: [
+    { titulo: 'Depois do pedido', ajuda: 'Tomam o lugar do campo.', campos: [
+      texto('propaganda.criadoA', 'Criou', 260, 'Uma das duas, por sorteio.'),
+      texto('propaganda.criadoB', 'Criou, a outra', 260),
+      texto('propaganda.cache', 'Pediu o que já existia', 260),
+      texto('propaganda.meta', 'Pediu o que não é objeto', 260, 'Um emprego, por exemplo.'),
+      texto('propaganda.gibberish', 'Pediu algo sem sentido', 260),
+      texto('propaganda.obsceno', 'Pediu algo impróprio ou bloqueado', 260),
+      texto('propaganda.dismiss', 'Deixou para lá', 260),
+      texto('propaganda.limite_ip', 'Passou do limite por hora', 260),
+      texto('propaganda.teto_diario', 'O teto do dia acabou', 260),
+    ] },
+    { titulo: 'Na versão leve', ajuda: 'Ela não cria objetos: mostra uma destas frases, conforme o motivo.', campos: [
+      texto('propaganda.leve', 'Celular lento', 260),
+      texto('propaganda.levePc', 'Computador lento', 260),
+      texto('propaganda.leveSem3d', 'Navegador sem 3D', 260),
+      texto('propaganda.leveDados', 'Economia de dados', 260, 'Cita o botão que insiste no 3D.'),
+    ] },
+  ] },
+  { id: 'captcha', titulo: 'CAPTCHA', secoes: [
+    { campos: [
+      texto('captchaTitulo', 'Título', 60),
+      texto('verificar', 'Botão de responder', 24),
+    ] },
+    ...PERGUNTAS.map((nome, i) => ({ titulo: `Pergunta ${i + 1}: ${nome}`, campos: [
+      texto(`captcha.${i}.pergunta`, 'Pergunta', 160),
+      ...({
+        2: [0, 1, 2].map((n) => texto(`captcha.2.opcoes.${n}`, `Opção ${n + 1}`, 60)),
+        4: [texto('graosRotulo', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],
+        5: [texto('morcegoRotulo', 'Nome do campo', 40), texto('morcegoPlaceholder', 'Exemplo dentro do campo', 40)],
+        7: [texto('sim', 'Opção 1', 20), texto('nao', 'Opção 2', 20)],
+        8: [texto('puxar', 'Botão', 30), texto('alavancaPuxada', 'Botão, depois do clique', 30), texto('seuObjeto', 'Legenda sem nome', 30, 'No lugar do nome do objeto, se ele faltar.')],
+        9: [texto('agoraMenos', 'Data da última foto', 20)],
+      }[i] ?? []),
+      texto(`captcha.${i}.comentario`, 'Comentário', 160, 'Depois de qualquer resposta.'),
+    ] })),
+    { titulo: 'Enquanto o desenho não chega', ajuda: 'As frases se revezam.', campos: [0, 1, 2, 3, 4].map((n) => texto(`espera.${n}`, `Frase ${n + 1}`, 50)) },
+  ] },
+  { id: 'barra', titulo: 'Barra', secoes: [
+    { titulo: 'Janelas', campos: ['Primeira tela', 'Que haja…', 'Projetos', 'Sobre', 'Contato'].map((nome, i) => texto(`nav.${i}`, nome, 20)) },
+    { titulo: 'Controles', campos: [
+      texto('tema.noite', 'Tema escuro', 30),
+      texto('tema.dia', 'Tema claro', 30),
+      texto('movimento.ligado', 'Movimento ligado', 30),
+      texto('movimento.pausado', 'Movimento parado', 30),
+      texto('local', 'Lugar', 60, 'Some nas telas estreitas.'),
+    ] },
+    { titulo: 'Para teclado e leitor de tela', campos: [
+      texto('pular', 'Atalho para o portfólio', 40, 'Surge no topo com a tecla Tab.'),
+      texto('secoesRotulo', 'Nome da barra', 40),
+      texto('cenaRotulo', 'Descrição da cena', 160),
+      texto('leveRotulo', 'Descrição do vídeo da versão leve', 160),
+    ] },
+  ] },
+  { id: 'busca', titulo: 'Busca e prévia', secoes: [
+    { titulo: 'No Google e na aba do navegador', campos: [
+      unico('pagina.titulo', 'texto', 'Título', 70),
+      texto('descricaoPagina', 'Descrição', 200, 'Os buscadores costumam ler a versão em português.'),
+    ] },
+    { titulo: 'No link colado numa conversa', ajuda: 'WhatsApp, LinkedIn e outras redes guardam a prévia por alguns dias.', campos: [
+      unico('pagina.previaTitulo', 'texto', 'Título', 70),
+      unico('pagina.previaDescricao', 'texto', 'Descrição', 160),
+    ] },
+  ] },
+];
+
+export const PROJETO = { titulo: 60, descricao: 260, etiqueta: 30, etiquetas: 6, projetos: 12 };
+
+/** chave → { campo, idioma }. Um campo que se traduz tem uma chave por idioma: "tagline.pt". */
+export const CHAVES = new Map(GRUPOS.flatMap((g) => g.secoes).flatMap((s) => s.campos)
+  .flatMap((campo) => (campo.traduz ? IDIOMAS.map((idioma) => [`${campo.id}.${idioma}`, { campo, idioma }]) : [[campo.id, { campo, idioma: null }]])));
+
+/** O que está no código, para onde "voltar ao original" leva. */
+export function original(chave) {
+  if (chave === 'projetos') return projetosOriginais();
+  const { campo, idioma } = CHAVES.get(chave);
+  const raiz = idioma ? textos(idioma) : { contato: CONTATO, pagina: PAGINA };
+  return campo.id.split('.').reduce((o, nome) => o[nome], raiz);
+}
+export const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// ── conferência ──────────────────────────────────────────────────────────
+// Cada leitor devolve { valor } já limpo ou { erros }, por lugar dentro do campo ('' é o campo todo).
+const falha = (mensagem) => ({ erros: { '': mensagem } });
+const umaLinha = (t) => (typeof t === 'string' ? t : '').normalize('NFC').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+
+function lerTexto(bruto, max) {
+  const t = umaLinha(bruto), sobra = [...t].length - max;
+  if (!t) return falha('Falta escrever.');
+  return sobra > 0 ? falha(`Não cabe: tire ${sobra} ${sobra === 1 ? 'letra' : 'letras'}.`) : { valor: t };
+}
+
+function lerLista(bruto, max, itens, nome) {
+  const valor = [...new Set((Array.isArray(bruto) ? bruto : []).map(umaLinha).filter(Boolean))];
+  if (!valor.length) return falha('Falta escrever.');
+  if (valor.length > itens) return falha(`Cabem até ${itens} ${nome}: tire ${valor.length - itens}.`);
+  const longo = valor.find((t) => [...t].length > max);
+  return longo ? falha(`“${[...longo].slice(0, 24).join('')}…” não cabe: use até ${max} letras.`) : { valor };
+}
+
+function lerEmail(bruto, max) {
+  const t = umaLinha(bruto).replace(/^mailto:/i, '');
+  if (!t) return { valor: '' };
+  return t.length <= max && /^[^\s@<>"?&,;]+@[^\s@<>"?&,;]+\.[^\s@<>"?&,;.]+$/.test(t) ? { valor: t } : falha('Escreva um e-mail só, como voce@exemplo.com.');
+}
+
+const DOMINIOS = { 'contato.github': 'github.com', 'contato.linkedin': 'linkedin.com' };
+function lerLink(bruto, max, dominio) {
+  const t = umaLinha(bruto);
+  if (!t) return { valor: '' };
+  const endereco = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`;
+  const url = URL.canParse(endereco) ? new URL(endereco) : null;
+  if (url?.protocol !== 'https:' || !/\.[a-z0-9-]+$/i.test(url.hostname) || url.username || url.href.length > max) return falha('Escreva um endereço que comece com https://.');
+  if (dominio && url.hostname !== dominio && !url.hostname.endsWith(`.${dominio}`)) return falha(`Este botão leva ao ${dominio}: o endereço precisa ser de lá.`);
+  return { valor: url.href };
+}
+
+function lerProjetos(bruto) {
+  const erros = {}, valor = [], slugs = new Set();
+  const ler = (onde, r) => { for (const [dentro, e] of Object.entries(r.erros ?? {})) erros[dentro ? `${onde}.${dentro}` : onde] = e; return r.valor; };
+  const lidos = Array.isArray(bruto) ? bruto : [];
+  if (lidos.length > PROJETO.projetos) return falha(`Cabem até ${PROJETO.projetos} projetos.`);
+  lidos.forEach((p, i) => {
+    const emCada = (nome, leitor) => Object.fromEntries(IDIOMAS.map((idioma) => [idioma, ler(`${i}.${nome}.${idioma}`, leitor(p?.[nome]?.[idioma]))]));
+    const slug = umaLinha(p?.slug);
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) erros[`${i}.slug`] = 'Use só letras minúsculas sem acento, números e traços.';
+    else if (slugs.has(slug)) erros[`${i}.slug`] = 'Outro projeto já usa este nome.';
+    slugs.add(slug);
+    valor.push({
+      slug,
+      link: ler(`${i}.link`, lerLink(p?.link, 300)),
+      visivel: p?.visivel !== false,
+      titulo: emCada('titulo', (t) => lerTexto(t, PROJETO.titulo)),
+      descricao: emCada('descricao', (t) => lerTexto(t, PROJETO.descricao)),
+      tags: emCada('tags', (t) => lerLista(t, PROJETO.etiqueta, PROJETO.etiquetas, 'etiquetas')),
+    });
+  });
+  if (!valor.some((p) => p.visivel)) return falha('Deixe ao menos um projeto à mostra: a barra do site tem uma janela só para eles.');
+  return Object.keys(erros).length ? { erros } : { valor };
+}
+
+/** Lê um valor vindo do formulário: { valor } já limpo, ou { erros } com a mensagem de cada lugar. */
+export function conferir(chave, bruto) {
+  const { campo } = CHAVES.get(chave) ?? {};
+  switch (campo?.tipo) {
+    case 'texto': return lerTexto(bruto, campo.max);
+    case 'paragrafos': return lerLista(bruto, campo.max, campo.itens, 'parágrafos');
+    case 'etiquetas': return lerLista(bruto, campo.max, campo.itens, 'etiquetas');
+    case 'email': return lerEmail(bruto, campo.max);
+    case 'link': return lerLink(bruto, campo.max, DOMINIOS[chave]);
+    case 'projetos': return lerProjetos(bruto);
+  }
+  return falha('Este campo não existe.');
+}
+
+/**
+ * O que está no ar com as mudanças por cima. Uma mudança null volta ao original.
+ * Só fica guardado o que difere do código, para um texto que ninguém mudou acompanhar as versões novas dele.
+ */
+export function juntar(noAr, mudancas) {
+  const junto = { ...noAr }, erros = {};
+  for (const [chave, bruto] of Object.entries(mudancas)) {
+    const lido = bruto === null && CHAVES.has(chave) ? { valor: original(chave) } : conferir(chave, bruto);
+    if (lido.erros) { erros[chave] = lido.erros; continue; }
+    if (igual(lido.valor, original(chave))) delete junto[chave]; else junto[chave] = lido.valor;
+  }
+  return { junto, erros: Object.keys(erros).length ? erros : null };
+}
+
+/** O que foi gravado por uma versão antiga do código e hoje não existe mais, ou não cabe, fica de fora. */
+export const limpar = (mudancas) => Object.fromEntries(Object.entries(mudancas).filter(([chave, valor]) => !conferir(chave, valor).erros));

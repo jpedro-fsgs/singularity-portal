@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -24,7 +25,7 @@ async function subir({ nome = 'x', ...opcoes } = {}) {
   const relogio = {}, copias = criarCopias({ banco, caminho, agora: () => relogio.agora() });
   const s = montar({ copias, ...opcoes, banco, provedor });
   relogio.agora = () => s.relogio.t;
-  const app = await criarApp({ config: s.config, desejos: s.desejos, vigia: s.vigia });
+  const app = await criarApp(s);
   const avisos = async () => { const r = await app.inject('/api/avisos'); return [r.statusCode, ...r.json().avisos]; };
   const visitar = async (texto) => (await app.inject({ method: 'POST', url: '/api/normalizar', payload: { texto, idioma: 'pt' } })).statusCode;
   return { ...s, app, copias, caminho, pasta, falha, avisos, visitar, copiadas: () => readdirSync(pasta) };
@@ -123,13 +124,15 @@ test('uma cópia por dia, com o site no ar, e ficam as 7 últimas', async () => 
   s.banco.copiarPara = (destino) => { feitas++; certo(destino); };
   for (let i = 0; i < 10 * 96; i++) { await s.vigia.ronda(); s.relogio.t += HORA / 4; } // dez dias, de 15 em 15 minutos, desde o meio-dia do dia 23
   assert.equal(feitas, 11, 'uma para cada data, do dia 23 ao dia 2');
+  assert.equal(s.copias.ultimaEm(), statSync(join(s.pasta, 'portal-2027-01-02.db')).mtimeMs);
   assert.deepEqual(s.copiadas().sort(), ['27', '28', '29', '30', '31'].map((d) => `portal-2026-12-${d}.db`).concat('portal-2027-01-01.db', 'portal-2027-01-02.db', 'portal-de-teste-2020-01-01.db'));
   s.banco.fechar();
 });
 
-test('perdeu o banco: a cópia traz os objetos e os bloqueios de volta, e o site segue criando', async () => {
+test('perdeu o banco: a cópia traz os objetos, os bloqueios e a página de volta, e o site segue criando', async () => {
   const s = await subir({ nome: 'perda', env: { CRIACOES_POR_HORA: '9' } });
   await s.criar('melancia'); await s.criar('foguete'); s.banco.bloquear('fulano', 1);
+  s.painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'Outra apresentação.' } });
   const antes = s.vivos(), copia = s.copias.copiar();
   await s.criar('depois da cópia');
   s.banco.fechar();
@@ -137,6 +140,8 @@ test('perdeu o banco: a cópia traz os objetos e os bloqueios de volta, e o site
   const novo = join(raiz, 'outro servidor', 'portal.db'); mkdirSync(dirname(novo)); copyFileSync(copia, novo);
   const r = montar({ banco: abrirBanco(novo) });
   assert.deepEqual(r.vivos(), antes);
+  assert.deepEqual(r.painel.pagina.publicas(), { 'tagline.pt': 'Outra apresentação.' });
+  assert.equal(r.painel.acesso.temSenha(), false, 'uma cópia velha traria de volta uma senha já trocada');
   assert.deepEqual(await r.criar('fulano'), { status: 'obsceno' });
   assert.equal((await r.criar('melancia')).status, 'cache');
   assert.equal((await r.criar('um gato')).status, 'ok');
@@ -144,15 +149,16 @@ test('perdeu o banco: a cópia traz os objetos e os bloqueios de volta, e o site
   r.banco.fechar();
 });
 
-test('a cópia não leva nada sobre visitantes, nem a chave que protege os endereços', async () => {
+test('a cópia não leva nada sobre visitantes, nem a chave que protege os endereços, nem quem entra no painel', async () => {
   const s = await subir({ nome: 'privada' });
   await s.criar('melancia', '203.0.113.7'); await s.criar('foguete', '2001:db8:1:2::3');
-  const marcas = [s.banco.segredo, s.limites.anonimo('203.0.113.7'), s.limites.anonimo('2001:db8:1:2::/64'), s.limites.anonimo('2001:db8:1::/48'), s.limites.anonimo('v1\npt\nmelancia')];
+  const sessao = createHash('sha256').update(s.painel.acesso.entrar(s.painel.acesso.trocarSenha())).digest('base64url');
+  const marcas = [s.banco.senha(), sessao, s.banco.segredo, s.limites.anonimo('203.0.113.7'), s.limites.anonimo('2001:db8:1:2::/64'), s.limites.anonimo('2001:db8:1::/48'), s.limites.anonimo('v1\npt\nmelancia')];
   const tem = (arquivo) => { const bytes = readFileSync(arquivo); return marcas.map((m) => bytes.includes(m)); };
   const copia = s.copias.copiar();
   s.banco.fechar(); // junta o -wal no arquivo principal
-  assert.deepEqual(tem(s.caminho), [true, true, true, true, true], 'o banco no ar tem todas');
-  assert.deepEqual(tem(copia), [false, false, false, false, false]);
+  assert.deepEqual(tem(s.caminho), marcas.map(() => true), 'o banco no ar tem todas');
+  assert.deepEqual(tem(copia), marcas.map(() => false));
 });
 
 test('cópia que falha avisa, não apaga as boas e se resolve na ronda seguinte', async () => {
