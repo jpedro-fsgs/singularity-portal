@@ -54,12 +54,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -t singularity-portal .
-      - name: Sobe com o provedor simulado e confere a API e o site
+      - run: printf 'PROVEDOR=simulado\nATRASO_SIMULADO_MS=0\n' > .env
+      - run: docker compose up -d --build --wait
+      - name: Confere a API, os avisos e o site
         run: |
-          docker run -d --name portal --read-only --tmpfs /tmp -p 127.0.0.1:3000:3000 -e PROVEDOR=simulado singularity-portal
-          curl --retry 20 --retry-delay 1 --retry-all-errors -sf http://127.0.0.1:3000/api/saude
+          curl -sf http://127.0.0.1:3000/api/avisos
           curl -sf http://127.0.0.1:3000/ | grep -q '<div class="fundo" id="cena">'
           curl -sf -X POST http://127.0.0.1:3000/api/normalizar -H 'Content-Type: application/json' -d '{"texto":"uma melancia","idioma":"pt"}' | grep -q '"status":"ok"'
+      - name: Perde o banco e volta pela cópia, com os comandos do README
+        run: |
+          docker compose exec -T portal node server/copiar.js
+          docker compose cp portal:/app/dados/copias .
+          docker compose down -v
+          docker compose run --rm -T portal sh -c 'rm -f dados/portal.db* && cat > dados/portal.db' < "$(ls copias/portal-*.db | tail -1)"
+          docker compose up -d --wait
+          curl -sf http://127.0.0.1:3000/api/universo | grep -q '"conceito":"watermelon"'
       - if: failure()
-        run: docker logs portal
+        run: docker compose logs
+
+  dependencias:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm audit --omit=dev # o que roda no servidor: nenhuma falha conhecida
+      - run: npm audit --audit-level=high # o resto, da montagem e dos testes: nenhuma grave
