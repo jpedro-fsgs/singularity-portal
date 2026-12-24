@@ -1,16 +1,12 @@
 /* Singularity Portal — layout da página. Só tokens e componentes do Alvorada; nada de cor solta. */
 
-html { --barra: 40px; /* altura de .alv-barra */ scroll-behavior: smooth; scroll-padding-bottom: var(--barra); }
+html { scroll-behavior: smooth; }
 body { min-height: 100vh; overflow-x: hidden; }
-[hidden] { display: none !important; } /* as classes do Alvorada definem display e venceriam o atributo */
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 .logo-noite { display: block; } .logo-dia { display: none; }
 [data-theme="dia"] .logo-noite { display: none; } [data-theme="dia"] .logo-dia { display: block; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .logo-noite { display: none; } :root:not([data-theme]) .logo-dia { display: block; } }
-
-.pular { position: fixed; top: var(--space-2); left: var(--space-2); z-index: 50; background-color: var(--fundo); transform: translateY(-200%); }
-.pular:focus-visible { transform: none; }
 
 /* ── fundo: cena 3D fixa atrás de tudo, até onde a barra começa ─────────
    Se o canvas passar por baixo da barra opaca, o Chromium recorta também uma faixa igual no topo. */
@@ -86,10 +82,7 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .contato__links { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-top: var(--space-2); }
 .rodape { display: flex; align-items: center; gap: var(--space-3); color: var(--texto-3); padding-top: var(--space-5); border-top: 1px solid var(--linha); }
 
-/* ── barra de status fixa no pé, como no tmux ─────────────────────── */
-.barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
-.barra__controle { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-/* com os dois controles, falta espaço antes do celular: a localização some e a barra rola */
+/* ── barra: com os dois controles, falta espaço antes do celular. A localização some e a barra rola ── */
 @media (max-width: 1060px) {
   .barra { overflow-x: auto; scrollbar-width: none; }
   .barra .alv-barra__local { display: none; }

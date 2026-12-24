@@ -1,0 +1,2 @@
+.previa { position: fixed; top: 0; left: 0; right: 0; z-index: 20; border-top: 0; border-bottom: 1px solid var(--linha); overflow-x: auto; scrollbar-width: none; }
+.previa__aviso { color: var(--texto); }

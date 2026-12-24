@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>painel · Singularity Portal</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="/src/alvorada/assets/favicon.svg" type="image/svg+xml">
+<script src="/tema.js"></script>
+<script type="module" src="/src/admin/main.js"></script>
+</head>
+<body class="alv-app">
+<button class="pular alv-btn alv-btn--texto" id="pular" type="button" hidden>Pular para o conteúdo</button>
+<nav class="alv-barra barra" id="barra" aria-label="Painel" hidden>
+  <a class="alv-barra__chip" href="/" aria-label="jp, ir para o site">[jp]</a>
+  <a class="alv-barra__janela" href="#/">0:visão-geral</a>
+  <a class="alv-barra__janela" href="#/orbitas">1:órbitas</a>
+  <a class="alv-barra__janela" href="#/pagina">2:página</a>
+  <button class="alv-barra__janela barra__controle" id="tema" type="button"></button>
+  <button class="alv-barra__janela barra__controle" id="sair" type="button">sair</button>
+</nav>
+<main class="painel" id="conteudo"></main>
+<p class="alv-sr-only" id="aviso" role="status"></p>
+</body>
+</html>

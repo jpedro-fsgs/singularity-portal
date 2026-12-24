@@ -1,28 +1,31 @@
 // Singularity Portal — ponto de entrada.
-import '@fontsource/funnel-display/700.css';
-import '@fontsource/funnel-display/800.css';
-import '@fontsource/geist-sans/400.css';
-import '@fontsource/geist-sans/500.css';
-import '@fontsource/geist-sans/600.css';
-import '@fontsource/geist-mono/300.css';
-import '@fontsource/geist-mono/400.css';
-import '@fontsource/geist-mono/600.css';
-import './alvorada/css/alvorada.css';
+import './app/base.js';
 import './app/estilo.css';
 
-import { observarBordas, temaAtual, definirTema } from './alvorada/js/alvorada.js';
-import { detectarIdioma, textos } from './app/i18n.js';
+import { observarBordas } from './alvorada/js/alvorada.js';
+import { detectarIdioma } from './app/i18n.js';
+import { montarConteudo, mudancasDoRascunho, mudancasNoAr } from './app/conteudo.js';
+import { el } from './app/dom.js';
+import { ligarTema } from './app/tema.js';
 import { glitch } from './app/glitch.js';
 import { LIMIARES, decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
 import { api } from './app/api.js';
 import { lerSessao, gravarSessao, limparSessao } from './app/sessao.js';
 import { abrirCaptcha } from './app/captcha.js';
 import { criarLeve } from './app/leve.js';
-import { CONTATO, LINKS_PROJETOS } from './app/config.js';
 
 const $ = (s) => document.querySelector(s);
 const idioma = detectarIdioma();
-const t = textos(idioma);
+
+// ── conteúdo: o do código, com o que o dono publicou por cima ────────────
+let mudancas = mudancasNoAr();
+if (import.meta.env.DEV) mudancas = await fetch('/api/mudancas').then((r) => r.json()).catch(() => ({})); // o Vite não põe no HTML
+if (new URLSearchParams(location.search).has('previa')) { // o dono confere antes de publicar (ver src/admin/)
+  mudancas = { ...mudancas, ...mudancasDoRascunho() };
+  import('./admin/previa.js').then((m) => m.avisar(idioma));
+}
+const { t, contato, projetos } = montarConteudo(mudancas, idioma);
+if (mudancas['pagina.titulo']) document.title = mudancas['pagina.titulo'];
 let modo = 'completa'; // ou 'leve'
 let cena = null;       // só na versão completa
 let leve = null;       // só na versão leve
@@ -40,17 +43,9 @@ $('meta[name="description"]').content = t.descricaoPagina;
 $('#desejo').placeholder = t.placeholder;
 document.querySelectorAll('[data-janela]').forEach((a) => { const i = Number(a.dataset.janela); a.textContent = `${i}:${t.nav[i]}`; });
 
-function el(tag, attrs = {}, ...filhos) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) { if (v == null) continue; if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); }
-  e.append(...filhos.filter((f) => f != null));
-  return e;
-}
-
 // 3ª tela: projetos, sobre, stack, contato
-t.projetos.forEach((p, i) => {
-  const link = LINKS_PROJETOS[p.slug];
-  const card = el(link ? 'a' : 'article', { class: 'alv-card alv-borda', href: link || null, target: link ? '_blank' : null, rel: link ? 'noopener' : null },
+projetos.forEach((p, i) => {
+  const card = el(p.link ? 'a' : 'article', { class: 'alv-card alv-borda', href: p.link || null, target: p.link ? '_blank' : null, rel: p.link ? 'noopener' : null },
     el('div', { class: 'alv-card__cabecalho' }, el('span', { text: `~/projetos/${p.slug}` }), el('span', { text: 'zsh' })),
     el('div', { class: 'alv-card__corpo' },
       el('h3', { class: 'alv-card__titulo' }, el('span', { class: 'alv-card__indice', text: `[${i + 1}]` }), p.titulo),
@@ -62,9 +57,9 @@ t.sobre.forEach((txt) => $('#sobre-paragrafos').append(el('p', { class: 'alv-bod
 t.stack.forEach((s) => $('#lista-stack').append(el('span', { class: 'alv-tag', text: s })));
 {
   const links = [
-    CONTATO.email && { href: `mailto:${CONTATO.email}`, rotulo: 'email.sh' },
-    CONTATO.github && { href: CONTATO.github, rotulo: 'github.sh ↗', externo: true },
-    CONTATO.linkedin && { href: CONTATO.linkedin, rotulo: 'linkedin.sh ↗', externo: true },
+    contato.email && { href: `mailto:${contato.email}`, rotulo: 'email.sh' },
+    contato.github && { href: contato.github, rotulo: 'github.sh ↗', externo: true },
+    contato.linkedin && { href: contato.linkedin, rotulo: 'linkedin.sh ↗', externo: true },
   ].filter(Boolean);
   links.forEach((l, i) => {
     const a = el('a', { class: i === 0 ? 'alv-btn alv-btn--primario' : 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': i === 0 ? null : 'acao', href: l.href, target: l.externo ? '_blank' : null, rel: l.externo ? 'noopener' : null, text: l.rotulo });
@@ -75,16 +70,7 @@ t.stack.forEach((s) => $('#lista-stack').append(el('span', { class: 'alv-tag', t
 observarBordas();
 
 // ── tema ─────────────────────────────────────────────────────────────────
-const botaoTema = $('#tema');
-const rotularTema = () => { botaoTema.textContent = t.tema[temaAtual()]; leve?.atualizar(); };
-botaoTema.addEventListener('click', () => {
-  const novo = temaAtual() === 'noite' ? 'dia' : 'noite';
-  definirTema(novo);
-  try { localStorage.setItem('sp:tema', novo); } catch { /* segue sem lembrar */ }
-  rotularTema();
-});
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', rotularTema);
-rotularTema();
+ligarTema($('#tema'), t.tema, () => leve?.atualizar());
 
 // ── movimento: quem quiser pausa as órbitas (ou o vídeo da versão leve) ──
 const botaoMovimento = $('#movimento');

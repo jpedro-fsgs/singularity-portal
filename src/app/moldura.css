@@ -1,0 +1,11 @@
+/* O que o site e o painel têm em comum: a barra no pé, o atalho para pular e o atributo hidden. */
+
+html { --barra: 40px; /* altura de .alv-barra */ scroll-padding-bottom: var(--barra); }
+[hidden] { display: none !important; } /* as classes do Alvorada definem display e venceriam o atributo */
+
+.pular { position: fixed; top: var(--space-2); left: var(--space-2); z-index: 50; background-color: var(--fundo); transform: translateY(-200%); }
+.pular:focus-visible { transform: none; }
+
+/* ── barra de status fixa no pé, como no tmux ─────────────────────── */
+.barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
+.barra__controle { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }

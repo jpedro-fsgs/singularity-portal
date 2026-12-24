@@ -61,6 +61,14 @@ jobs:
           curl -sf http://127.0.0.1:3000/api/avisos
           curl -sf http://127.0.0.1:3000/ | grep -q '<div class="fundo" id="cena">'
           curl -sf -X POST http://127.0.0.1:3000/api/normalizar -H 'Content-Type: application/json' -d '{"texto":"uma melancia","idioma":"pt"}' | grep -q '"status":"ok"'
+      - name: Cria a senha do painel, entra e publica um texto
+        run: |
+          senha=$(docker compose exec -T portal node server/senha.js | grep -oE '([0-9a-z]{4}-){4}[0-9a-z]{4}')
+          painel() { curl -sf -b biscoitos -c biscoitos -H 'Content-Type: application/json' "http://127.0.0.1:3000/api/admin/$1" "${@:2}"; }
+          painel sessao -d "{\"senha\":\"$senha\"}"
+          painel pagina -X PUT -d '{"base":0,"mudancas":{"tagline.pt":"Publicado pelo painel"}}' | grep -q '"versao":1'
+          curl -sf http://127.0.0.1:3000/ | grep -q 'Publicado pelo painel'
+          curl -sf http://127.0.0.1:3000/admin | grep -q '<main class="painel"'
       - name: Perde o banco e volta pela cópia, com os comandos do README
         run: |
           docker compose exec -T portal node server/copiar.js
@@ -69,6 +77,7 @@ jobs:
           docker compose run --rm -T portal sh -c 'rm -f dados/portal.db* && cat > dados/portal.db' < "$(ls copias/portal-*.db | tail -1)"
           docker compose up -d --wait
           curl -sf http://127.0.0.1:3000/api/universo | grep -q '"conceito":"watermelon"'
+          curl -sf http://127.0.0.1:3000/ | grep -q 'Publicado pelo painel'
       - if: failure()
         run: docker compose logs
 

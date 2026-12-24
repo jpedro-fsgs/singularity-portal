@@ -1,5 +1,6 @@
 // Peças dos testes de navegador. Cada teste ganha um servidor só dele: universo vazio, limites próprios,
 // relógio que anda quando mandado e nenhuma chamada a um LLM. Assim a ordem dos testes não importa.
+import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +34,7 @@ export const test = base.extend({
   servidor: async ({ env, provedor }, use) => {
     if (!existsSync(dist)) throw new Error('Falta montar o site: npm run build');
     const s = montar({ env, provedor });
-    const app = await criarApp({ config: s.config, desejos: s.desejos, vigia: s.vigia, dist });
+    const app = await criarApp({ ...s, dist });
     const recebidos = []; // os endereços pedidos. No navegador não serve: o WebKit anuncia vídeos que nunca chega a baixar
     app.server.on('request', (req) => recebidos.push(req.url));
     await use({ ...s, recebidos, url: await app.listen({ port: 0, host: '127.0.0.1' }) });
@@ -74,6 +75,15 @@ async function preparar(context, guardado, erros) {
     const daApi = /\/api\//.test(m.location().url); // 502 e falta de rede são casos testados, não defeitos
     if ((m.type() === 'error' && !daApi) || /content.security.policy/i.test(m.text())) erros.push(m.text());
   });
+}
+
+const REGRAS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+/** As regras automáticas de acessibilidade (axe). `onde` aparece na mensagem de erro. */
+export async function semViolacoes(page, onde) {
+  // "region" é boa prática, não WCAG: a cena é o fundo da página e fica fora do <main>
+  const { violations } = await new AxeBuilder({ page }).withTags(REGRAS).disableRules(['region']).analyze();
+  const resumo = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+  expect(resumo, onde).toEqual([]);
 }
 
 // ── gestos ───────────────────────────────────────────────────────────────

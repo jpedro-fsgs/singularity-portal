@@ -2,23 +2,13 @@
 // Sorteia uma pergunta; qualquer resposta passa, com um comentário. Se a resposta vier antes do
 // modelo, entra a animação de espera. O diálogo fecha quando a resposta foi dada E o modelo ficou pronto.
 import { aplicarBorda } from '../alvorada/js/alvorada.js';
+import { el, svg as criarSvg } from './dom.js';
 import { TIPOS_CAPTCHA } from './i18n.js';
 
-const NS = 'http://www.w3.org/2000/svg';
 const MIN_COMENTARIO_MS = 2200;
 
-function el(tag, attrs = {}, ...filhos) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const f of filhos) if (f != null) e.append(f);
-  return e;
-}
 function svg(viewBox, desenho) {
-  const s = document.createElementNS(NS, 'svg');
-  s.setAttribute('viewBox', viewBox); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'captcha__svg');
+  const s = criarSvg('svg', { viewBox, 'aria-hidden': 'true', class: 'captcha__svg' });
   s.innerHTML = desenho; // desenho é sempre gerado aqui, nunca vem de fora
   return s;
 }

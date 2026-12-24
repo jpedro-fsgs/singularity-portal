@@ -1,19 +1,11 @@
 // WCAG 2.2 AA: regras automáticas (axe), teclado, foco visível e contraste do texto sobre a cena.
-import AxeBuilder from '@axe-core/playwright';
 import { ErroLLM } from '../../server/llm/cliente.js';
 import { geometriaDoLlm } from '../../server/llm/expandir.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
 import { provedorFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA } from '../../src/app/i18n.js';
-import { acomodar, chegar, desejar, esperarCriado, expect, pt, sortear, test } from './apoio.js';
+import { acomodar, chegar, desejar, esperarCriado, expect, pt, semViolacoes, sortear, test } from './apoio.js';
 
-const REGRAS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
-async function semViolacoes(page, onde) {
-  // "region" é boa prática, não WCAG: a cena é o fundo da página e fica fora do <main>
-  const { violations } = await new AxeBuilder({ page }).withTags(REGRAS).disableRules(['region']).analyze();
-  const resumo = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-  expect(resumo, onde).toEqual([]);
-}
 const nunca = () => { throw new ErroLLM('HTTP 500', { status: 500 }); };
 
 for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 390, 844]]) {

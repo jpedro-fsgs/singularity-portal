@@ -3,7 +3,7 @@ FROM node:26-slim AS site
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY index.html vite.config.js ./
+COPY index.html admin.html vite.config.js ./
 COPY public ./public
 COPY scripts ./scripts
 COPY src ./src
@@ -19,7 +19,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force && mkdir dados && chown node:node dados
 COPY server ./server
-COPY src/app/geometria.js ./src/app/geometria.js
+# os módulos que o servidor divide com o site
+COPY src/app/geometria.js src/app/i18n.js src/app/config.js src/app/conteudo.js src/app/catalogo.js ./src/app/
 COPY --from=site /app/dist ./dist
 USER node
 VOLUME /app/dados

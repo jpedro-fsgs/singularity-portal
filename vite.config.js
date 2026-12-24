@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => {
     server: { proxy: api },
     preview: { proxy: api },
     build: {
+      rolldownOptions: { input: { site: 'index.html', painel: 'admin.html' } },
       chunkSizeWarningLimit: 800, // three.js vai num chunk próprio, carregado só na versão completa
       // fonte embutida no CSS seria baixada sempre, e a CSP do servidor não aceita fonte em data:
       assetsInlineLimit: (arquivo) => (/\.woff2?$/.test(arquivo) ? false : undefined),
