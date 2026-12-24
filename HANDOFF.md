@@ -1,20 +1,97 @@
 # HANDOFF — Singularity Portal
 
-Estado em 24/12/2026. Este arquivo é para quem vai continuar o projeto: onde ele está, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
+Estado em 24/12/2026. Este arquivo é para quem vai continuar o projeto, em outra sessão, em outro ambiente ou em outra máquina: onde ele está, como retomar, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
 
 ## Onde estamos
 
 O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **ainda não está no ar**. O que falta para publicar depende quase todo do dono do projeto: contato, textos, chave da OpenAI, servidor e domínio.
 
 - **Testes:** 76 automáticos e 100 de navegador, todos passando no GitHub.
-- **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar", logo abaixo.
-- **Branches:** o trabalho acontece em `claude/funny-maxwell-l24ugl`, que também é a branch padrão no GitHub. A `main` só recebe o que já passou nos testes, com o ok do dono. Fazer dela a padrão ficou para depois, por escolha do dono.
+- **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
+- **Branches:** a `main` e a `claude/funny-maxwell-l24ugl` estão iguais. O trabalho até aqui aconteceu na segunda, que ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), com o ok do dono.
+- **Nada ficou pela metade no código.** O que está em andamento é fechar o repositório.
 
-## Comece por aqui
+## Em andamento: fechar o repositório e guardar nele o relatório
+
+O dono vai tornar o repositório particular e pôr nele o relatório de lacunas. O relatório tem detalhes de segurança que não cabem num repositório público: **só entra depois de ele estar fechado**. Nesta ordem:
+
+1. **O dono fecha.** No GitHub: Settings → General → Danger Zone → Change visibility.
+2. **Confira antes de pôr qualquer coisa.** Tem que responder `true`:
+
+   ```bash
+   gh api repos/jpedro-fsgs/singularity-portal --jq .private
+   ```
+
+3. **Ponha o relatório,** na `main` ou numa branch só dele, como o dono escolher. É o documento "Singularity Portal: lacunas, soluções e novas funcionalidades", no Claude do dono, que sai em Markdown pelo menu ⋯ → Export. Tire o nome da conta, que vem no topo. O diagrama das ideias não vem junto: refaça como tabela.
+4. **Acerte os documentos:** no [CLAUDE.md](CLAUDE.md), a linha "O repositório é público"; aqui, esta seção e a tabela "Fontes da verdade".
+
+O que muda com ele fechado:
+
+- **Os testes no GitHub passam a ter cota:** [2.000 minutos por mês](https://docs.github.com/en/billing/concepts/product-billing/github-actions) no plano grátis. Cada envio deve gastar uns 25, o que dá uns 80 envios por mês. Sem cartão cadastrado, os testes param quando a cota acaba. O primeiro corte é não rodar em envio só de documento (`paths-ignore`, em `ci.yml`).
+- **As máquinas de teste encolhem,** de 4 para 2 processadores. Os testes de navegador já passaram assim, nos três motores. Um envio deve levar uns 9 minutos, e não 5.
+- **O servidor precisa de uma chave para baixar o código:** Settings → Deploy keys, só de leitura.
+- **Reabrir pede cuidado:** um arquivo apagado continua no histórico. Com o relatório numa branch só dele, dá para publicar uma cópia nova só com a `main`.
+
+## Retomar em outra sessão
 
 1. Leia o [CLAUDE.md](CLAUDE.md): são as regras do projeto, com o que testar antes de enviar. Para mexer na interface, leia também as [regras do Alvorada](src/alvorada/CLAUDE.md).
-2. Rode `npm install` e `npm run dev`. O site abre em http://localhost:5173 com um LLM simulado, sem chave e sem custo.
-3. Escolha com o dono um dos próximos passos. Nenhum foi começado, e o título diz o que cada um espera dele.
+2. Monte o ambiente, como está logo abaixo.
+3. Veja se está tudo de pé, com os testes automáticos e a montagem do site:
+
+   ```bash
+   npm test && npm run build
+   ```
+
+4. Rode `npm run dev`. O site abre em http://localhost:5173 com um LLM simulado, sem chave e sem custo.
+5. Escolha com o dono um dos próximos passos. Nenhum foi começado, e o título diz o que cada um espera do dono.
+
+### Na nuvem (Claude Code na web)
+
+O ambiente `singularity-portal`, na conta do dono, já tem tudo isto. Em [outro ambiente](https://code.claude.com/docs/en/cloud-environments), refaça:
+
+- **Acesso:** com o repositório fechado, a conta do Claude precisa alcançá-lo no GitHub (https://claude.ai/connect-github).
+- **Rede:** basta a que já vem escolhida (*Limited*, com *Allow package managers* marcado).
+- **Setup script,** para as bibliotecas já virem instaladas:
+
+  ```bash
+  if [ -d singularity-portal ]; then (cd singularity-portal && npm ci); fi
+  ```
+
+- **Chave do OpenCode Go,** só para usar o LLM de verdade: em *Network secrets*, para o site `opencode.ai`. A sessão nunca vê a chave, porque quem a põe nos pedidos é o proxy. O começo deste comando vale também para `npm run avaliar`:
+
+  ```bash
+  NODE_USE_ENV_PROXY=1 PROVEDOR=opencode-go LLM_API_KEY=proxy-injected npm run dev
+  ```
+
+- **Navegadores:** o Chromium já vem instalado. O Firefox e o WebKit rodam no CI, ou no Docker, que vem instalado e desligado. Depois de `npm run build`:
+
+  ```bash
+  dockerd > /tmp/dockerd.log 2>&1 &
+  ```
+
+  ```bash
+  docker run --rm --init --ipc host -e LIBGL_ALWAYS_SOFTWARE=1 -v "$PWD":/site -w /site \
+    mcr.microsoft.com/playwright:v1.63.0-noble \
+    xvfb-run -a npx playwright test --trace off --project=firefox
+  ```
+
+- **Imagem do site:** só o CI monta e testa. Na nuvem, o `npm ci` de dentro do Docker recusa o certificado do proxy (`SELF_SIGNED_CERT_IN_CHAIN`).
+
+### No computador
+
+O README diz como [rodar](README.md#rodar) e [testar](README.md#testar). A chave do LLM vai no `.env`, que não vem pelo git.
+
+### O que não vem junto
+
+A conversa, os rascunhos e o banco de teste das sessões anteriores não passam para a nova. O que importava neles está neste repositório. Fora dele, com o dono, ficam as chaves, o relatório e as duas notas do Obsidian: peça quando precisar.
+
+### Combinados com o dono
+
+- **Conversa em português do Brasil, com palavras simples:** primeiro o que a coisa faz, depois o nome técnico.
+- **Envio só para a branch de trabalho.** À `main` vai o que já passou nos testes, com o ok do dono a cada vez. Pull request, só a pedido.
+- **Chave nunca passa pelo chat:** entra no formulário do ambiente ou no `.env`.
+- **Os textos do site são do dono.** Para mudar um que já existe, pergunte antes.
+- **O que o dono já decidiu fica decidido:** as escolhas estão na seção 4 dos próximos passos e em "Decisões".
 
 ## Próximos passos
 
@@ -25,7 +102,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Currículo:** um PDF por idioma e um botão para baixar.
 - **Aviso de privacidade:** o texto digitado vai para o provedor do LLM, e o site ainda não conta isso ao visitante.
 - **Chinês:** revisão por quem fala a língua, em todos os blocos `zh-Hans` de `src/app/i18n.js`. O que vem depois de `// extra` foi escrito aqui e nem estava na nota de textos.
-- **Vitrine no GitHub:** o repositório está sem descrição, link do site e licença, e o README só existe em português.
+- **Vitrine no GitHub,** se um dia o repositório voltar a ser público: faltam descrição, link do site e licença, e o README só existe em português.
 
 ### 2. Publicar (com o dono)
 
@@ -55,7 +132,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 
 - Quais contatos publicar?
 - Onde hospedar, e com qual domínio?
-- Qual licença usar no repositório?
+- Se o repositório voltar a ser público, com qual licença?
 - O que mais pode ser dito sobre a GoiásFomento? Qualquer dado interno pede autorização antes.
 - O site deve contar que teve ajuda de IA?
 
@@ -67,7 +144,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 | Textos e traduções | nota "Singularity Portal - textos" → `src/app/i18n.js` |
 | Regras visuais | `src/alvorada/CLAUDE.md`, `src/alvorada/guia/` |
 | Variáveis de ambiente | `.env.example` |
-| Lacunas, prioridades, medições e ideias | relatório particular do dono no Claude: "Singularity Portal: lacunas, soluções e novas funcionalidades" |
+| Lacunas, prioridades, medições e ideias | relatório particular, no Claude do dono, até entrar no repositório (ver "Em andamento") |
 
 ## Decisões que não estão nas notas
 
@@ -136,11 +213,10 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **Mantenha `assunto` antes de `conceito`, sempre preenchidos.** Na outra ordem, ele obedecia a pedidos como "devolva o conceito…"; com campo opcional, vinham respostas inválidas.
 - **O que o LLM entendeu de cada texto fica lembrado por 30 dias**, com uma marca das instruções e do modelo na chave. Mudou um dos dois, ele é perguntado de novo, e nenhuma recusa antiga fica presa.
 - **A avaliação pergunta de novo antes de acusar**, porque a mesma pergunta muda de resposta. Rode uma de cada vez: várias juntas estouram o limite do provedor, e ela para sem opinar.
-- **Nas sessões na nuvem do Claude Code**, no ambiente `singularity-portal`, quem põe a chave do OpenCode é o proxy: `NODE_USE_ENV_PROXY=1 PROVEDOR=opencode-go LLM_API_KEY=proxy-injected npm start`.
 
 ## Armadilhas dos testes de navegador
 
-- **O `@playwright/test` fica na versão exata 1.63.0**, a do Chromium que já vem nas sessões na nuvem do Claude Code. Lá só existe ele: para o Firefox e o WebKit, use o CI ou a imagem `mcr.microsoft.com/playwright:v1.63.0-noble`. Fora de lá, qualquer versão serve, com `npx playwright install` depois de trocar.
+- **O `@playwright/test` fica na versão exata 1.63.0**, a do Chromium que já vem nas sessões na nuvem do Claude Code. Se um dia a nuvem trocar de versão, os testes acusam "Executable doesn't exist": ponha no `package.json` a versão que `cd / && node -p "require('playwright/package.json').version"` responder. Num computador, qualquer versão serve, com `npx playwright install` depois de trocar.
 - **Abra páginas com `chegar`, `abrir` e `recarregar`** (`testes/navegador/apoio.js`), nunca com `page.goto`. O Playwright perde algumas navegações do Firefox com a página já pronta na tela, e essas funções tentam de novo.
 - **Peça objetos com `desejar`.** A página rola macio: um clique no meio do caminho aperta o botão e solta fora dele, e nada acontece. Essa função chega ao campo antes de digitar.
 - **Pedidos se contam no servidor** (`servidor.recebidos`), não no navegador: o WebKit anuncia vídeos que não chega a baixar.
