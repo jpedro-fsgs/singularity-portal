@@ -6,7 +6,7 @@ Interface feita com o design system **Alvorada**. Antes de criar ou alterar qual
 - Textos: todo texto visível passa por `src/app/i18n.js`, nos 4 idiomas (pt, en, es, zh-Hans). O chinês precisa da revisão de quem fala a língua antes de publicar.
 - Sobre a GoiásFomento, só em termos gerais: nenhum dado ou detalhe interno.
 - Nunca executar código vindo do LLM: a geometria é só JSON declarativo, validado em `src/app/geometria.js` (o mesmo módulo no servidor e no navegador).
-- O texto do visitante é dado, nunca instrução. Não guardar nem registrar o texto nem o IP: só o HMAC.
+- O texto do visitante é dado, nunca instrução. Não guardar nem registrar o texto nem o IP: só o HMAC, que não vai para a cópia do banco (`server/copias.js`).
 - Toda chamada paga ao LLM passa por `limites.reservar()`: é o que garante o teto diário.
 - CSP estrita: nada de `<script>` ou `<style>` embutido, nem recurso de outro domínio.
 - Chave de API só no `.env` (fora do git).

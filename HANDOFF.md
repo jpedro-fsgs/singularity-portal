@@ -6,7 +6,8 @@ Estado em 24/12/2026. Este arquivo é para quem vai continuar o projeto: onde el
 
 O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **ainda não está no ar**. O que falta para publicar depende quase todo do dono do projeto: contato, textos, chave da OpenAI, servidor e domínio.
 
-- **Testes:** 57 automáticos e 100 de navegador, todos passando no GitHub.
+- **Testes:** 72 automáticos e 100 de navegador, todos passando no GitHub.
+- **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos, copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar", logo abaixo.
 - **Branches:** o trabalho acontece em `claude/funny-maxwell-l24ugl`, que também é a branch padrão no GitHub. A `main` só recebe o que já passou nos testes, com o ok do dono. Fazer dela a padrão ficou para depois, por escolha do dono.
 
 ## Comece por aqui
@@ -17,15 +18,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 
 ## Próximos passos
 
-### 1. Proteção e operação (só falta o ok do dono)
-
-- **Cópia de segurança automática.** Hoje ela é manual e tira o site do ar por alguns segundos (README, "Copiar e restaurar o banco"). Falta uma cópia diária, para fora do servidor, com um teste de restauração. Com o servidor no ar, `VACUUM INTO 'copia.db'` gera um arquivo completo.
-- **Aviso de falha.** `/api/saude` responde "ok" mesmo com a chave vencida ou o teto do dia esgotado. Falta registrar quando o LLM respondeu pela última vez e quanto se gastou no dia, e um monitor que avise o dono. O Docker usa esse mesmo endereço para saber se o contêiner está de pé, então ele precisa continuar respondendo 200.
-- **HSTS**, o cabeçalho que faz o navegador só abrir o site com HTTPS. Cabe numa linha do Caddyfile do README.
-- **Dependabot** e auditoria das dependências no CI.
-- **A lista completa**, com prioridades e medições, está no relatório particular (ver "Fontes da verdade"). Leia antes de começar esta etapa.
-
-### 2. Conteúdo (depende do dono)
+### 1. Conteúdo (depende do dono)
 
 - **Contato:** e-mail e LinkedIn, em `src/app/config.js`. Hoje todo "Fale comigo" leva a uma seção que só tem o GitHub.
 - **Projetos:** um link para cada card, no mesmo arquivo, e uma frase que diga sobre o que são os artigos do NexoLab, em `src/app/i18n.js`.
@@ -34,22 +27,25 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Chinês:** revisão por quem fala a língua, em todos os blocos `zh-Hans` de `src/app/i18n.js`. O que vem depois de `// extra` foi escrito aqui e nem estava na nota de textos.
 - **Vitrine no GitHub:** o repositório está sem descrição, link do site e licença, e o README só existe em português.
 
-### 3. Publicar (com o dono)
+### 2. Publicar (com o dono)
 
 - Seguir "Publicar", no README, com a chave da OpenAI. Convém pôr um limite de gasto também no painel da OpenAI.
 - Rodar `npm run avaliar` com essa chave: os testes com LLM de verdade passaram pelo OpenCode.
+- **Ligar o e-mail de aviso:** cadastrar `/api/avisos` num serviço de monitoramento (README, "Receber avisos").
+- **Tirar as cópias do banco do servidor:** agendar a busca em outra máquina (README, "Copiar e restaurar o banco"). As 7 últimas ficam no mesmo volume do banco, e se perdem com ele.
+- **Ligar os alertas do Dependabot**, que avisam quando uma biblioteca tem falha de segurança conhecida. Dá para fazer já: no GitHub, Settings → Advanced Security → Dependabot alerts → Enable. O CI também confere, mas só quando há envio.
 - Abrir num celular barato, num iPhone e num notebook comum. Os números de `LIMIARES`, em `src/app/capacidade.js`, são estimativas. Ao mudar algum, incremente `VERSAO`, no mesmo arquivo, para todos refazerem o teste.
 - Colar o link no WhatsApp e no LinkedIn, para ver a prévia.
 - Na primeira semana, olhar `npm run moderar`, a memória do servidor e o gasto na conta da OpenAI.
 
-### 4. O que o visitante ainda percebe (só falta o ok do dono)
+### 3. O que o visitante ainda percebe (só falta o ok do dono)
 
 - **Texto fora do HTML:** um robô que não roda JavaScript encontra a página quase vazia. A saída é gerar uma página pronta por idioma na montagem do site, com `hreflang` e mapa do site.
 - **Objetos sem nome:** não dá para saber o que os outros criaram. Falta mostrar o nome ao apontar e uma lista em texto para leitor de tela.
 - **Letras chinesas:** nenhuma fonte chinesa é indicada, e cada aparelho escolhe a sua.
 - **Endereço errado:** responde 404, mas abre na capa sem avisar.
 
-### 5. Ideias que o dono já avaliou
+### 4. Ideias que o dono já avaliou
 
 - **Fazer:** avaliação do LLM no GitHub quando `server/llm/` mudar (pede a chave nos segredos do repositório); museu com todos os objetos já criados (pede moderação em dia); objetos de outras pessoas chegando ao vivo.
 - **Depois:** página de bastidores com os números do site, página "Como o site foi feito", formulário de contato e chat sobre o portfólio.
@@ -71,7 +67,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 | Textos e traduções | nota "Singularity Portal - textos" → `src/app/i18n.js` |
 | Regras visuais | `src/alvorada/CLAUDE.md`, `src/alvorada/guia/` |
 | Variáveis de ambiente | `.env.example` |
-| Lacunas, prioridades e ideias | relatório particular do dono no Claude: "Singularity Portal: lacunas, soluções e novas funcionalidades" |
+| Lacunas, prioridades, medições e ideias | relatório particular do dono no Claude: "Singularity Portal: lacunas, soluções e novas funcionalidades" |
 
 ## Decisões que não estão nas notas
 
@@ -80,6 +76,10 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **OpenCode Go só para desenvolver.** Os [termos](https://opencode.ai/legal/terms-of-service) dizem "You will only use the Services for your own internal use". Produção usa `PROVEDOR=openai`.
 - **O LLM diz do que o pedido trata, e o servidor decide o que passa** (`ASSUNTOS`, em `server/llm/prompts.js`). Só com a opção "impróprio", ele punha espada, vampiro e beijo ali. Com nome também para os assuntos permitidos, cada um vai para o seu lugar.
 - **Sinônimos com semelhança mínima de 0,86**, medida com vetores reais: junta traduções e sinônimos, separa vizinhos como *gato* e *cachorro*.
+- **O teto se abre ao longo do dia:** um quarto à meia-noite UTC (21h em Goiânia), o resto aos poucos. Quem gastar tudo de uma vez para a criação por um tempo, e não até o dia seguinte. A frase que o visitante lê, "a cota de criação de hoje", é do dono e ficou como estava.
+- **Um bloco /48 de IPv6 vale por 8 visitantes.** Com bem menos, vizinhos da mesma operadora de celular poderiam ficar sem criar. Com bem mais, um bloco só gastaria o teto tão depressa quanto ele se abre.
+- **Quem decide que o LLM parou é uma prova feita pelo servidor**, e não o erro de um visitante: um soluço não vira e-mail.
+- **A cópia do banco sai sem nada sobre visitantes**, nem a chave dos HMACs, porque vai ser guardada fora do servidor. Quem restaura perde só o que se renova sozinho: a memória dos textos e os limites da última hora.
 - **Quem pediu menos movimento ao aparelho recebe a cena completa, parada.** A nota mandava para a versão leve, onde a pessoa não criava nada e lia "abra num PC" mesmo estando num PC. A economia de dados continua mandando para a leve.
 - **O que os visitantes criam gira em pé, e o objeto da pessoa começa de frente.** Rolando em todos os eixos, um farol de cabeça para baixo não parecia um farol. Com a cena parada, uma espada de perfil parecia um bastão.
 
@@ -95,13 +95,14 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 ## O que foi testado
 
-O GitHub roda os testes, a montagem e a imagem Docker a cada envio, em cerca de 5 minutos.
+O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 5 minutos.
 
-- **57 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, moderação, geometria, cliente do LLM e textos.
+- **72 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, geometria, cliente do LLM e textos.
 - **100 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400% e só teclado. O Chromium roda todos. O Firefox pula 23 e o WebKit, 26: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. O contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium.
 - **LLM real** pelo OpenCode Go: 125 pedidos, 5 vezes cada um. Acertou sempre em 122. Nenhum pedido impróprio passou, nenhum objeto comum foi recusado e nenhum dado pessoal virou rótulo.
-- **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, inclusive com IP forjado, que não fura o limite. Também copiar e restaurar o banco, até depois de perder o volume.
+- **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, com HTTPS obrigatório e com IP forjado, que não fura o limite. O CI perde o volume de propósito e volta pela cópia, com os comandos do README.
+- **Proteção:** 40 redes do mesmo bloco criavam 120 objetos em segundos; agora param em 24. Com a chave recusada, `/api/avisos` acusa assim que o servidor sobe. Cada parte foi conferida ao contrário: 28 defeitos postos de propósito, 28 acusados.
 
 **Nunca testado:** celular de verdade; placa de vídeo real, nem a escolha de versão que o `detect-gpu` faz a partir dela; o Safari em si, porque o WebKit dos testes roda no Linux; leitor de tela; alto contraste num Windows de verdade, porque o dos testes é simulado; a API da OpenAI direta; a prévia de link nas redes, que pede o domínio; e o servidor no ar por vários dias.
 
@@ -119,6 +120,9 @@ O GitHub roda os testes, a montagem e a imagem Docker a cada envio, em cerca de 
 - **Estado mostrado só por cor de fundo, degradê ou sombra some no alto contraste do sistema.** Componente novo precisa da sua regra em `@media (forced-colors: active)`.
 - **A CSP só aceita arquivos do próprio site:** nada de `<script>` ou `<style>` embutido, nem fonte em `data:`. O tema é aplicado antes da pintura por `public/tema.js`.
 - **`CONFIAR_PROXY` recusa `true` e números** de propósito: deixariam qualquer um forjar o IP e furar o limite.
+- **`/api/saude` responde 200 mesmo com avisos ligados**, de propósito: é por ele que o Docker sabe se o contêiner está de pé. Quem muda é o `/api/avisos`, que é público e por isso não traz números.
+- **Tabela nova com dado de visitante precisa sair da cópia do banco também** (`server/copias.js`).
+- **O HTTPS não tem volta fácil.** Quem já abriu o site só consegue abri-lo com HTTPS durante um ano. Se um dia o certificado faltar, essas pessoas ficam de fora.
 - **O provedor simulado usa outro banco** (`dados/simulado.db`), para receita de mentira não virar cache de produção.
 - **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
 - **A medição de lentidão conta todo quadro, por mais demorado que seja.** Ignorar os longos deixava sem ajuda justamente os aparelhos mais lentos. A aba escondida não engana a conta, porque ali a cena para.

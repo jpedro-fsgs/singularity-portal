@@ -30,13 +30,14 @@ cp .env.example .env
 |---|---|
 | `npm run build` e depois `npm start` | monta o site e serve tudo em http://localhost:3000 |
 | `npm run moderar` | lista, bloqueia ou apaga conceitos |
+| `npm run copiar` | copia o banco na hora, com o site no ar. A cópia diária é automática |
 | `npm run gravar-leve` | refaz o vídeo da versão leve e a prévia de link (pede ffmpeg e o Chromium do Playwright) |
 
 ## Testar
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | servidor, limites, geometria e textos, em 3 segundos |
+| `npm test` | servidor, limites, avisos, cópia do banco, geometria e textos, em 3 segundos |
 | `npm run test:navegador` | monta o site e usa cada parte como um visitante, no Chromium, no Firefox e no WebKit (o motor do Safari) |
 | `npm run avaliar` | faz 125 pedidos ao LLM do `.env` e diz o que piorou. Custa cerca de US$ 0,02, que contam no teto do dia |
 
@@ -80,6 +81,7 @@ exemplo.com {
 ```
 
 - **Sem `CONFIAR_PROXY`, todos os visitantes parecem ter o mesmo IP** e dividem as 3 criações por hora.
+- **O HTTPS é obrigatório.** O Caddy redireciona quem chega sem ele, e o site avisa o navegador para só voltar por HTTPS, durante um ano (HSTS). Outro proxy precisa redirecionar e mandar `X-Forwarded-For` e `X-Forwarded-Proto`.
 - O banco fica no volume `dados` e se atualiza sozinho em versões novas.
 - Mudou o `URL_DO_SITE`? Rode o comando acima de novo, porque o endereço entra na montagem do site.
 
@@ -91,6 +93,23 @@ exemplo.com {
 - Outro modelo exige `PRECO_ENTRADA` e `PRECO_SAIDA`: sem preço não existe teto, e o servidor se recusa a subir.
 
 Todas as variáveis estão explicadas em `.env.example`.
+
+### Receber avisos
+
+`/api/avisos` responde 200 quando está tudo certo e 503 quando algo precisa de você:
+
+| Aviso | O que houve | O que fazer |
+|---|---|---|
+| `llm` | o LLM não passou na última prova | conferir a chave e o saldo no provedor; o motivo está em `docker compose logs` |
+| `teto` | acabou o que o teto do dia já liberou | esperar, ou aumentar `TETO_DIARIO_USD` |
+| `copia` | a cópia do banco falhou | conferir o espaço em disco |
+| `erro` | um visitante encontrou um defeito do servidor | ver `docker compose logs` |
+
+Para receber um e-mail, cadastre `https://exemplo.com/api/avisos` num serviço que visita um endereço a cada poucos minutos, como o UptimeRobot ou o Better Stack. Ele avisa também quando o servidor inteiro cai.
+
+- **A prova é um pedido de verdade ao LLM.** Acontece quando o servidor sobe, uma vez por dia e até 15 minutos depois que um visitante recebe erro. Custa US$ 0,0005 e conta no teto. Fora do Docker, só roda com `NODE_ENV=production`.
+- Os avisos de `teto` e de `erro` duram uma hora, para o e-mail não ficar indo e voltando.
+- `/api/saude` diz só se o servidor está de pé. É o que o Docker confere.
 
 ### Moderar
 
@@ -110,26 +129,37 @@ Para aceitar ou recusar um assunto inteiro, mude a tabela `ASSUNTOS` em `server/
 
 ### Copiar e restaurar o banco
 
-O banco guarda os objetos, **a lista de bloqueios**, os limites e o gasto do dia. Se o volume se perder, cada objeto volta quando alguém o pedir de novo, mas os bloqueios não. Ainda não há cópia automática. Para copiar à mão, com uma pausa de alguns segundos no site:
+O banco guarda os objetos, **a lista de bloqueios**, os limites e o gasto do dia. O servidor faz uma cópia por dia, com o site no ar, confere se ela abre e guarda as 7 últimas em `dados/copias/`. Nela não vai nada sobre visitantes.
+
+Essas cópias moram no mesmo volume do banco: se ele se perder, elas vão junto. Traga-as para fora:
 
 ```bash
-docker compose stop && \
-  docker compose cp portal:/app/dados/portal.db copia.db; \
-  docker compose start
+docker compose cp portal:/app/dados/copias .
 ```
 
-Para trocar o banco atual pela cópia:
+Ou busque de outra máquina, o que dá para agendar uma vez por dia:
+
+```bash
+ssh servidor 'cd singularity-portal && docker compose exec -T portal tar c -C dados copias' | tar x
+```
+
+Para copiar na hora, antes de uma mudança grande:
+
+```bash
+docker compose exec portal node server/copiar.js
+```
+
+Para trocar o banco atual por uma cópia, mesmo depois de perder o volume (escolha a data no nome do arquivo):
 
 ```bash
 docker compose stop && \
   docker compose run --rm -T portal \
-    sh -c 'rm -f dados/portal.db* && cat > dados/portal.db' < copia.db && \
+    sh -c 'rm -f dados/portal.db* && cat > dados/portal.db' < copias/portal-2026-12-24.db && \
   docker compose up -d
 ```
 
-- **Não copie com o servidor no ar.** Os dados recentes ficam em outro arquivo, o `portal.db-wal`, e a cópia sai incompleta.
+- **Não copie o `portal.db` direto com o servidor no ar.** Os dados recentes ficam em outro arquivo, o `portal.db-wal`, e a cópia sai incompleta.
 - **Não restaure com `docker compose cp`.** O arquivo volta pertencendo ao root: o site abre, mas ninguém consegue criar nada.
-- **Guarde a cópia em lugar particular.** Ela contém a chave que protege os IPs dos visitantes.
 
 ## Estrutura
 
@@ -153,11 +183,14 @@ server/
   index.js · app.js     sobe o servidor · rotas, CSP e arquivos do site
   config.js             variáveis de ambiente, com erro claro quando falta algo
   desejos.js            o caminho do texto ao objeto: memória → cache → limites → geração
-  limites.js            3 por IP/hora e teto diário em dólar
+  limites.js            3 por IP/hora, e o teto diário em dólar, que se abre ao longo do dia
   banco.js              SQLite: modelos, órbitas, memória, limites
+  copias.js             cópia diária do banco, conferida e sem dados de visitantes
+  vigia.js              o que roda sozinho a cada 15 minutos, e os avisos para o dono
   moderar.js            moderação pelo terminal
+  copiar.js             cópia do banco na hora, pelo terminal
   llm/                  cliente HTTP, instruções, provedores, provedor simulado, atalhos de geometria
-  testes/               servidor, limites, geometria e textos (npm test)
+  testes/               servidor, limites, avisos, cópia do banco, geometria e textos (npm test)
 testes/
   navegador/            o site inteiro, nos três motores (npm run test:navegador)
   llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
@@ -165,7 +198,7 @@ scripts/                desenvolvimento, benchmarks da GPU e gravação do víde
 Dockerfile              a imagem, que roda sem privilégios
 compose.yaml            como ela sobe, e o volume do banco
 public/                 tema antes da pintura, vídeos da versão leve e imagem da prévia de link
-.github/workflows/      testes, montagem e imagem Docker a cada envio
+.github/workflows/      testes, montagem, imagem Docker e auditoria das bibliotecas a cada envio
 ```
 
 ## API
@@ -177,7 +210,8 @@ POST /api/normalizar {texto, idioma}  → { status, pedido?, rotulos?, objeto? }
        cache      já existia, em órbita ou guardado: vem em `objeto`
        gibberish · meta · obsceno · limite_ip · teto_diario
 POST /api/gerar {pedido}              → Objeto | 404 pedido_vencido (5 min)
-GET  /api/saude                       → { ok: true }
+GET  /api/saude                       → { ok: true }   o servidor está de pé
+GET  /api/avisos                      → 200 { avisos: [] } | 503 { avisos: ["llm", "teto", "copia", "erro"] }
 
 texto  = até 200 caracteres, e só os 120 primeiros contam
 idioma = pt | en | es | zh-Hans
@@ -195,11 +229,11 @@ O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar o
 - **Sinônimos:** o conceito é comparado por nome e depois por embedding dos rótulos nos quatro idiomas. *Carro*, *automóvel* e *car* são o mesmo objeto.
 - **Render:** cada objeto vira uma geometria de linhas mesclada. **Só o objeto da sessão ganha cor de destaque** (`--sinal`, com órbita própria). O que os visitantes criam gira em pé, para dar para reconhecer.
 - **CAPTCHA:** uma pergunta sorteada, nenhuma resposta errada. Se a resposta vier antes do modelo, entra "colapsando a função de onda…". Cache hit pula o CAPTCHA. Escape fecha, e o objeto aparece mesmo assim.
-- **Limites:** 3 criações por IP/hora (cache não conta, e criação que falha é devolvida) e US$ 2 por dia. O pior custo de cada chamada é reservado antes de ela ser feita, então pedidos simultâneos não furam o teto.
+- **Limites:** 3 criações por IP/hora (cache não conta, e criação que falha é devolvida) e US$ 2 por dia. Em IPv6 conta a rede da casa, e o bloco em volta dela vale por 8 visitantes. O teto se abre ao longo do dia: um quarto à meia-noite UTC, o resto aos poucos. O pior custo de cada chamada é reservado antes de ela ser feita, então pedidos simultâneos não furam o teto.
 - **Sessão:** cookie `sp_objeto` de 7 dias, só com o id. Se o objeto sumiu, a câmera volta à visão aberta e o campo reaparece.
 - **Dispositivos lentos:** porteiro (WebGL2 sem emulação) → `detect-gpu` (0–1 leve, 2 completa com ajustes, 3 completa) → medição real durante a saudação (mediana < 30 fps → leve). Depois, monitoramento: média < 45 fps em 3 janelas desce um degrau (resolução → desfoque → 40 objetos); no último, < 24 fps → leve. O resultado fica no `localStorage`; a economia de dados vale na hora e não fica salva.
 - **Versão leve:** vídeo de 12 s em loop, gravado da própria cena, e "Que haja…" que responde só com propaganda, sem chamar a API, com um texto para cada motivo (celular, PC, sem 3D, economia de dados). O botão "carregar mesmo assim" força a completa.
 - **3D que falha:** se a cena não abre, ou se o navegador toma o WebGL e não devolve em 5 s, entra a versão leve com um aviso. Nada fica salvo, então recarregar tenta de novo.
 - **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, a cena vem parada e a câmera não segue a rolagem, mas criar funciona. Na versão leve, só uma imagem é baixada.
 - **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
-- **Privacidade:** o texto digitado vai para o provedor do LLM, que o interpreta. O servidor guarda só o conceito resultante; do texto e do IP fica apenas um HMAC. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
+- **Privacidade:** o texto digitado vai para o provedor do LLM, que o interpreta. O servidor guarda só o conceito resultante; do texto e do IP fica apenas um HMAC, que não vai para as cópias do banco. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
