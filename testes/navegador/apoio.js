@@ -37,6 +37,7 @@ export const test = base.extend({
     const recebidos = []; // os endereços pedidos. No navegador não serve: o WebKit anuncia vídeos que nunca chega a baixar
     app.server.on('request', (req) => recebidos.push(req.url));
     await use({ ...s, recebidos, url: await app.listen({ port: 0, host: '127.0.0.1' }) });
+    provedor.terminar?.(); // se o teste parou no meio de uma espera, a geração presa não deixaria o servidor fechar
     await app.close();
     await s.desejos.pendentes();
     s.banco.fechar();
@@ -104,6 +105,14 @@ export async function responder(page) {
   await expect(captcha).toBeVisible();
   await captcha.locator('.captcha__bonde button, button[type=submit]').click();
 }
+
+/** O modelo só fica pronto quando o teste chama `provedor.terminar()`. Com um prazo fixo, a espera acabaria antes de uma máquina lenta olhar. */
+export const demorado = async ({}, use) => {
+  const simulado = criarSimulado();
+  let terminar;
+  const demora = new Promise((f) => { terminar = f; });
+  await use({ ...simulado, terminar, gerar: async (...pedido) => { await demora; return simulado.gerar(...pedido); } });
+};
 
 /** A criação terminou e a mensagem na tela é a de quem criou. */
 export async function esperarCriado(page, t = pt) {

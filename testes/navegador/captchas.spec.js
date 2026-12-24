@@ -1,9 +1,8 @@
 // As 10 perguntas do CAPTCHA, respondidas como uma pessoa responderia: clique, tecla, arraste e texto.
 import { ErroLLM } from '../../server/llm/cliente.js';
-import { criarSimulado } from '../../server/llm/simulado.js';
 import { provedorFalso } from '../../server/testes/apoio.js';
 import { IDIOMAS, TIPOS_CAPTCHA, textos } from '../../src/app/i18n.js';
-import { chegar, desejar, esperarCriado, expect, pt, responder, sortear, test } from './apoio.js';
+import { chegar, demorado, desejar, esperarCriado, expect, pt, responder, sortear, test } from './apoio.js';
 
 async function marcarLadrilhos(captcha) {
   const ladrilhos = captcha.locator('.captcha__ladrilho');
@@ -52,15 +51,7 @@ TIPOS_CAPTCHA.forEach((tipo, i) => {
 });
 
 test.describe('modelo demorado', () => {
-  test.use({
-    provedor: async ({}, use) => {
-      const simulado = criarSimulado();
-      let terminar;
-      const demora = new Promise((f) => { terminar = f; });
-      await use({ ...simulado, terminar, gerar: async (...pedido) => { await demora; return simulado.gerar(...pedido); } });
-      terminar(); // se o teste parou no meio, o servidor ainda precisa conseguir fechar
-    },
-  });
+  test.use({ provedor: demorado });
   test('quem responde antes do modelo ficar pronto vê a animação de espera', async ({ page, provedor }) => {
     await chegar(page);
     await desejar(page, 'uma melancia');

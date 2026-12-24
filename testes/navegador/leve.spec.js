@@ -1,6 +1,5 @@
 // Versão leve e teste de capacidade: quem recebe o vídeo no lugar da cena, e o que dá para fazer com ele.
-import { criarSimulado } from '../../server/llm/simulado.js';
-import { abrir, chegar, desejar, esperarCriado, expect, pt, recarregar, sortear, test } from './apoio.js';
+import { abrir, chegar, demorado, desejar, esperarCriado, expect, pt, recarregar, sortear, test } from './apoio.js';
 
 const video = (page) => page.locator('.leve__video').evaluate((v) => ({ arquivo: v.currentSrc.split('/').pop(), instante: v.currentTime, parado: v.paused, pronto: v.readyState }));
 const salvo = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sp:capacidade')));
@@ -128,9 +127,10 @@ test.describe('com menos movimento pedido ao aparelho', () => {
   test.use({ motivo: 'medido-60fps', movimento: null, reducedMotion: 'reduce' });
 
   test.describe('criando', () => {
-    test.use({ provedor: async ({}, use) => { await use(criarSimulado({ atrasoMs: 5000 })); } }); // dá tempo de ver a espera
-    test('a cena vem parada, criar funciona e nada se anima sozinho', async ({ page }) => {
-      const animando = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && !/color|shadow|opacity/.test(a.transitionProperty)).map((a) => a.animationName ?? a.transitionProperty));
+    test.use({ provedor: demorado });
+    test('a cena vem parada, criar funciona e nada se anima sozinho', async ({ page, provedor }) => {
+      // só o que dá para ver: a animação reduzida a 0,01 ms conta como "running" até o quadro seguinte, e numa máquina lenta ele demora
+      const animando = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().activeDuration > 16 && !/color|shadow|opacity/.test(a.transitionProperty)).map((a) => a.animationName ?? a.transitionProperty));
       await chegar(page);
       await expect(page.locator('#cena canvas')).toBeVisible();
       await expect(page.locator('#movimento')).toHaveText(pt.movimento.pausado);
@@ -141,6 +141,7 @@ test.describe('com menos movimento pedido ao aparelho', () => {
       expect(await animando(), 'o vagão').toEqual([]);
       await expect(page.locator('.captcha__cursor')).toBeVisible();
       expect(await animando(), 'o cursor da espera').toEqual([]);
+      provedor.terminar();
       await esperarCriado(page);
     });
   });
