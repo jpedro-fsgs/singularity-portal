@@ -114,6 +114,13 @@ function improvisar(conceito) {
   });
 }
 
+/** Textos que se reconhecem de longe como inventados: "[en] …" e "… (1)". */
+function escrever({ nome, usuario }) {
+  const { to, texts, current, request, max } = JSON.parse(usuario), caber = (t, m) => [...t].slice(0, m).join('');
+  if (nome === 'traducao') return { texts: texts.map((t) => ({ id: t.id, lines: t.lines.map((l) => caber(`[${to}] ${l}`, t.max)) })) };
+  return { options: [1, 2, 3].map((n) => ({ lines: [`${caber(request || current[0] || 'sugestão', max - 4)} (${n})`, ...current.slice(1)] })) };
+}
+
 export function criarSimulado({ atrasoMs = 0 } = {}) {
   const espera = (ms) => new Promise((f) => setTimeout(f, ms));
   return {
@@ -124,5 +131,6 @@ export function criarSimulado({ atrasoMs = 0 } = {}) {
     quanto: () => 0,
     async normalizar(texto) { await espera(atrasoMs / 5); return { json: normalizar(texto), custo: 0 }; },
     async gerar(conceito) { await espera(atrasoMs); return { json: { partes: CONHECIDOS[conceito]?.[2] ?? improvisar(conceito) }, custo: 0 }; },
+    async escrever(pergunta) { await espera(atrasoMs / 5); return { json: escrever(pergunta), custo: 0 }; },
   };
 }

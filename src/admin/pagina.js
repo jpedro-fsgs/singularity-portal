@@ -1,12 +1,14 @@
 // Página: os textos, os projetos e os contatos do site. Nada vai ao ar antes de "Publicar": até lá, é rascunho deste navegador.
 import { el } from '../app/dom.js';
-import { CHAVES, conferir, GRUPOS, igual } from '../app/catalogo.js';
+import { CHAVES, conferir, GRUPOS, igual, nomeDoCampo, TEXTOS } from '../app/catalogo.js';
 import { RASCUNHO } from '../app/conteudo.js';
 import { IDIOMAS, textos } from '../app/i18n.js';
 import { pedir } from './api.js';
-import { anunciar, cabecalho, campoDeTexto, carregando, discreto, naoCarregou, NOMES, ocupar, principal, quando, secundario, subtitulo } from './pecas.js';
+import { criarAssistente } from './assistente.js';
+import { agrupar, anunciar, cabecalho, campoDeTexto, carregando, discreto, naoCarregou, NOMES, ocupar, principal, quando, secundario, subtitulo } from './pecas.js';
 import { criarProjetos, FORMATOS, nomearLugar } from './projetos.js';
 import { criarRascunho } from './rascunho.js';
+import { avisoDaIA, porQueFalta, PT, semTraducao, textoDaPagina, verIdiomas } from './traducao.js';
 
 const HISTORICO = 'historico';
 const chavesDe = ({ id, traduz }) => (traduz ? IDIOMAS.map((idioma) => `${id}.${idioma}`) : [id]);
@@ -15,11 +17,6 @@ const grupoDe = (campo) => GRUPOS.find((g) => camposDe(g).includes(campo));
 const simples = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const listar = new Intl.ListFormat('pt-BR');
 
-/** "Projetos: Título da seção": o nome do campo sozinho se repete pela página. */
-function nomeDoCampo(campo) {
-  const grupo = grupoDe(campo), secao = grupo.secoes.find((s) => s.campos.includes(campo));
-  return `${secao.titulo ?? grupo.titulo}: ${campo.rotulo}`;
-}
 /** Os campos de várias chaves, com os idiomas quando não são todos. */
 function descrever(chaves) {
   const porCampo = Map.groupBy(chaves, (chave) => CHAVES.get(chave).campo);
@@ -33,46 +30,54 @@ export function telaPagina(rota) {
   let aberto = null;         // id do grupo na tela
   let tentou = false;        // já tentou publicar: agora todo erro aparece
   const vivos = new Map();   // chave → { atualizar(), focar(lugar) } do que está na tela
+  const assistente = criarAssistente({ rascunho, atualizar, mudou, dizer, levarA(texto, idioma) {
+    const i = rascunho.valor('projetos').findIndex((p) => p.slug === texto.projeto);
+    return levarA([texto.projeto === undefined ? [`${texto.campo.id}.${idioma}`, ''] : ['projetos', `${i}.${texto.campo.nome}.${idioma}`]])[0];
+  } });
 
   // ── um campo, nos 4 idiomas quando se traduz ──
   function criarCampo(campo) {
     const { ler, escrever } = FORMATOS[campo.tipo] ?? FORMATOS.texto, longo = campo.itens || (campo.tipo === 'texto' && campo.max > 30);
-    const estadoDoCampo = criarEstado(campo);
+    const texto = TEXTOS.has(campo.id) ? textoDaPagina(rascunho, campo) : null; // e-mail e link, a IA não escreve
+    const ajuda = texto && assistente.ajudar({ id: campo.id, achar: () => texto, focar: (idioma) => vivos.get(campo.traduz ? `${campo.id}.${idioma}` : campo.id).focar() });
+    if (ajuda) vivos.set(`ajuda de ${campo.id}`, ajuda);
+    const estadoDoCampo = criarEstado(campo, texto, ajuda);
     const entradas = chavesDe(campo).map((chave) => {
       const { idioma } = CHAVES.get(chave);
       let saiu = false; // o erro só aparece depois que a pessoa termina de escrever
       const e = campoDeTexto({ id: `campo-${chave}`, longo, rotulo: idioma ? NOMES[idioma] : campo.rotulo, ajuda: idioma ? '' : campo.ajuda, lang: idioma && textos(idioma).htmlLang,
-        max: campo.itens ? 0 : campo.max, inputmode: { email: 'email', link: 'url' }[campo.tipo], aoLado: campo.traduz ? null : estadoDoCampo,
+        max: campo.itens ? 0 : campo.max, inputmode: { email: 'email', link: 'url' }[campo.tipo], ...(!campo.traduz && { aoLado: estadoDoCampo, noFim: ajuda?.sugerir }),
         oninput() { rascunho.escrever(chave, ler(e.entrada.value)); mudou(); },
         onchange() { saiu = true; atualizar(); } });
+      const limpo = (v) => conferir(chave, v).valor ?? v;
       const atualizar = () => {
-        if (document.activeElement !== e.entrada) e.escrever(escrever(rascunho.valor(chave)));
-        e.errar(saiu || tentou ? conferir(chave, rascunho.valor(chave)).erros?.[''] : '');
+        const valor = rascunho.valor(chave), deFora = !igual(limpo(ler(e.entrada.value)), limpo(valor)); // desfazer, a IA, outra aba
+        if (deFora || document.activeElement !== e.entrada) e.escrever(escrever(valor));
+        if (idioma) e.ajudar(avisoDaIA(texto, idioma));
+        e.errar(saiu || tentou || (idioma && texto.daIA(idioma)) ? conferir(chave, valor).erros?.[''] : '');
       };
       vivos.set(chave, { atualizar, focar: () => e.entrada.focus() });
       return e;
     });
-    if (!campo.traduz) return entradas[0].elemento;
-    return agrupar(campo, estadoDoCampo, campo.ajuda && el('p', { class: 'alv-campo__ajuda', text: campo.ajuda }),
+    if (!campo.traduz) return ajuda ? el('div', { class: 'campo' }, entradas[0].elemento, ajuda.painel) : entradas[0].elemento;
+    return agrupar({ ...campo, aoLado: [estadoDoCampo, ajuda.sugerir] }, ajuda.painel,
       el('div', { class: longo ? 'idiomas idiomas--longos' : 'idiomas' }, ...entradas.map((e) => e.elemento)));
   }
-  /** Um grupo com o nome e o estado na mesma linha. Embaixo, o estado sairia do lugar quando um erro aparece, e o clique no "Desfazer" se perderia. */
-  const agrupar = (campo, estadoDoCampo, ...filhos) => el('div', { class: 'campo', role: 'group', 'aria-labelledby': `grupo-${campo.id}` },
-    el('div', { class: 'campo__topo' }, el('span', { class: 'alv-ui-strong', id: `grupo-${campo.id}`, text: campo.rotulo }), estadoDoCampo), ...filhos);
 
   /** Ao lado do nome do campo: o que mudou, o que falta traduzir e como voltar atrás. */
-  function criarEstado(campo) {
+  function criarEstado(campo, doCampo = null, ajuda = null) {
     const chaves = chavesDe(campo), texto = el('span', { class: 'alv-ui-body-s' });
     const desfazer = discreto('Desfazer', { 'aria-label': `Desfazer: ${nomeDoCampo(campo)}`, onclick() { rascunho.desfazer(chaves); voltou('Desfeito.'); } });
     const original = discreto('Voltar ao original', { 'aria-label': `Voltar ao original: ${nomeDoCampo(campo)}`, onclick() { rascunho.voltarAoOriginal(chaves); voltou('De volta ao original.'); } });
-    const linha = el('div', { class: 'campo__estado' }, texto, desfazer, original);
+    const linha = el('div', { class: 'campo__estado' }, texto, ajuda?.traduzir, desfazer, original);
     const voltou = (aviso) => { mudou(); anunciar(aviso); vivos.get(chaves[0]).focar(); };
     vivos.set(`estado de ${campo.id}`, { atualizar() {
-      const mudadas = chaves.filter(rascunho.mudou), iguais = chaves.filter((c) => !rascunho.mudou(c)), disputadas = chaves.filter(rascunho.disputada);
+      const mudadas = chaves.filter(rascunho.mudou), disputadas = chaves.filter(rascunho.disputada), falta = doCampo ? semTraducao(doCampo) : [];
+      const soOutros = campo.traduz && mudadas.length && !rascunho.mudou(`${campo.id}.${PT}`) && mudadas.length < IDIOMAS.length - 1;
       desfazer.hidden = !mudadas.length;
       original.hidden = !chaves.some((c) => c in estado.mudancas && rascunho.paraEnviar().mudancas[c] !== null);
       texto.textContent = [
-        mudadas.length && (campo.traduz && iguais.length ? `Mudou só em ${listar.format(mudadas.map((c) => NOMES[CHAVES.get(c).idioma]))}. Confira os outros idiomas.` : 'Ainda não publicado.'),
+        falta.length ? porQueFalta(doCampo, falta) : soOutros ? `Mudou só em ${verIdiomas(mudadas.map((c) => CHAVES.get(c).idioma))}. Confira os outros idiomas.` : mudadas.length && 'Ainda não publicado.',
         disputadas.length && `Outra aba publicou aqui também: ${disputadas.map((c) => `“${(FORMATOS[campo.tipo] ?? FORMATOS.resumo).escrever(rascunho.publicado(c))}”`).join(' · ')}.`,
       ].filter(Boolean).join(' ');
       texto.hidden = !texto.textContent;
@@ -113,9 +118,9 @@ export function telaPagina(rota) {
       s.titulo && el('h3', { class: 'alv-title', text: s.titulo }), s.ajuda && el('p', { class: 'alv-campo__ajuda', text: s.ajuda }),
       ...s.campos.map((c) => {
         if (c.tipo !== 'projetos') return criarCampo(c);
-        const projetos = criarProjetos({ rascunho, mudou, exigir: () => tentou });
+        const projetos = criarProjetos({ rascunho, mudou, exigir: () => tentou, assistente });
         vivos.set('projetos', projetos);
-        return agrupar(c, criarEstado(c), projetos.elemento);
+        return agrupar({ ...c, aoLado: [criarEstado(c)] }, projetos.elemento);
       })))));
     atualizar();
     if (focar) { scrollTo(0, 0); titulo.focus({ preventScroll: true }); }
@@ -156,7 +161,7 @@ export function telaPagina(rota) {
       const antes = rascunho.trocar({}), desfazer = voltarAo(antes);
       tentou = false; mudou(); dizer('Rascunho descartado.', desfazer); desfazer.focus(); // o botão clicado saiu da tela
     } }));
-  const publicacao = el('section', { class: 'publicacao', 'aria-label': 'Publicação' }, el('div', {}, situacao, faltas, recado), botoes);
+  const publicacao = el('section', { class: 'publicacao', 'aria-label': 'Publicação' }, el('div', {}, situacao, assistente.faixa, faltas, recado), botoes);
 
   /** Diz algo ao lado dos botões, com o que dá para fazer a respeito. Some na próxima edição. */
   function dizer(texto, ...acoes) { recado.replaceChildren(texto, ...acoes); atualizar(); anunciar(texto); }
@@ -172,6 +177,7 @@ export function telaPagina(rota) {
 
   function atualizar() {
     vivos.forEach((v) => v.atualizar());
+    assistente.atualizar();
     const mudados = new Set(rascunho.mudadas().map((chave) => CHAVES.get(chave).campo));
     for (const { grupo, quantas } of links) { const n = camposDe(grupo).filter((c) => mudados.has(c)).length; quantas.textContent = n ? mudancasNoTexto(n) : ''; }
     noAr.textContent = estado.versao ? `No ar: a versão ${estado.versao}, publicada ${quando(estado.criadaEm)}.` : 'No ar: os textos originais, do código.';
@@ -230,6 +236,6 @@ export function telaPagina(rota) {
   return {
     elemento: el('div', { class: 'tela' }, el('div', { class: 'cabecalho' }, cabecalho('vim ~/pagina', 'Página'), noAr), el('div', { class: 'edicao' }, partes, meio), publicacao),
     ir({ resto }) { if (estado) abrirParte(resto[0]); },
-    sair() { removeEventListener('storage', outraAba); clearTimeout(espera); },
+    sair() { removeEventListener('storage', outraAba); clearTimeout(espera); assistente.sair(); },
   };
 }

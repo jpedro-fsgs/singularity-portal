@@ -35,7 +35,7 @@ function porque({ name, etapa, status, motivo }) {
   if (status >= 200) return 'nao_e_llm';
   return motivo === 'demorou' ? 'demorou' : 'sem_resposta';
 }
-const falha = (e) => ({ erro: 'llm', porque: porque(e), dito: e.status ? e.motivo ?? '' : '' });
+export const falha = (e) => ({ erro: 'llm', porque: porque(e), dito: e.status ? e.motivo ?? '' : '' });
 
 /** @param {{ llm: ReturnType<import('../llm/atual.js').criarAtual>, deps?: { fetch?: typeof fetch } }} o */
 export function criarEscolha({ llm, config, banco, desejos, vigia, agora = Date.now, deps }) {

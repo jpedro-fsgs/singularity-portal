@@ -45,9 +45,9 @@ function criarCampo(tag, { id, rotulo, ajuda = '', ...attrs }, opcoes, ...aoLado
     },
   };
 }
-/** Com contador, só quando o fim está perto. */
-export function campoDeTexto({ max = 0, longo = false, aoLado = null, ...resto }) {
-  const contador = el('span', { class: 'alv-meta' }), campo = criarCampo(longo ? 'textarea' : 'input', resto, [], aoLado, contador), { entrada } = campo;
+/** Com contador, só quando o fim está perto. `aoLado` do rótulo e `noFim` da mesma linha cabem outras peças. */
+export function campoDeTexto({ max = 0, longo = false, aoLado = null, noFim = null, ...resto }) {
+  const contador = el('span', { class: 'alv-meta' }), campo = criarCampo(longo ? 'textarea' : 'input', resto, [], aoLado, contador, noFim), { entrada } = campo;
   function medir() {
     const texto = entrada.value, n = [...texto.trim()].length;
     contador.textContent = max && n > max * 0.8 ? `${n} de ${max}` : '';
@@ -66,6 +66,14 @@ export function campoDeEscolha({ opcoes = [], ...resto }) {
     oferecer(lista, valor = entrada.value) { entrada.replaceChildren(...criar(lista)); entrada.value = lista.some(([v]) => v === valor) ? valor : lista[0]?.[0] ?? ''; },
   };
 }
+
+/**
+ * Um grupo de campos, com o nome e o que fica `aoLado` dele na mesma linha. Embaixo, um botão sairia do lugar quando um erro
+ * aparece, e o clique nele se perderia.
+ */
+export const agrupar = ({ id, rotulo, ajuda, aoLado = [] }, ...filhos) => el('div', { class: 'campo', role: 'group', 'aria-labelledby': `grupo-${id}` },
+  el('div', { class: 'campo__topo' }, el('span', { class: 'alv-ui-strong', id: `grupo-${id}`, text: rotulo }), ...aoLado),
+  ajuda && el('p', { class: 'alv-campo__ajuda', text: ajuda }), ...filhos);
 
 // ── avisos ───────────────────────────────────────────────────────────────
 /** Diz em voz alta, para quem usa leitor de tela, o que mudou na tela. */

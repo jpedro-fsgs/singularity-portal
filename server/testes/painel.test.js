@@ -2,18 +2,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { criarApp } from '../app.js';
+import { pareceSenha } from '../painel/acesso.js';
 import { DIA, HORA, montar, ok, provedorFalso, subirPainel as subir } from './apoio.js';
 
 const LLM = { servico: 'openai', protocolo: 'chat', chave: 'sk-x' };
 const ROTAS = [['GET', '/resumo'], ['GET', '/orbitas'], ['GET', '/orbitas/manga'], ['POST', '/orbitas', { texto: 'x' }], ['POST', '/orbitas/manga/apagar'], ['POST', '/orbitas/manga/tirar'],
   ['PUT', '/orbitas/manga/nomes', { pt: 'x', en: 'x', es: 'x', 'zh-Hans': 'x' }], ['POST', '/desfazer', { id: 'x'.repeat(36) }], ['GET', '/pagina'], ['PUT', '/pagina', { base: 0, mudancas: { 'tagline.pt': 'x' } }],
-  ['GET', '/llm'], ['DELETE', '/llm'], ['POST', '/llm/modelos', LLM], ['POST', '/llm/testar', { ...LLM, modelo: 'm', esforco: 'none', precos: { entrada: 1, saida: 1, vetor: 0 } }], ['POST', '/llm/desfazer', { id: 'x'.repeat(36) }]];
+  ['GET', '/llm'], ['DELETE', '/llm'], ['POST', '/llm/modelos', LLM], ['POST', '/llm/testar', { ...LLM, modelo: 'm', esforco: 'none', precos: { entrada: 1, saida: 1, vetor: 0 } }], ['POST', '/llm/desfazer', { id: 'x'.repeat(36) }],
+  ['POST', '/textos/traduzir', { textos: [{ campo: 'tagline', linhas: ['x'], para: ['en'] }] }], ['POST', '/textos/sugerir', { campo: 'tagline', linhas: ['x'] }]];
 
 // ── quem entra ──────────────────────────────────────────────────────────
 test('a senha sai do servidor, entra como foi copiada ou digitada, e trocá-la fecha quem estava dentro', async () => {
   const { app, pedir, entrar, painel, banco } = await subir();
   const senha = await entrar();
   assert.match(senha, /^([0-9a-hjkmnp-tv-z]{4}-){4}[0-9a-hjkmnp-tv-z]{4}$/);
+  assert.ok(pareceSenha(senha), 'colada no lugar da chave do LLM, é reconhecida e não sai do servidor');
   assert.ok(!banco.senha().includes(senha), 'o banco só guarda o resumo');
   for (const jeito of [senha, ` ${senha.toUpperCase()} `, senha.replaceAll('-', ' '), senha.replaceAll('0', 'O').replaceAll('1', 'l')]) assert.equal((await pedir('POST', '/sessao', { senha: jeito }))[0], 200, jeito);
   for (const errada of ['', 'x', senha.slice(1), `${senha}0`]) assert.deepEqual((await pedir('POST', '/sessao', { senha: errada })).slice(0, 2), [401, { erro: 'senha_errada' }]);

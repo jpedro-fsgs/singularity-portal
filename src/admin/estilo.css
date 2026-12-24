@@ -135,6 +135,16 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
   .partes__link[aria-current] { padding-left: var(--space-3); }
 }
 
+/* a ajuda da IA */
+.campo__topo > .campo__sugerir { margin-left: auto; padding-block: 0; }
+.campo__topo > .alv-meta + .campo__sugerir { margin-left: 0; } /* aqui quem empurra é o contador */
+.campo > .alv-campo { max-width: 640px; }
+.sugestoes { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-3); padding: var(--space-4); border-left: 2px solid var(--acento); background-color: var(--superficie-baixa); }
+.sugestoes .alv-campo { max-width: 640px; }
+.sugestoes__lista { margin: 0; padding: 0; list-style: none; }
+.sugestao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding: var(--space-3) 0; border-top: 1px solid var(--linha); }
+.sugestao__texto { display: flex; flex: 1 1 300px; flex-direction: column; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+
 .projetos, .versoes { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .projeto { background-color: var(--superficie); }
 .projeto summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); padding: var(--space-4); }
@@ -160,6 +170,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
   .cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .orbitas__criar .alv-btn-moldura { margin-top: 0; }
   .publicacao { padding: var(--space-3) var(--space-4); }
+  .campo__topo > .campo__estado { order: 1; flex-basis: 100%; } /* embaixo do nome, que divide a linha com "Sugerir" */
 }
 @media (forced-colors: active) { /* alto contraste: só a cor do sistema */
   .desenho { stroke: CanvasText; }

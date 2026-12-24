@@ -12,9 +12,12 @@ export const HORA = 3600 * 1000, DIA = 24 * HORA;
 export const CAIXA = { partes: [{ tipo: 'caixa', dim: [1, 1, 1] }] };
 export const ok = (conceito, rotulos = {}) => ({ status: 'ok', conceito, rotulos: { pt: conceito, en: conceito, es: conceito, zh: conceito, ...rotulos } });
 
-/** respostas: texto → JSON de normalização; gerar(conceito, n) → JSON da geometria (ou lança). */
-export function provedorFalso({ respostas = {}, gerar = () => CAIXA, vetores = null, custo = 0.0001, custoMaximo = 0.001 } = {}) {
-  const chamadas = { normalizar: [], gerar: [], vetor: [] };
+/**
+ * respostas: texto → JSON de normalização; gerar(conceito, n) → JSON da geometria (ou lança);
+ * escrever(o que o painel mandou, n) → JSON da tradução ou das sugestões (ou lança, ou undefined para "não quero").
+ */
+export function provedorFalso({ respostas = {}, gerar = () => CAIXA, vetores = null, escrever = () => ({}), custo = 0.0001, custoMaximo = 0.001 } = {}) {
+  const chamadas = { normalizar: [], gerar: [], vetor: [], escrever: [] };
   return {
     nome: 'falso', versao: 'v1', vetorModelo: vetores ? 'vetor-falso' : null, chamadas,
     custoMaximo: { normalizar: custoMaximo, gerar: custoMaximo, vetor: 0 },
@@ -22,6 +25,12 @@ export function provedorFalso({ respostas = {}, gerar = () => CAIXA, vetores = n
     async normalizar(texto, _idioma) { chamadas.normalizar.push(texto); return { json: respostas[texto] ?? ok(texto.toLowerCase()), custo }; },
     async gerar(conceito) { chamadas.gerar.push(conceito); return { json: await gerar(conceito, chamadas.gerar.length), custo }; },
     async vetor(texto) { chamadas.vetor.push(texto); return { vetor: Float32Array.from(vetores(texto)), custo: 0 }; },
+    async escrever({ usuario, ...pergunta }) {
+      const dados = JSON.parse(usuario);
+      chamadas.escrever.push({ ...pergunta, dados });
+      const escrito = await escrever(dados, chamadas.escrever.length);
+      return { json: escrito ?? null, custo, recusa: escrito === undefined };
+    },
   };
 }
 

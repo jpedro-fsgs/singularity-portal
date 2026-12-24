@@ -10,13 +10,14 @@ export function criarRascunho(guarda) {
   let noAr = { versao: 0, mudancas: {} };
   let mudancas = {};          // chave → valor. null é voltar ao original
   let disputadas = new Set(); // mudaram aqui e também numa versão que outra aba publicou. Também ficam guardadas, até resolver
+  let notas = {};             // o que a IA traduziu: "tagline.en" → { de: o português, feito: a tradução } (ver traducao.js)
 
   const publicado = (chave) => em(noAr.mudancas, chave);
   const valor = (chave) => (chave in mudancas ? em(mudancas, chave) : publicado(chave));
 
   function guardar() {
-    if (Object.keys(mudancas).length) guarda.setItem(RASCUNHO, JSON.stringify({ base: noAr.versao, mudancas, disputadas: [...disputadas] }));
-    else guarda.removeItem(RASCUNHO);
+    if (Object.keys(mudancas).length) guarda.setItem(RASCUNHO, JSON.stringify({ base: noAr.versao, mudancas, disputadas: [...disputadas], notas }));
+    else guarda.removeItem(RASCUNHO); // as notas ficam na memória: descartar tem volta
   }
   function ler() {
     try { return JSON.parse(guarda.getItem(RASCUNHO)) ?? {}; } catch { return {}; }
@@ -44,6 +45,8 @@ export function criarRascunho(guarda) {
     paraEnviar: () => ({ base: noAr.versao, mudancas }),
 
     escrever(chave, bruto) { por(chave, bruto); guardar(); },
+    nota: (id) => notas[id],
+    anotar(id, nota) { notas[id] = nota; guardar(); },
     desfazer(chaves) { chaves.forEach((chave) => por(chave, publicado(chave))); guardar(); },
     voltarAoOriginal(chaves) { chaves.forEach((chave) => por(chave, original(chave))); guardar(); },
     /** Uma versão antiga inteira, como rascunho. Devolve o que havia nele. */
@@ -60,6 +63,7 @@ export function criarRascunho(guarda) {
       const guardado = ler(), base = minha ? versao : guardado.base ?? versao, jaDisputadas = minha ? [] : guardado.disputadas ?? [];
       const antes = base === versao ? novas : base === 0 ? {} : versoes.find((v) => v.versao === base)?.mudancas;
       noAr = { versao, mudancas: novas };
+      notas = minha ? {} : guardado.notas ?? {}; // publicado, foi conferido
       refazer(guardado.mudancas ?? {});
       disputadas = new Set(Object.keys(mudancas).filter((chave) => jaDisputadas.includes(chave) || !antes || !igual(em(antes, chave), publicado(chave))));
       guardar(); // uma vez só, no fim: gravar um meio-termo acordaria a outra aba, que acordaria esta, sem parar

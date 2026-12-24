@@ -1,4 +1,5 @@
 // As rotas de /api/admin. Sem sessão, só dá para perguntar se há uma, entrar e sair.
+import { TEXTOS } from '../../src/app/catalogo.js';
 import { IDIOMAS } from '../desejos.js';
 import { PROTOCOLOS } from '../llm/protocolos.js';
 import { SERVICOS } from '../llm/servicos.js';
@@ -35,11 +36,16 @@ const escolhido = {
   precos: { type: 'object', additionalProperties: false, required: Object.keys(porMilhao), properties: porMilhao },
 };
 
-const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, tarde_demais: 410, teto: 409, llm: 502 };
+const varios = (items, maxItems, minItems = 0) => ({ type: 'array', minItems, maxItems, items });
+const objeto = (properties, required) => corpo(properties, required).body;
+const paraEscrever = { campo: um([...TEXTOS.keys()]), linhas: varios(texto(4000), 20), vizinhos: varios(objeto({ nome: texto(200), texto: texto(4000) }), 12) };
+const paraTraduzir = objeto({ ...paraEscrever, projeto: texto(100), para: { ...varios(um(IDIOMAS.slice(1)), 3, 1), uniqueItems: true } }, ['campo', 'linhas', 'para']);
+
+const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, tarde_demais: 410, teto: 409, sem_llm: 409, llm: 502 };
 const responder = (resposta, r) => (r.erro ? resposta.code(STATUS[r.erro] ?? 400).send(r) : r);
 
 /** @param {ReturnType<import('./index.js').criarPainel>} painel */
-export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, resumo }) => async (api) => {
+export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, assistente, resumo }) => async (api) => {
   const aberta = { config: { aberta: true } };
 
   api.addHook('onRequest', async (req, resposta) => { // antes de ler o corpo do pedido
@@ -92,4 +98,10 @@ export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, resumo }) => async
     req.log.info({ versao: r.versao }, 'página publicada');
     return verPagina();
   });
+
+  // ── a ajuda do LLM com os textos: só escreve no rascunho de quem pediu ──
+  const grande = 128 * 1024; // textos nos 4 idiomas, com o que há em volta deles
+  api.post('/textos/traduzir', { bodyLimit: grande, schema: corpo({ textos: varios(paraTraduzir, 12, 1) }) }, async (req, resposta) => responder(resposta, await assistente.traduzir(req.body.textos)));
+  api.post('/textos/sugerir', { bodyLimit: grande, schema: corpo({ ...paraEscrever, pedido: texto(300) }, ['campo', 'linhas']) },
+    async (req, resposta) => responder(resposta, await assistente.sugerir(req.body)));
 };

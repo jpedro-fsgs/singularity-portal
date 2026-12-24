@@ -2,7 +2,7 @@
 import { CAIXA, json, provedorFalso } from '../../server/testes/apoio.js';
 import { original } from '../../src/app/catalogo.js';
 import { textos } from '../../src/app/i18n.js';
-import { abrir, chegar, comBorda, expect, percorrerFoco, pt, recarregar, semViolacoes, test as base } from './apoio.js';
+import { abrir, chegar, comBorda, demorado, expect, percorrerFoco, pt, recarregar, semViolacoes, test as base } from './apoio.js';
 
 const test = base.extend({
   /** A página, com o dono já dentro do painel. */
@@ -551,6 +551,141 @@ test('duas abas abertas: o que se escreve ou publica numa aparece na outra', asy
   await expect(outra.getByText('prévia sem mudanças')).toBeVisible();
 });
 
+// ── a IA nos textos ──────────────────────────────────────────────────────
+// Quem responde é o modo simulado: "[en] …" é uma tradução, e "… (1)", uma sugestão.
+const APRESENTACAO = 'Primeira tela: Apresentação';
+const doTexto = (page, nome = 'Apresentação') => page.getByRole('group', { name: nome, exact: true });
+
+test('IA: traduz o que mudou só em português, deixa o que foi escrito à mão, e só vai ao ar ao publicar', async ({ dono: page, visitante }) => {
+  await abrir(page, '/admin#/pagina/abertura');
+  await expect(botao(page, 'Traduzir')).toBeHidden();
+  await campo(page, 'tagline.pt').fill('Frase nova');
+  await expect(faixa(page)).toContainText('1 texto sem tradução.');
+  await botao(page, `Traduzir para os outros idiomas: ${APRESENTACAO}`).click();
+  await expect(faixa(page)).toContainText('Apresentação: traduzido para inglês, espanhol e chinês. Confira antes de publicar.');
+  for (const idioma of ['en', 'es', 'zh-Hans']) await expect(campo(page, `tagline.${idioma}`)).toHaveValue(`[${idioma}] Frase nova`);
+  await expect(campo(page, 'tagline.en')).toBeFocused(); // o botão clicado saiu da tela
+  await expect(doTexto(page).getByText('Da IA. Confira.')).toHaveCount(2);
+  await expect(doTexto(page).getByText('Da IA. Peça a quem fala chinês para ler.')).toBeVisible();
+  await expect(faixa(page).getByText('sem tradução')).toBeHidden();
+
+  await botao(page, 'Desfazer', faixa(page)).click();
+  await expect(campo(page, 'tagline.en')).toHaveValue(textos('en').tagline);
+  await expect(campo(page, 'tagline.pt')).toHaveValue('Frase nova');
+  await botao(page, 'Traduzir', faixa(page)).click();
+  await expect(faixa(page)).toContainText('1 texto traduzido.');
+  await expect(botao(page, 'Desfazer', faixa(page))).toBeFocused();
+
+  await campo(page, 'tagline.en').fill('By hand');
+  await campo(page, 'tagline.pt').fill('Outra frase');
+  await expect(doTexto(page)).toContainText('O português mudou depois da tradução.');
+  await recarregar(page); // o rascunho lembra o que é da IA
+  await botao(page, `Traduzir para espanhol e chinês: ${APRESENTACAO}`).click();
+  await expect(campo(page, 'tagline.es')).toHaveValue('[es] Outra frase');
+  await expect(campo(page, 'tagline.en')).toHaveValue('By hand');
+
+  await botao(page, 'Publicar').click();
+  await expect(faixa(page)).toContainText('Versão 1 no ar.');
+  await expect(page.getByText('Da IA. Confira.')).toHaveCount(0);
+  const site = await visitante();
+  for (const [idioma, frase] of [['es', '[es] Outra frase'], ['en', 'By hand']]) { await chegar(site, `/?lang=${idioma}`); await expect(site.locator('[data-i18n="tagline"]')).toHaveText(frase); }
+});
+
+test('IA: um projeto novo se escreve só em português, e um clique traduz o resto', async ({ dono: page, servidor }) => {
+  await abrir(page, '/admin#/pagina/projetos');
+  await botao(page, 'Novo projeto').click();
+  const novo = page.locator('.projeto').last(), noNovo = (nome, idioma) => doTexto(novo, nome).getByLabel(idioma);
+  await noNovo('Título', 'português').fill('Átomo');
+  await noNovo('Descrição', 'português').fill('Um teste.');
+  await noNovo('Etiquetas', 'português').fill('Um, Dois');
+  await expect(faixa(page)).toContainText('3 textos sem tradução.');
+  await botao(page, 'Traduzir', faixa(page)).click();
+  await expect(faixa(page)).toContainText('3 textos traduzidos.');
+  await expect(noNovo('Descrição', 'inglês')).toHaveValue('[en] Um teste.'); // e o cartão continua aberto
+  await expect(noNovo('Etiquetas', 'chinês')).toHaveValue('[zh-Hans] Um, [zh-Hans] Dois');
+  await botao(page, 'Publicar').click();
+  await expect(faixa(page)).toContainText('Versão 1 no ar.');
+  expect(servidor.painel.pagina.noAr().mudancas.projetos.at(-1).titulo).toEqual({ pt: 'Átomo', en: '[en] Átomo', es: '[es] Átomo', 'zh-Hans': '[zh-Hans] Átomo' });
+});
+
+test('IA: sugere três textos, e o escolhido entra no rascunho já traduzido', async ({ dono: page }) => {
+  await abrir(page, '/admin#/pagina/abertura');
+  const sugerir = botao(page, `Sugerir: ${APRESENTACAO}`), pedido = page.getByLabel('O que você quer?').filter({ visible: true });
+  await sugerir.click();
+  await expect(pedido).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sugerir).toBeFocused();
+  await expect(sugerir).toHaveAttribute('aria-expanded', 'false');
+
+  await campo(page, 'tagline.pt').fill('');
+  await sugerir.click();
+  await botao(page, 'Sugerir textos').click();
+  await expect(page.getByText('O texto está vazio: diga do que ele precisa falar.')).toBeVisible();
+  await expect(pedido).toBeFocused();
+  await pedido.fill('algo sobre contêineres');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.sugestao p')).toHaveText([1, 2, 3].map((n) => `algo sobre contêineres (${n})`));
+  await botao(page, 'Usar e traduzir', page.locator('.sugestao').nth(1)).click();
+  await expect(campo(page, 'tagline.pt')).toHaveValue('algo sobre contêineres (2)');
+  await expect(campo(page, 'tagline.pt')).toBeFocused();
+  await expect(faixa(page)).toContainText('Apresentação: a sugestão está no rascunho, nos 4 idiomas. Confira antes de publicar.');
+  await expect(campo(page, 'tagline.es')).toHaveValue('[es] algo sobre contêineres (2)');
+  await expect(sugerir).toHaveAttribute('aria-expanded', 'false');
+  await botao(page, 'Desfazer', faixa(page)).click();
+  await expect(campo(page, 'tagline.es')).toHaveValue(textos('es').tagline);
+  await expect(campo(page, 'tagline.pt')).toHaveValue('');
+
+  await page.getByRole('link', { name: 'Busca e prévia' }).click();
+  await botao(page, 'Sugerir: No Google e na aba do navegador: Título').click();
+  await botao(page, 'Sugerir textos').filter({ visible: true }).click();
+  await botao(page, 'Usar').first().click(); // só existe em português: nada a traduzir
+  await expect(campo(page, 'pagina.titulo')).toHaveValue(`${original('pagina.titulo')} (1)`);
+  await expect(faixa(page)).toContainText('Título: a sugestão está no rascunho.');
+});
+
+test('IA: o que passa do tamanho aparece como erro, com um atalho', async ({ dono: page }) => {
+  await page.route('**/api/admin/textos/traduzir', (rota) => rota.fulfill({ json: { textos: [{ n: 0, idioma: 'es', linhas: ['x'.repeat(163)] }], custo: 0.00031, falha: { erro: 'llm', porque: 'limite', dito: '' } } }));
+  await abrir(page, '/admin#/pagina/abertura');
+  await campo(page, 'tagline.pt').fill('Frase nova');
+  await botao(page, `Traduzir para os outros idiomas: ${APRESENTACAO}`).click();
+  await expect(faixa(page)).toContainText('Apresentação: traduzido para espanhol, por US$ 0,00031. O serviço do LLM pediu para esperar');
+  await expect(doTexto(page)).toContainText('Não cabe: tire 3 letras.');
+  await expect(botao(page, `Traduzir para inglês e chinês: ${APRESENTACAO}`)).toBeVisible(); // o que faltou continua na fila
+  await botao(page, `${APRESENTACAO} (espanhol)`, faixa(page)).click();
+  await expect(campo(page, 'tagline.es')).toBeFocused();
+});
+
+test.describe('IA sem dinheiro no dia', () => {
+  test.use({ env: { TETO_DIARIO_USD: '0' }, provedor: async ({}, use) => { await use(provedorFalso()); } });
+  test('diz por quê, e o rascunho fica como estava', async ({ dono: page }) => {
+    await abrir(page, '/admin#/pagina/abertura');
+    await campo(page, 'tagline.pt').fill('Frase nova');
+    await botao(page, `Traduzir para os outros idiomas: ${APRESENTACAO}`).click();
+    await expect(faixa(page)).toContainText('Acabou o que o teto do dia já liberou.');
+    await expect(campo(page, 'tagline.en')).toHaveValue(textos('en').tagline);
+    await botao(page, `Sugerir: ${APRESENTACAO}`).click();
+    await botao(page, 'Sugerir textos').filter({ visible: true }).click();
+    await expect(doTexto(page)).toContainText('Acabou o que o teto do dia já liberou.');
+  });
+});
+
+test.describe('IA devagar', () => {
+  test.use({ provedor: demorado('escrever') });
+  test('quem escreve enquanto a IA responde fica com o que escreveu', async ({ dono: page, provedor }) => {
+    await abrir(page, '/admin#/pagina/abertura');
+    await campo(page, 'tagline.pt').fill('Frase nova');
+    await campo(page, 'rolar.pt').fill('desça');
+    await botao(page, `Traduzir para os outros idiomas: ${APRESENTACAO}`).click();
+    await expect(botao(page, `Traduzindo…: ${APRESENTACAO}`)).toHaveAttribute('aria-busy', 'true');
+    await expect(faixa(page)).toContainText('1 texto sem tradução.'); // o outro
+    await campo(page, 'tagline.en').fill('By hand');
+    provedor.terminar();
+    await expect(campo(page, 'tagline.es')).toHaveValue('[es] Frase nova');
+    await expect(campo(page, 'tagline.en')).toHaveValue('By hand');
+    await expect(faixa(page)).toContainText('Apresentação: traduzido para espanhol e chinês.');
+  });
+});
+
 // ── para todos ───────────────────────────────────────────────────────────
 for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['dia', 320, 640]]) {
   test.describe(`tema ${tema} em ${width} px`, () => {
@@ -573,6 +708,16 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
       await botao(page, 'Publicar').click();
       await expect(faixa(page)).toContainText('para publicar');
       await conferir('projeto com erros');
+      await botao(page, 'Descartar').click();
+      await abrir(page, '/admin#/pagina/abertura');
+      await campo(page, 'tagline.pt').fill('Frase nova');
+      await botao(page, 'Traduzir', faixa(page)).click();
+      await expect(faixa(page)).toContainText('1 texto traduzido.');
+      await campo(page, 'rolar.pt').fill('desça');
+      await botao(page, `Sugerir: ${APRESENTACAO}`).click();
+      await botao(page, 'Sugerir textos').click();
+      await expect(page.locator('.sugestao')).toHaveCount(3);
+      await conferir('textos da IA');
       await abrir(page, '/admin#/llm');
       await doLlm(page, 'Chave de API').fill(CHAVE);
       await botao(page, 'Buscar modelos').click();
@@ -608,7 +753,11 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
       await abrir(page, '/admin#/pagina/projetos');
       await page.locator('.projeto summary').first().click();
       await page.getByLabel('Mostrar no site').first().uncheck(); // com uma mudança, aparecem os botões de publicar e de desfazer
-      await conferir(40);
+      await page.locator('.projeto .campo__sugerir').first().click();
+      await botao(page, 'Sugerir textos').filter({ visible: true }).click();
+      await expect(page.locator('.sugestao')).toHaveCount(3);
+      await expect(botao(page, 'Sugerir textos').filter({ visible: true })).not.toHaveClass(/alv-ativo/);
+      await conferir(45);
       await abrir(page, '/admin#/llm');
       await doLlm(page, 'Chave de API').fill(CHAVE);
       await botao(page, 'Buscar modelos').click();

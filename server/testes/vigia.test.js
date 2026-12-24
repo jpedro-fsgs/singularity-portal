@@ -68,7 +68,7 @@ test('a prova é uma por dia, e acha a chave vencida mesmo sem visitante', async
 test('a prova confere a resposta inteira, conta no teto e não deixa nada no site', async () => {
   const s = await subir({ nome: 'inteira', provedor: provedorFalso({ vetores: () => [1, 0] }) });
   await s.vigia.ronda();
-  assert.deepEqual(Object.values(s.provedor.chamadas).map((c) => c.length), [1, 1, 1]);
+  assert.deepEqual(Object.values(s.provedor.chamadas).map((c) => c.length), [1, 1, 1, 0]);
   assert.ok(Math.abs(s.limites.gastoHoje() - 0.0002) < 1e-9);
   assert.deepEqual([s.vivos(), s.banco.listarModelos()], [[], []]);
   s.banco.fechar();

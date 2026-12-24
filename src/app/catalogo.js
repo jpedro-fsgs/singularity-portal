@@ -134,11 +134,28 @@ export const GRUPOS = [
   ] },
 ];
 
-export const PROJETO = { titulo: 60, descricao: 260, etiqueta: 30, etiquetas: 6, projetos: 12 };
+export const PROJETOS = 12; // quantos cabem
+/** O que cada projeto tem escrito. `nome` é onde fica dentro dele. */
+export const DO_PROJETO = [
+  { nome: 'titulo', ...texto('projetos.titulo', 'Título', 60) },
+  { nome: 'descricao', ...texto('projetos.descricao', 'Descrição', 260) },
+  { nome: 'tags', ...lista('projetos.tags', 'etiquetas', 'Etiquetas', 30, 6, 'Separe com vírgulas. Até 6.') },
+];
 
+const CAMPOS = GRUPOS.flatMap((g) => g.secoes).flatMap((s) => s.campos);
 /** chave → { campo, idioma }. Um campo que se traduz tem uma chave por idioma: "tagline.pt". */
-export const CHAVES = new Map(GRUPOS.flatMap((g) => g.secoes).flatMap((s) => s.campos)
-  .flatMap((campo) => (campo.traduz ? IDIOMAS.map((idioma) => [`${campo.id}.${idioma}`, { campo, idioma }]) : [[campo.id, { campo, idioma: null }]])));
+export const CHAVES = new Map(CAMPOS.flatMap((campo) => (campo.traduz ? IDIOMAS.map((idioma) => [`${campo.id}.${idioma}`, { campo, idioma }]) : [[campo.id, { campo, idioma: null }]])));
+/** id → campo, de tudo o que se escreve, inclusive dentro dos projetos: é com o que a IA pode ajudar. */
+export const TEXTOS = new Map([...CAMPOS.filter((c) => !['email', 'link', 'projetos'].includes(c.tipo)), ...DO_PROJETO].map((c) => [c.id, c]));
+
+/** Onde o campo aparece: a parte da página, a seção, se houver, e o nome dele. */
+export function lugarDoCampo(campo) {
+  if (DO_PROJETO.includes(campo)) return ['Projetos', 'Cartões', campo.rotulo];
+  const grupo = GRUPOS.find((g) => g.secoes.some((s) => s.campos.includes(campo)));
+  return [grupo.titulo, grupo.secoes.find((s) => s.campos.includes(campo)).titulo, campo.rotulo].filter(Boolean);
+}
+/** "Projetos: Título da seção": o nome do campo sozinho se repete pela página. */
+export const nomeDoCampo = (campo) => lugarDoCampo(campo).slice(-2).join(': ');
 
 /** O que está no código, para onde "voltar ao original" leva. */
 export function original(chave) {
@@ -152,7 +169,7 @@ export const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // ── conferência ──────────────────────────────────────────────────────────
 // Cada leitor devolve { valor } já limpo ou { erros }, por lugar dentro do campo ('' é o campo todo).
 const falha = (mensagem) => ({ erros: { '': mensagem } });
-const umaLinha = (t) => (typeof t === 'string' ? t : '').normalize('NFC').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+export const umaLinha = (t) => (typeof t === 'string' ? t : '').normalize('NFC').replace(/[\s\p{Cc}]+/gu, ' ').trim();
 
 function lerTexto(bruto, max) {
   const t = umaLinha(bruto), sobra = [...t].length - max;
@@ -189,35 +206,32 @@ function lerProjetos(bruto) {
   const erros = {}, valor = [], slugs = new Set();
   const ler = (onde, r) => { for (const [dentro, e] of Object.entries(r.erros ?? {})) erros[dentro ? `${onde}.${dentro}` : onde] = e; return r.valor; };
   const lidos = Array.isArray(bruto) ? bruto : [];
-  if (lidos.length > PROJETO.projetos) return falha(`Cabem até ${PROJETO.projetos} projetos.`);
+  if (lidos.length > PROJETOS) return falha(`Cabem até ${PROJETOS} projetos.`);
   lidos.forEach((p, i) => { // na ordem do formulário: o painel leva ao primeiro erro
-    const emCada = (nome, leitor) => Object.fromEntries(IDIOMAS.map((idioma) => [idioma, ler(`${i}.${nome}.${idioma}`, leitor(p?.[nome]?.[idioma]))]));
-    const titulo = emCada('titulo', (t) => lerTexto(t, PROJETO.titulo));
-    const descricao = emCada('descricao', (t) => lerTexto(t, PROJETO.descricao));
-    const tags = emCada('tags', (t) => lerLista(t, PROJETO.etiqueta, PROJETO.etiquetas, 'etiquetas'));
+    const escritos = Object.fromEntries(DO_PROJETO.map((campo) => [campo.nome, Object.fromEntries(IDIOMAS.map((idioma) => [idioma, ler(`${i}.${campo.nome}.${idioma}`, lerCampo(campo, p?.[campo.nome]?.[idioma]))]))]));
     const link = ler(`${i}.link`, lerLink(p?.link, 300)), slug = umaLinha(p?.slug);
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) erros[`${i}.slug`] = 'Use só letras minúsculas sem acento, números e traços.';
     else if (slugs.has(slug)) erros[`${i}.slug`] = 'Outro projeto já usa este nome.';
     slugs.add(slug);
-    valor.push({ slug, link, visivel: p?.visivel !== false, titulo, descricao, tags });
+    valor.push({ slug, link, visivel: p?.visivel !== false, ...escritos });
   });
   if (!valor.some((p) => p.visivel)) return falha('Deixe ao menos um projeto à mostra: a barra do site tem uma janela só para eles.');
   return Object.keys(erros).length ? { erros } : { valor };
 }
 
-/** Lê um valor vindo do formulário: { valor } já limpo, ou { erros } com a mensagem de cada lugar. */
-export function conferir(chave, bruto) {
-  const { campo } = CHAVES.get(chave) ?? {};
+/** Lê o valor de um campo vindo do formulário: { valor } já limpo, ou { erros } com a mensagem de cada lugar. */
+export function lerCampo(campo, bruto) {
   switch (campo?.tipo) {
     case 'texto': return lerTexto(bruto, campo.max);
     case 'paragrafos': return lerLista(bruto, campo.max, campo.itens, 'parágrafos');
     case 'etiquetas': return lerLista(bruto, campo.max, campo.itens, 'etiquetas');
     case 'email': return lerEmail(bruto, campo.max);
-    case 'link': return lerLink(bruto, campo.max, DOMINIOS[chave]);
+    case 'link': return lerLink(bruto, campo.max, DOMINIOS[campo.id]);
     case 'projetos': return lerProjetos(bruto);
   }
   return falha('Este campo não existe.');
 }
+export const conferir = (chave, bruto) => lerCampo(CHAVES.get(chave)?.campo, bruto);
 
 /**
  * O que está no ar com as mudanças por cima. Uma mudança null volta ao original.
