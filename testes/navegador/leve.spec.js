@@ -1,5 +1,5 @@
 // Versão leve e teste de capacidade: quem recebe o vídeo no lugar da cena, e o que dá para fazer com ele.
-import { abrir, chegar, demorado, desejar, esperarCriado, expect, pt, recarregar, sortear, test } from './apoio.js';
+import { abrir, acomodar, chegar, demorado, desejar, esperarCriado, expect, pt, recarregar, sortear, test } from './apoio.js';
 
 const video = (page) => page.locator('.leve__video').evaluate((v) => ({ arquivo: v.currentSrc.split('/').pop(), instante: v.currentTime, parado: v.paused, pronto: v.readyState }));
 const salvo = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sp:capacidade')));
@@ -129,12 +129,10 @@ test.describe('aparelho que fica lento depois de aprovado', () => {
       window.requestAnimationFrame = (f) => original((t) => { window.quadros++; f(t); });
     });
     await chegar(page);
-    const quadros = () => page.evaluate(() => window.quadros);
-    const antes = await quadros();
-    await page.waitForTimeout(500);
-    expect(await quadros()).toBe(antes);
+    const emMeioSegundo = () => page.evaluate(async () => { const antes = window.quadros; await new Promise((f) => setTimeout(f, 500)); return window.quadros - antes; });
+    await expect.poll(emMeioSegundo).toBe(0);
     await page.evaluate(() => window.olhar());
-    await expect.poll(quadros).toBeGreaterThan(antes + 5);
+    await expect.poll(emMeioSegundo).toBeGreaterThan(0);
   });
 });
 
@@ -174,7 +172,7 @@ test.describe('com menos movimento pedido ao aparelho', () => {
     await page.waitForLoadState('networkidle');
     const foto = async (alvo) => {
       await page.locator(alvo).evaluate((e) => e.scrollIntoView());
-      await page.waitForTimeout(500);
+      await acomodar(page);
       return page.screenshot({ clip: { x: 930, y: 0, width: 350, height: 560 } }); // onde não passa texto
     };
     const antes = await foto('#sistema');
@@ -190,7 +188,7 @@ test.describe('com menos movimento pedido ao aparelho', () => {
       await page.context().addCookies([{ name: 'sp_objeto', value: id, url: servidor.url }]);
       await chegar(page);
       await expect(page.locator('#status-texto')).toContainText('placa');
-      await page.waitForTimeout(500);
+      await acomodar(page);
       const foto = await page.screenshot({ clip: { x: 700, y: 330, width: 400, height: 50 } }); // abaixo da singularidade, que também é carmesim
       expect(await larguraCarmesim(page, foto), id).toBeGreaterThan(110);
     }
@@ -300,7 +298,7 @@ test.describe('o navegador toma o 3D de volta', () => {
     const peso = async () => (await page.screenshot({ clip: { x: 700, y: 0, width: 580, height: 560 } })).length; // a foto do fundo liso pesa quase nada
     await page.waitForLoadState('networkidle');
     await expect.poll(peso).toBeGreaterThan(20_000);
-    await page.waitForTimeout(500);
+    await acomodar(page);
     const cheia = await peso();
     await tomar(page);
     await expect.poll(peso).toBeLessThan(cheia / 4);

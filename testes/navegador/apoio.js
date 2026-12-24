@@ -91,6 +91,21 @@ export async function chegar(page, caminho) {
   await page.locator('#cena canvas, .leve__video').waitFor();
 }
 
+/**
+ * Espera a cena pausada parar de desenhar: a câmera chegou ao lugar, e o que passa atrás do texto já esmaeceu.
+ * Um prazo fixo não serve: a cena anda por quadro, e uma máquina lenta faz poucos por segundo.
+ */
+export const acomodar = (page) => page.evaluate(() => new Promise((pronto) => {
+  const gl = WebGL2RenderingContext.prototype, original = gl.clear; // o three.js limpa a tela no começo de cada desenho
+  let quietos = 0;
+  gl.clear = function (...a) { quietos = 0; original.apply(this, a); };
+  requestAnimationFrame(function quadro() {
+    if (++quietos < 10) return requestAnimationFrame(quadro);
+    gl.clear = original;
+    pronto();
+  });
+}));
+
 export async function desejar(page, texto) {
   await page.locator('#desejo').fill(texto);
   await page.locator('#criar-botao').click();

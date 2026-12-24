@@ -5,7 +5,7 @@ import { geometriaDoLlm } from '../../server/llm/expandir.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
 import { provedorFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA } from '../../src/app/i18n.js';
-import { chegar, desejar, esperarCriado, expect, pt, sortear, test } from './apoio.js';
+import { acomodar, chegar, desejar, esperarCriado, expect, pt, sortear, test } from './apoio.js';
 
 const REGRAS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 async function semViolacoes(page, onde) {
@@ -175,12 +175,14 @@ for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], [
         const universo = await universoCheio();
         await page.addInitScript(() => { let s = 1; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; }); // a poeira da cena é sorteada
         await page.route('**/api/universo', (r) => r.fulfill({ json: universo }));
+        const objetos = versao === 'leve' ? null : page.waitForResponse('**/api/universo');
         await chegar(page);
+        await (await objetos)?.finished(); // sem eles atrás do texto, a medida não diria nada
         const fracos = [];
         for (const alvo of ['#sistema', '#que-haja', '#propaganda', '#projetos', '#sobre', '#stack', '#contato']) {
           if (alvo === '#propaganda') await page.locator('#dispensar').click();
           await page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant', block: e.matches('.tela') ? 'start' : 'center' }));
-          await page.waitForTimeout(versao === 'leve' ? 200 : 900); // a câmera se acomoda
+          await acomodar(page);
           fracos.push(...await medirContraste(page, alvo));
         }
         expect(fracos).toEqual([]);
