@@ -4,7 +4,7 @@ import { geometriaDoLlm } from '../../server/llm/expandir.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
 import { provedorFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA } from '../../src/app/i18n.js';
-import { acomodar, chegar, comBorda, desejar, esperarCriado, expect, percorrerFoco, pt, semViolacoes, sortear, test } from './apoio.js';
+import { acomodar, apontarPara, chegar, comBorda, comVizinhos, desejar, esperarCriado, expect, percorrerFoco, pt, semViolacoes, sortear, test } from './apoio.js';
 
 const nunca = () => { throw new ErroLLM('HTTP 500', { status: 500 }); };
 
@@ -13,8 +13,13 @@ for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 390, 844]]) {
     test.use({ tema, viewport: { width, height }, provedor: async ({}, use) => { await use(provedorFalso({ gerar: nunca })); } });
 
     test('página, as 10 perguntas, campo com erro e propaganda', async ({ page }) => {
+      await comVizinhos(page);
       await chegar(page);
       await semViolacoes(page, 'chegada');
+      await apontarPara(page, 'melancia');
+      await semViolacoes(page, 'nome do objeto');
+      await page.locator('#orbita-ver').click();
+      await semViolacoes(page, 'acompanhando um objeto');
       for (const tipo of TIPOS_CAPTCHA) {
         await sortear(page, tipo);
         await desejar(page, 'farol');
@@ -74,6 +79,20 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
       expect(semFoco).toEqual([]);
     });
 
+    test.describe('órbitas', () => {
+      test.use({ modo: 'completa' });
+      test('os controles de quem acompanha um objeto também', async ({ page }) => {
+        await comVizinhos(page);
+        await chegar(page);
+        await page.locator('#cena').evaluate((e) => { e.style.visibility = 'hidden'; });
+        const controles = await page.locator('#orbita button').count();
+        await page.locator('#orbita-ver').click();
+        const { paradas, semFoco } = await percorrerFoco(page);
+        expect(paradas).toBeGreaterThan(8 + controles - 1); // o "ver o que está em órbita" deu lugar a eles
+        expect(semFoco).toEqual([]);
+      });
+    });
+
     test.describe('CAPTCHA', () => {
       test.use({ modo: 'completa', provedor: async ({}, use) => { await use(provedorFalso({ gerar: nunca })); } });
       test('o que já foi escolhido também mostra o foco', async ({ page }) => {
@@ -105,8 +124,13 @@ test.describe('alto contraste', () => {
 
   test('campo, botões, cartões e CAPTCHA têm borda, e dá para ver a escolha e o foco', async ({ page }) => {
     const foto = (alvo) => alvo.screenshot({ animations: 'disabled' });
+    await comVizinhos(page);
     await chegar(page);
+    await apontarPara(page, 'melancia');
+    await comBorda(page, '#mira-moldura, #mira-etiqueta', 2);
     await comBorda(page, 'main .alv-borda', 7); // campo, criar, 4 cartões e contato
+    await page.locator('#orbita-ver').click();
+    await comBorda(page, '#orbita-painel', 1);
     for (const [tipo, quantos] of [['qualia', 11], ['sonho', 5], ['morcego', 3], ['bonde', 2]]) { // com o diálogo e o botão
       await sortear(page, tipo);
       await desejar(page, 'farol');
@@ -153,6 +177,11 @@ for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], [
         const fracos = [];
         for (const alvo of ['#sistema', '#que-haja', '#propaganda', '#projetos', '#sobre', '#stack', '#contato']) {
           if (alvo === '#propaganda') await page.locator('#dispensar').click();
+          if (alvo === '#que-haja' && versao !== 'leve') { // daqui em diante, acompanhando o sólido mais perto da singularidade: é de onde a luz dela ocupa mais tela
+            await page.locator('#orbita-ver').click();
+            for (const _ of Object.keys(pt.orbita.solidos)) await page.locator('#orbita-anterior').click();
+            await expect(page.locator('#orbita-nome')).toHaveText(`${pt.orbita.acompanhando} · ${pt.orbita.solidos.icosaedro}`);
+          }
           await page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant', block: e.matches('.tela') ? 'start' : 'center' }));
           await acomodar(page);
           fracos.push(...await medirContraste(page, alvo));

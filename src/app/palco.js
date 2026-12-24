@@ -11,11 +11,11 @@ export const CAM_ABERTA = new THREE.Vector3(0, 2.6, 14);
 
 /** Os cinco sólidos do Alvorada, um por anel. */
 export const SOLIDOS = [
-  { raio: 2.0, geo: () => new THREE.IcosahedronGeometry(0.42) },
-  { raio: 2.8, geo: () => new THREE.OctahedronGeometry(0.36) },
-  { raio: 3.6, geo: () => new THREE.TetrahedronGeometry(0.34) },
-  { raio: 4.4, geo: () => new THREE.DodecahedronGeometry(0.38) },
-  { raio: 5.2, geo: () => new THREE.BoxGeometry(0.42, 0.42, 0.42) },
+  { nome: 'icosaedro', raio: 2.0, geo: () => new THREE.IcosahedronGeometry(0.42) },
+  { nome: 'octaedro', raio: 2.8, geo: () => new THREE.OctahedronGeometry(0.36) },
+  { nome: 'tetraedro', raio: 3.6, geo: () => new THREE.TetrahedronGeometry(0.34) },
+  { nome: 'dodecaedro', raio: 4.4, geo: () => new THREE.DodecahedronGeometry(0.38) },
+  { nome: 'cubo', raio: 5.2, geo: () => new THREE.BoxGeometry(0.42, 0.42, 0.42) },
 ].map((s, i) => ({ ...s, inclinacao: [0.32 + i * 0.07, (i % 2 ? -1 : 1) * (0.18 + i * 0.05)], papelDoAnel: i % 2 ? 'ponteEsc' : 'grade' }));
 
 /** @param acaso gerador de números de 0 a 1 para a poeira (a gravação usa um com semente) */

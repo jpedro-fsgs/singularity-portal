@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { criarApp } from '../../server/app.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
-import { montar, servicoFalso } from '../../server/testes/apoio.js';
+import { CAIXA, montar, servicoFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA, textos } from '../../src/app/i18n.js';
 
 export { expect };
@@ -179,6 +179,46 @@ export const acomodar = (page) => page.evaluate(() => new Promise((pronto) => {
     pronto();
   });
 }));
+
+/** Três objetos que já estavam em órbita. O id decide a órbita: estes ficam à vista em qualquer tamanho de tela. */
+export const VIZINHOS = [
+  ['corpo38', { pt: 'farol', en: 'lighthouse', es: 'faro', 'zh-Hans': '灯塔' }],
+  ['corpo9', { pt: 'melancia', en: 'watermelon', es: 'sandía', 'zh-Hans': '西瓜' }],
+  ['corpo3', { pt: 'relógio', en: 'clock', es: 'reloj', 'zh-Hans': '时钟' }],
+].map(([id, rotulos], i) => ({ id, conceito: rotulos.en, rotulos, geometria: CAIXA, criadoEm: i }));
+/** Põe estes objetos em órbita, no lugar dos que o servidor tem. */
+export const comVizinhos = (page, objetos = VIZINHOS) => page.route('**/api/universo', (r) => r.fulfill({ json: objetos }));
+
+/** Passa o mouse pela tela toda, como quem procura, até o nome aparecer. Devolve onde parar o mouse, de preferência no meio do objeto, ou null se não dá para achar. */
+export async function procurar(page, nome) {
+  await acomodar(page);
+  return page.evaluate((nome) => {
+    const area = document.querySelector('#conteudo'), mira = document.querySelector('#mira'), sair = () => area.dispatchEvent(new PointerEvent('pointerleave'));
+    const quemEstaEm = (x, y) => {
+      sair(); // um nome à mostra cobriria o que está debaixo dele
+      document.elementFromPoint(x, y)?.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }));
+      return mira.hidden ? null : document.querySelector('#mira-nome').textContent;
+    };
+    for (let y = 4; y < innerHeight; y += 12) for (let x = 4; x < innerWidth; x += 12) {
+      const quem = quemEstaEm(x, y);
+      if (!quem || (nome && quem !== nome)) continue;
+      const r = document.querySelector('#mira-moldura').getBoundingClientRect(), meio = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      const noMeio = quemEstaEm(meio.x, meio.y) === quem; // pode estar debaixo de um botão ou fora da tela
+      sair();
+      return noMeio ? meio : { x, y };
+    }
+    sair();
+    return null;
+  }, nome);
+}
+/** Leva o mouse até o objeto com esse nome e o deixa lá. */
+export async function apontarPara(page, nome) {
+  const lugar = await procurar(page, nome);
+  expect(lugar, `"${nome}" à vista`).not.toBeNull();
+  await page.mouse.move(lugar.x, lugar.y);
+  await expect(page.locator('#mira-nome')).toHaveText(nome);
+  return lugar;
+}
 
 /** Chega ao campo de uma vez: a página rola macio, e com a máquina cheia o clique apertava o botão e soltava fora dele. */
 export async function desejar(page, texto) {

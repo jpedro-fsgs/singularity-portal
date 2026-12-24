@@ -56,6 +56,19 @@ export const GRUPOS = [
       texto('sem3d', 'Aviso de que não abriu', 160),
     ] },
   ] },
+  { id: 'orbita', titulo: 'Órbitas', secoes: [
+    { ajuda: 'No alto das duas primeiras telas, e ao lado do objeto apontado.', campos: [
+      texto('orbita.ver', 'Botão que mostra os objetos', 40, 'Vai de um a outro, com o nome de cada um.'),
+      texto('orbita.acompanhando', 'Acompanhando um objeto', 24, 'O nome dele vem depois: “acompanhando · melancia”.'),
+      texto('orbita.anterior', 'Botão do objeto anterior', 20, 'A seta entra sozinha.'),
+      texto('orbita.proximo', 'Botão do próximo objeto', 20, 'A seta entra sozinha.'),
+      texto('orbita.soltar', 'Botão de deixar de acompanhar', 20),
+      texto('orbita.dica', 'Dica ao apontar', 40, 'Abaixo do nome do objeto, até a pessoa clicar em um.'),
+      texto('seuObjeto', 'Marca do objeto de quem olha', 30, 'Vem depois do nome dele. Também é a legenda da pergunta da alavanca, se faltar o nome.'),
+      texto('orbita.rotulo', 'Nome dos controles', 40, 'Quem usa leitor de tela ouve.'),
+    ] },
+    { titulo: 'Os sólidos que já estavam lá', campos: Object.keys(textos('pt').orbita.solidos).map((nome, i) => texto(`orbita.solidos.${nome}`, `Sólido ${i + 1}, de dentro para fora`, 30)) },
+  ] },
   { id: 'criar', titulo: 'Que haja…', secoes: [
     { campos: [
       texto('campo', 'Começo da frase', 30, 'O título do campo. As reticências entram sozinhas.'),
@@ -99,7 +112,7 @@ export const GRUPOS = [
         4: [texto('graosRotulo', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],
         5: [texto('morcegoRotulo', 'Nome do campo', 40), texto('morcegoPlaceholder', 'Exemplo dentro do campo', 40)],
         7: [texto('sim', 'Opção 1', 20), texto('nao', 'Opção 2', 20)],
-        8: [texto('puxar', 'Botão', 30), texto('alavancaPuxada', 'Botão, depois do clique', 30), texto('seuObjeto', 'Legenda sem nome', 30, 'No lugar do nome do objeto, se ele faltar.')],
+        8: [texto('puxar', 'Botão', 30), texto('alavancaPuxada', 'Botão, depois do clique', 30)],
         9: [texto('agoraMenos', 'Data da última foto', 20)],
       }[i] ?? []),
       texto(`captcha.${i}.comentario`, 'Comentário', 160, 'Depois de qualquer resposta.'),

@@ -1,6 +1,6 @@
 // A cena do site: o palco do Alvorada mais o que o portal precisa. Objetos criados pelos visitantes,
-// câmera que viaja até um objeto e o acompanha, enquadramento que respeita o texto, pausa,
-// medição de desempenho e rebaixamento em degraus.
+// câmera que viaja até um objeto e o acompanha, onde cada um está na tela (para dar para apontar),
+// enquadramento que respeita o texto, pausa, medição de desempenho e rebaixamento em degraus.
 import * as THREE from 'three';
 import { montarLinhas, verticesUnicos, validarGeometria } from './geometria.js';
 import { LIMIARES, ehCelular } from './capacidade.js';
@@ -20,8 +20,11 @@ const ATRAS_DO_TEXTO = 0.1;   // opacidade do que passa atrás do texto
 const GIRO = 0.35;            // rad/s dos objetos dos visitantes
 const ESPERA_3D_MS = 5000;    // quanto o navegador tem para devolver o WebGL que tomou
 
-/** Lança um erro se o navegador não abrir o WebGL: quem chamou segue com a versão leve. */
-export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoRebaixar = () => {}, aoLeve = () => {}, aoPerder = () => {} } = {}) {
+/**
+ * Lança um erro se o navegador não abrir o WebGL: quem chamou segue com a versão leve.
+ * `aoFocar(id | null)`: a câmera vai até um objeto, ou volta à visão aberta. `aoDesenhar()`: a cada quadro que muda.
+ */
+export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoRebaixar = () => {}, aoLeve = () => {}, aoPerder = () => {}, aoFocar = () => {}, aoDesenhar = () => {} } = {}) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', rotulo);
@@ -44,18 +47,21 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   let sujo = true;
 
   // ── sólidos do sistema ───────────────────────────────────────────────────
-  const orbitas = [];
+  const orbitas = []; // tudo o que gira: estes cinco e os objetos dos visitantes
+  const naTela = () => ({ x: 0, y: 0, raio: 0, naFrente: false }); // px do canvas, no último quadro
   let octaPontos = null; // sem objeto da sessão, o octaedro é o único sólido com vértices em sinal
   SOLIDOS.forEach((s, i) => {
     const geo = s.geo(), pontos = new THREE.Points(geo, verticeMat(i === 1 ? 'sinal' : 'acento', 3));
     if (i === 1) octaPontos = pontos;
     const { pivo, solido } = palco.orbitar(s.raio, s.inclinacao, new THREE.LineSegments(new THREE.EdgesGeometry(geo), linhaMat('acento')), pontos);
-    orbitas.push({ pivo, solido, vel: 0.22 / Math.sqrt(s.raio) * (i % 2 ? -1 : 1), fase: i * 1.7, escala: 1, visao: 1, tamanho: 0.42 });
+    orbitas.push({ id: s.nome, pivo, solido, vel: 0.22 / Math.sqrt(s.raio) * (i % 2 ? -1 : 1), fase: i * 1.7, escala: 1, visao: 1, tamanho: 0.42, raio: s.raio, tela: naTela() });
   });
 
   // ── objetos dos visitantes ───────────────────────────────────────────────
-  const objetos = new Map(); // id → { orbita, linhas, pontos, anel, dados }
+  const objetos = new Map(); // id → { pivo, solido, linhas, pontos, anel, dados… }
   let idSessao = null;
+  let foco = null;     // o que a câmera acompanha, ou null para a visão aberta
+  let apontado = null; // o que está debaixo do mouse
 
   function adicionarObjeto(dados, { sessao = false, surgir = false } = {}) {
     if (objetos.has(dados.id)) { if (sessao) marcarSessao(dados.id); return objetos.get(dados.id); }
@@ -70,7 +76,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     const pontos = new THREE.Points(verticesUnicos(THREE, linhasGeo), verticeMat('acento', 2.5));
     const { pivo, solido } = palco.orbitar(r, tilt, linhas, pontos);
     const fase = acaso() * Math.PI * 2, pose = [(acaso() - 0.5) * 0.5, (acaso() - 0.5) * 0.4];
-    const o = { pivo, solido, pose, fase, volta: fase, vel: 0.22 / Math.sqrt(r) * sentido, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null };
+    const o = { id: dados.id, pivo, solido, pose, fase, volta: fase, vel: 0.22 / Math.sqrt(r) * sentido, escala: surgir ? 0 : 1, visao: 1, tamanho: TAMANHO, raio: r, tilt, linhas, pontos, dados, anel: null, tela: naTela() };
     objetos.set(dados.id, o);
     orbitas.push(o);
     if (sessao) marcarSessao(dados.id);
@@ -83,16 +89,23 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     if (idSessao && objetos.has(idSessao)) {
       const ant = objetos.get(idSessao);
       palco.trocarPapel(ant.linhas.material, 'acento'); palco.trocarPapel(ant.pontos.material, 'acento');
-      removerAnel(ant);
     }
     idSessao = id;
     const o = id && objetos.get(id);
     if (o) {
       // só o objeto da sessão ganha cor de destaque; ele passa a ser o único sólido com vértices em sinal
       palco.trocarPapel(o.linhas.material, 'sinal'); palco.trocarPapel(o.pontos.material, 'sinal');
-      o.anel = palco.anel(o.raio, 'ponteEsc', o.tilt);
     }
     palco.trocarPapel(octaPontos.material, o ? 'acento' : 'sinal');
+    acertarAneis();
+  }
+
+  /** O caminho aparece só para o objeto da sessão, o apontado e o acompanhado: com cem anéis, não se veria nenhum. */
+  function acertarAneis() {
+    for (const o of objetos.values()) {
+      if (o.id !== idSessao && o !== foco && o !== apontado) removerAnel(o);
+      else o.anel ??= palco.anel(o.raio, 'ponteEsc', o.tilt);
+    }
     sujo = true;
   }
 
@@ -110,6 +123,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     objetos.delete(id);
     orbitas.splice(orbitas.indexOf(o), 1);
     if (id === idSessao) { idSessao = null; marcarSessao(null); }
+    if (apontado === o) apontado = null;
     if (foco === o) focar(null);
     sujo = true;
   }
@@ -147,7 +161,8 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
 
   // ── enquadramento: o texto tem prioridade ────────────────────────────────
   // zonas = retângulos de texto na tela, em px do canvas. O alvo da câmera fica no meio da maior área
-  // livre em volta do principal (o primeiro), e o que passa atrás de qualquer um deles esmaece.
+  // livre em volta do principal (o primeiro), e o que passa atrás de qualquer um deles esmaece, a não ser
+  // que ele tenha fundo próprio (opaca).
   let zonas = [];
   const centro = new THREE.Vector2(0.5, 0.5), desejoCentro = new THREE.Vector2(0.5, 0.5); // fração da tela
 
@@ -160,54 +175,83 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     desejoCentro.set(0.5, 0.5);
     if (z) {
       if (largura - z.right > Math.max(z.top, altura - z.bottom) && largura >= altura) desejoCentro.x = 0.5 + 0.75 * ((z.right + largura) / 2 / largura - 0.5);
-      else desejoCentro.y = (z.top > altura - z.bottom ? z.top / 2 : (z.bottom + altura) / 2) / altura;
+      else {
+        const teto = Math.max(0, ...lista.filter((o) => o.bottom <= z.top).map((o) => o.bottom)); // o que já ocupa o alto da tela
+        desejoCentro.y = (z.top - teto > altura - z.bottom ? (teto + z.top) / 2 : (z.bottom + altura) / 2) / altura;
+      }
       desejoCentro.x = clamp(desejoCentro.x, 0.2, 0.8); desejoCentro.y = clamp(desejoCentro.y, 0.2, 0.8);
     }
   }
 
-  /** Quanto do objeto se vê: 1 longe do texto, ATRAS_DO_TEXTO quando encosta nele. */
-  function visaoDe(o) {
-    if (!zonas.length) return 1;
+  /** Onde o objeto aparece neste quadro. */
+  function projetar(o) {
     o.solido.getWorldPosition(tmp);
     const distancia = tmp.distanceTo(camera.position);
     tmp.project(camera);
-    if (tmp.z > 1) return 1; // atrás da câmera
-    const x = (tmp.x + 1) / 2 * largura, y = (1 - tmp.y) / 2 * altura;
-    const raio = o.tamanho * camera.projectionMatrix.elements[5] * altura / 2 / Math.max(distancia, 0.1);
+    o.tela.naFrente = tmp.z <= 1; // da câmera
+    o.tela.x = (tmp.x + 1) / 2 * largura; o.tela.y = (1 - tmp.y) / 2 * altura;
+    o.tela.raio = o.tamanho * camera.projectionMatrix.elements[5] * altura / 2 / Math.max(distancia, 0.1);
+  }
+
+  /** Quanto do objeto se vê: 1 longe do texto, ATRAS_DO_TEXTO quando encosta nele. */
+  function visaoDe({ tela: { x, y, raio, naFrente } }) {
+    if (!zonas.length || !naFrente) return 1;
     let folga = Infinity;
-    for (const z of zonas) folga = Math.min(folga, Math.hypot(Math.max(z.left - x, 0, x - z.right), Math.max(z.top - y, 0, y - z.bottom)) - raio);
+    for (const z of zonas) if (!z.opaca) folga = Math.min(folga, Math.hypot(Math.max(z.left - x, 0, x - z.right), Math.max(z.top - y, 0, y - z.bottom)) - raio);
     return ATRAS_DO_TEXTO + (1 - ATRAS_DO_TEXTO) * clamp(folga / 40);
   }
 
   // ── câmera ───────────────────────────────────────────────────────────────
-  let foco = null;       // objeto acompanhado, ou null para a visão aberta
   let nave = 0;          // 0 → 1: entrada na nave (3ª tela)
   let aproximar = 0;     // 0 → 1: 2ª tela, um pouco mais perto
-  const desejoPos = new THREE.Vector3(), desejoOlhar = new THREE.Vector3(), tmp = new THREE.Vector3(), radial = new THREE.Vector3();
+  const desejoPos = new THREE.Vector3(), desejoOlhar = new THREE.Vector3(), tmp = new THREE.Vector3(), perto = new THREE.Vector3();
   let viajando = false, assentada = false;
 
+  const achado = (id) => orbitas.find((o) => o.id === id) ?? null;
+
+  /** Leva a câmera até um objeto, e ela segue com ele. null: volta à visão aberta. */
   function focar(id) {
-    foco = id ? objetos.get(id) || null : null;
-    if (foco) { // mostra a frente, que o LLM desenha voltada para quem olha: com a cena parada, é o único lado que se vê
+    foco = achado(id);
+    if (foco?.pose) { // mostra a frente, que o LLM desenha voltada para quem olha: com a cena parada, é o único lado que se vê
       foco.pivo.rotation.y = foco.fase + tempo * foco.vel;
       foco.solido.getWorldPosition(tmp); // a câmera fica na reta que vai da singularidade até ele
       foco.volta = Math.atan2(tmp.x, tmp.z) - 0.4 - tempo * GIRO; // um pouco antes: girando, passa pela frente logo depois de surgir
     }
     viajando = enquadrar = true;
-    sujo = true;
+    acertarAneis();
+    aoFocar(foco?.id ?? null);
+  }
+
+  // ── o que está na tela, para apontar e escolher ──────────────────────────
+  const aVista = (o) => o.pivo.visible && o.tela.naFrente && o.visao > 0.5; // nem atrás da câmera, nem apagado atrás do texto
+
+  /** O objeto naquele ponto do canvas, com `folga` px em volta dele. O que a câmera já acompanha não conta. */
+  function achar(x, y, folga) {
+    let melhor = null, menor = Infinity;
+    for (const o of orbitas) {
+      const distancia = Math.hypot(o.tela.x - x, o.tela.y - y);
+      if (o !== foco && aVista(o) && distancia <= o.tela.raio + folga && distancia < menor) [melhor, menor] = [o, distancia];
+    }
+    return melhor?.id ?? null;
+  }
+
+  /** Tudo o que dá para acompanhar: o objeto da sessão, os dos outros, do mais novo ao mais antigo, e os sólidos de sempre, de dentro para fora. */
+  function corpos() {
+    const ordem = (o) => (o.id === idSessao ? Infinity : o.dados?.criadoEm ?? -o.raio);
+    return orbitas.filter((o) => o.pivo.visible).sort((a, b) => ordem(b) - ordem(a)).map((o) => ({ id: o.id, rotulos: o.dados?.rotulos ?? null, daSessao: o.id === idSessao }));
   }
 
   function atualizarCamera(dt, t) {
-    if (foco) {
+    desejoPos.copy(CAM_ABERTA);
+    desejoPos.x += Math.sin(t * 0.05) * 1.2;
+    desejoPos.multiplyScalar(recuo * (1 - aproximar * 0.12 + nave * 0.25));
+    desejoOlhar.set(0, 0, 0);
+    if (foco) { // na nave ela se afasta do objeto e volta à visão aberta: de perto, a luz da singularidade passa pelo vidro e apaga o texto
       foco.solido.getWorldPosition(tmp);
-      radial.copy(tmp).normalize(); // na reta singularidade → objeto, para ela aparecer sempre ao fundo
-      desejoPos.copy(tmp).addScaledVector(radial, 3.2 + nave * 1.8).add({ x: 0, y: 0.9 + nave * 0.6, z: 0 });
-      desejoOlhar.copy(tmp);
-    } else {
-      desejoPos.copy(CAM_ABERTA);
-      desejoPos.x += Math.sin(t * 0.05) * 1.2;
-      desejoPos.multiplyScalar(recuo * (1 - aproximar * 0.12 + nave * 0.25));
-      desejoOlhar.set(0, 0, 0);
+      perto.copy(tmp).normalize().multiplyScalar(3.2).add(tmp); // na reta singularidade → objeto, para ela aparecer sempre ao fundo
+      perto.y += 0.9;
+      desejoPos.lerp(perto, 1 - nave);
+      desejoOlhar.lerp(tmp, 1 - nave);
     }
     const k = menosMovimento.matches ? 1 : 1 - Math.exp(-dt * (viajando ? 1.4 : 3.5));
     camera.position.lerp(desejoPos, k);
@@ -285,12 +329,14 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     palco.pulsar(tempo * 1.4);
     atualizarCamera(dt, tempo);
     for (const o of orbitas) {
+      projetar(o);
       const visao = visaoDe(o);
       if (Math.abs(visao - o.visao) < 0.004) o.visao = visao;
       else { o.visao += (visao - o.visao) * (menosMovimento.matches ? 1 : 1 - Math.exp(-dt * 6)); sujo = true; }
       for (const parte of o.solido.children) parte.material.opacity = o.visao;
     }
     renderer.render(scene, camera);
+    aoDesenhar();
   }
   raf = requestAnimationFrame(quadro);
 
@@ -315,6 +361,13 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     removerObjeto,
     marcarSessao,
     focar,
+    get foco() { return foco?.id ?? null; },
+    achar,
+    corpos,
+    /** Onde ele está na tela, em px, ou null se não dá para vê-lo. */
+    lugarDe(id) { const o = achado(id); return o && aVista(o) ? o.tela : null; },
+    /** Mostra o caminho do objeto que está debaixo do mouse. */
+    apontar(id) { apontado = achado(id); acertarAneis(); },
     temObjeto: (id) => objetos.has(id),
     ids: () => [...objetos.keys()],
     definirScroll(aprox, entradaNave) { [aproximar, nave] = menosMovimento.matches ? [0, 0] : [aprox, entradaNave]; sujo = true; },

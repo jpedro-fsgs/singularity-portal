@@ -13,6 +13,7 @@ import { api } from './app/api.js';
 import { lerSessao, gravarSessao, limparSessao } from './app/sessao.js';
 import { abrirCaptcha } from './app/captcha.js';
 import { criarLeve } from './app/leve.js';
+import { criarAcompanhar } from './app/acompanhar.js';
 
 const $ = (s) => document.querySelector(s);
 const idioma = detectarIdioma();
@@ -96,6 +97,9 @@ aplicarMovimento();
 // ── saudação com glitch ──────────────────────────────────────────────────
 const intro = glitch($('#saudacao-glitch'), t.saudacao, { parado: pausado() });
 
+// ── objetos em órbita: o nome ao apontar, e a câmera que acompanha ───────
+const orbita = criarAcompanhar({ cena: () => cena, t, idioma });
+
 // ── scroll: barra, aproximação da câmera e vidro da nave ─────────────────
 const janelas = [...document.querySelectorAll('[data-janela]')];
 const alvos = janelas.map((a) => document.querySelector(a.getAttribute('href')));
@@ -108,7 +112,7 @@ function zonasDeTexto() {
   const fim = innerHeight - barra.offsetHeight;
   return comZona.map((bloco) => {
     const r = [...bloco.children].map((f) => f.getBoundingClientRect()).filter((f) => f.width && f.height); // o bloco é mais largo que o texto
-    return { left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
+    return { opaca: bloco.dataset.zona === 'opaca', left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
   }).filter((z) => z.bottom > z.top).sort((a, b) => (b.bottom - b.top) - (a.bottom - a.top));
 }
 function aoRolar() {
@@ -187,6 +191,7 @@ const botaoCarregar = $('#carregar');
 function entrarModoLeve(motivo) {
   modo = 'leve'; motivoDaLeve = motivo;
   document.documentElement.classList.add('modo-leve');
+  orbita.mostrar(false);
   cena?.destroy(); cena = null;
   $('#cena').hidden = true;
   $('#leve').hidden = false;
@@ -230,6 +235,8 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
       aoRebaixar: (degrau) => { if (degrau >= 2) document.documentElement.classList.add('sem-blur'); },
       aoLeve: (fps) => { if (!forcado) { salvarResultado('leve', `monitor-${Math.round(fps)}fps`); entrarModoLeve('monitor'); } },
       aoPerder: () => entrarModoLeve('sem-3d'),
+      aoFocar: orbita.focou,
+      aoDesenhar: orbita.seguir,
     });
   } catch (e) { // o arquivo não chegou ou o navegador não abriu o WebGL. Nada fica salvo: recarregar tenta de novo
     console.info('[singularity] o 3D não abriu:', e.message);
@@ -238,6 +245,7 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
   }
   if (forcado) salvarResultado('completa', 'forcado');
   sairDoModoLeve();
+  orbita.mostrar(true);
   aoRolar();
   if (import.meta.env.DEV) window.__cena = cena;
 
@@ -269,9 +277,8 @@ async function sincronizarUniverso({ inicial = false } = {}) {
     if (inicial) { cena.focar(sessao); mostrarPropaganda('criado', { focar: false }); }
     statusSessao(vivos.get(sessao).rotulos[idioma]);
   } else if (sessao) {
-    // objeto da sessão destruído: volta para a visão aberta e o campo reaparece
+    // objeto da sessão destruído: o campo reaparece. A câmera, se estava nele, voltou sozinha à visão aberta
     limparSessao();
-    cena.focar(null);
     statusSessao(null);
     if (form.hidden) mostrarCampo();
   }

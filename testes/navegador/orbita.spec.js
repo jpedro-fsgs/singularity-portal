@@ -1,0 +1,295 @@
+// O que está em órbita: o nome ao apontar, e a câmera que acompanha quem a pessoa escolher, com mouse, dedo ou teclado.
+import { textos } from '../../src/app/i18n.js';
+import { abrir, acomodar, apontarPara, chegar, comVizinhos, demorado, desejar, esperarCriado, expect, procurar, pt, responder, test, VIZINHOS } from './apoio.js';
+
+const nome = (page) => page.locator('#mira-nome');
+const dica = (page) => page.locator('#mira-dica');
+const mira = (page) => page.locator('#mira-etiqueta'); // o #mira é só o ponto onde ela se apoia: não tem tamanho, e um teste o daria sempre como escondido
+const painel = (page) => page.locator('#orbita-painel');
+const acompanhado = (page) => page.locator('#orbita-nome');
+const botao = (page, qual) => page.locator(`#orbita-${qual}`);
+const chamado = (quem, t = pt) => `${t.orbita.acompanhando} · ${quem}`;
+const ladoDaMira = (page) => page.locator('#mira-moldura').evaluate((e) => e.offsetWidth);
+
+// ── com o mouse ──────────────────────────────────────────────────────────
+test('apontar mostra o nome do objeto, e clicar leva a câmera até ele', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  const { x, y } = await apontarPara(page, 'melancia'), deLonge = await ladoDaMira(page);
+  await expect(dica(page)).toHaveText(pt.orbita.dica);
+  expect(await page.locator('#conteudo').evaluate((e) => getComputedStyle(e).cursor)).toBe('pointer');
+  const etiqueta = await page.locator('#mira-etiqueta').boundingBox();
+  await page.mouse.move(etiqueta.x + 4, etiqueta.y + etiqueta.height - 4);
+  await expect(nome(page), 'o mouse pode ir até o nome').toHaveText('melancia');
+  await expect(mira(page)).toBeVisible();
+  await page.mouse.move(2, 2);
+  await expect(mira(page)).toBeHidden();
+
+  await page.mouse.click(x, y);
+  await expect(acompanhado(page)).toHaveText(chamado('melancia'));
+  await expect(mira(page)).toBeHidden();
+  await expect(botao(page, 'ver')).toBeHidden();
+  expect(await procurar(page, 'melancia'), 'o que já se acompanha não pede clique').toBeNull();
+
+  await botao(page, 'soltar').click();
+  await expect(painel(page)).toBeHidden();
+  const depois = await apontarPara(page, 'melancia');
+  expect(Math.hypot(depois.x - x, depois.y - y), 'a visão aberta é a mesma').toBeLessThan(3);
+  expect(Math.abs(await ladoDaMira(page) - deLonge)).toBeLessThan(3);
+  await expect(dica(page), 'já sabe').toBeHidden();
+});
+
+test('a câmera chega perto: o objeto escolhido fica bem maior do que era', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'mede pixels: um motor basta');
+  await comVizinhos(page, [VIZINHOS[1]]);
+  await chegar(page);
+  const { x, y } = await apontarPara(page, 'melancia'), antes = await ladoDaMira(page);
+  await page.mouse.click(x, y);
+  await acomodar(page);
+  await page.mouse.move(2, 2);
+  // fica no meio do espaço livre à direita do texto, e de frente: a caixa de lado 1 mede uns 130 px na tela
+  const largura = await larguraNaTela(page, await page.screenshot({ clip: { x: 700, y: 330, width: 420, height: 70 } }));
+  expect(largura).toBeGreaterThan(antes * 1.8);
+});
+
+test('dá para seguir de um objeto a outro, e o que está atrás do texto não atende', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  const { x, y } = await apontarPara(page, 'relógio');
+  await page.mouse.click(x, y);
+  await expect(acompanhado(page)).toHaveText(chamado('relógio'));
+  const outro = await procurar(page);
+  await page.mouse.move(outro.x, outro.y);
+  const quem = await nome(page).textContent();
+  await page.mouse.click(outro.x, outro.y);
+  await expect(acompanhado(page)).toHaveText(chamado(quem));
+
+  const texto = await page.locator('#saudacao').boundingBox();
+  for (const parte of [0.1, 0.5, 0.9]) {
+    await page.mouse.move(texto.x + texto.width * parte, texto.y + texto.height / 2);
+    await expect(mira(page)).toBeHidden();
+  }
+});
+
+test('o nome acompanha o objeto que anda, e some quando ele se afasta do mouse parado', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  await apontarPara(page, 'melancia');
+  const lugar = () => page.locator('#mira-moldura').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y]; });
+  const antes = await lugar();
+  await page.locator('#movimento').evaluate((b) => b.click()); // sem tirar o mouse do lugar
+  await expect.poll(async () => { const [x, y] = await lugar(); return Math.hypot(x - antes[0], y - antes[1]); }).toBeGreaterThan(8);
+  await expect(nome(page)).toHaveText('melancia');
+  await expect(mira(page)).toBeHidden({ timeout: 60_000 });
+});
+
+test('quem arrasta para selecionar um texto não vai parar num objeto', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  const { x, y } = await apontarPara(page, 'melancia');
+  await page.mouse.move(x - 60, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(painel(page)).toBeHidden();
+});
+
+test('na janela da nave, os objetos não atendem', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  await page.locator('#projetos').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+  await expect(page.locator('[aria-current]')).toHaveAttribute('href', '#projetos');
+  expect(await procurar(page)).toBeNull();
+  await expect(page.locator('#orbita')).not.toBeInViewport();
+});
+
+// ── idiomas ──────────────────────────────────────────────────────────────
+for (const [locale, idioma] of [['en-US', 'en'], ['es-AR', 'es'], ['zh-CN', 'zh-Hans']]) {
+  test.describe(`navegador em ${locale}`, () => {
+    test.use({ locale });
+    test('os nomes saem no idioma da pessoa, inclusive os dos sólidos de sempre', async ({ page }) => {
+      const t = textos(idioma);
+      await comVizinhos(page);
+      await chegar(page);
+      await apontarPara(page, VIZINHOS[1].rotulos[idioma]);
+      await apontarPara(page, t.orbita.solidos.icosaedro);
+      await botao(page, 'ver').click();
+      await expect(acompanhado(page)).toHaveText(chamado(VIZINHOS[2].rotulos[idioma], t));
+    });
+  });
+}
+
+// ── sem mouse ────────────────────────────────────────────────────────────
+test('com o teclado: do mais novo ao mais antigo, os sólidos, e de volta ao começo', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  await acomodar(page);
+  await botao(page, 'ver').focus();
+  await page.keyboard.press('Enter');
+  await expect(botao(page, 'proximo')).toBeFocused();
+  const todos = ['relógio', 'melancia', 'farol', ...Object.values(pt.orbita.solidos)];
+  for (const quem of [...todos, todos[0]]) {
+    await expect(acompanhado(page)).toHaveText(chamado(quem));
+    await expect(page.locator('#orbita-aviso'), 'o leitor de tela anuncia').toHaveText(chamado(quem));
+    await page.keyboard.press('Enter');
+  }
+  await botao(page, 'anterior').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(acompanhado(page)).toHaveText(chamado(todos.at(-1)));
+  await expect(botao(page, 'anterior')).toBeFocused();
+
+  await botao(page, 'soltar').focus();
+  await page.keyboard.press('Enter');
+  await expect(botao(page, 'ver')).toBeFocused();
+  await expect(page.locator('#orbita-aviso')).toHaveText('');
+});
+
+test('Escape esconde o nome e, na segunda vez, solta o objeto', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  await botao(page, 'ver').click();
+  const outro = await procurar(page);
+  await page.mouse.move(outro.x, outro.y);
+  await expect(mira(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mira(page)).toBeHidden();
+  await expect(painel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(painel(page)).toBeHidden();
+});
+
+test.describe('com o CAPTCHA aberto', () => {
+  test.use({ provedor: demorado('gerar') });
+  test('Escape fecha só o CAPTCHA', async ({ page, provedor }) => {
+    await comVizinhos(page);
+    await chegar(page);
+    await botao(page, 'ver').click();
+    await desejar(page, 'uma melancia');
+    await expect(page.locator('#captcha')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#captcha')).toBeHidden();
+    await expect(acompanhado(page)).toHaveText(chamado('relógio'));
+    provedor.terminar();
+    await esperarCriado(page);
+  });
+});
+
+test.describe('num celular', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test('um toque no objeto o acompanha, sem deixar o nome solto na tela', async ({ page }) => {
+    await comVizinhos(page);
+    await chegar(page);
+    const { x, y } = await procurar(page, 'melancia');
+    await page.touchscreen.tap(x + 12, y); // ao lado: o dedo não é a ponta de uma seta
+    await expect(acompanhado(page)).toHaveText(chamado('melancia'));
+    await expect(mira(page)).toBeHidden();
+    await expect(painel(page)).toBeInViewport({ ratio: 1 });
+    await botao(page, 'proximo').tap();
+    await expect(acompanhado(page)).toHaveText(chamado('farol'));
+    await botao(page, 'soltar').tap();
+    await expect(botao(page, 'ver')).toBeVisible();
+  });
+});
+
+// ── o objeto de quem olha ────────────────────────────────────────────────
+test('quem cria já acompanha o que criou, e volta a ele quando quiser', async ({ page, servidor }) => {
+  await servidor.criar('um foguete');
+  await chegar(page);
+  await desejar(page, 'uma melancia');
+  await responder(page);
+  await esperarCriado(page);
+  const meu = chamado(`melancia · ${pt.seuObjeto}`);
+  await expect(acompanhado(page)).toHaveText(meu);
+  await expect(page.locator('#propaganda-texto'), 'o foco fica na mensagem').toBeFocused();
+  await botao(page, 'proximo').click();
+  await expect(acompanhado(page)).toHaveText(chamado('foguete'));
+  await page.locator('#status-sessao').click();
+  await expect(acompanhado(page)).toHaveText(meu);
+  await botao(page, 'soltar').click();
+  await botao(page, 'ver').click();
+  await expect(acompanhado(page), 'a volta começa pelo dela').toHaveText(meu);
+});
+
+test('se o objeto acompanhado sai de órbita, a câmera solta e o foco não se perde', async ({ page }) => {
+  await page.addInitScript(() => { const original = setInterval; window.setInterval = (f, ms, ...a) => original(f, ms === 60_000 ? 500 : ms, ...a); }); // o site confere as órbitas a cada minuto
+  let vivos = VIZINHOS;
+  await page.route('**/api/universo', (r) => r.fulfill({ json: vivos }));
+  await chegar(page);
+  await botao(page, 'ver').click();
+  await expect(acompanhado(page)).toHaveText(chamado('relógio'));
+  vivos = VIZINHOS.slice(0, 2);
+  await expect(painel(page)).toBeHidden();
+  await expect(botao(page, 'ver')).toBeFocused();
+  await botao(page, 'ver').click();
+  await expect(acompanhado(page)).toHaveText(chamado('melancia'));
+});
+
+test('acompanhar o objeto de outra pessoa não é interrompido quando o meu some', async ({ page, servidor }) => {
+  await page.addInitScript(() => { const original = setInterval; window.setInterval = (f, ms, ...a) => original(f, ms === 60_000 ? 500 : ms, ...a); });
+  let vivos = VIZINHOS;
+  await page.route('**/api/universo', (r) => r.fulfill({ json: vivos }));
+  await page.context().addCookies([{ name: 'sp_objeto', value: 'corpo3', url: servidor.url }]);
+  await chegar(page);
+  await expect(acompanhado(page)).toHaveText(chamado(`relógio · ${pt.seuObjeto}`));
+  await botao(page, 'proximo').click();
+  await expect(acompanhado(page)).toHaveText(chamado('melancia'));
+  vivos = VIZINHOS.slice(0, 2);
+  await expect(page.locator('#status-sessao')).toBeHidden();
+  await expect(acompanhado(page)).toHaveText(chamado('melancia'));
+});
+
+// ── tela ─────────────────────────────────────────────────────────────────
+for (const [width, height] of [[1280, 720], [390, 844], [844, 390], [640, 360], [320, 256]]) {
+  test(`em ${width}×${height} os controles não cobrem o texto nem ficam debaixo dele`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await comVizinhos(page);
+    await chegar(page);
+    const encosta = (a, b) => page.evaluate(([a, b]) => {
+      const [r, s] = [a, b].map((q) => document.querySelector(q).getBoundingClientRect());
+      return Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1;
+    }, [a, b]);
+    const porCima = (q) => page.locator(q).evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+    expect(await encosta('#orbita-ver', '#saudacao')).toBe(false);
+    expect(await porCima('#orbita-ver')).toBe(true);
+    await botao(page, 'ver').click();
+    await expect(painel(page)).toBeInViewport({ ratio: 1 });
+    expect(await encosta('#orbita-painel', '#saudacao')).toBe(false);
+    for (const b of ['anterior', 'proximo', 'soltar']) expect(await porCima(`#orbita-${b}`), b).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+}
+
+test('na prévia do dono, os controles ficam embaixo do aviso', async ({ page }) => {
+  await abrir(page, '/?previa');
+  await expect(page.locator('#cena canvas')).toBeVisible();
+  const aviso = await page.locator('.previa').boundingBox(), ver = await botao(page, 'ver').boundingBox();
+  expect(ver.y).toBeGreaterThanOrEqual(aviso.y + aviso.height);
+});
+
+test('quem volta com o Tab não para debaixo dos controles', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'no Safari, o Tab só passa pelos links se a pessoa ligar a opção');
+  await page.setViewportSize({ width: 390, height: 700 });
+  await comVizinhos(page);
+  await chegar(page);
+  await botao(page, 'ver').click();
+  await page.locator('#lista-projetos').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+  await page.locator('#contato-links a').first().focus();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Shift+Tab');
+    const coberto = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), p = document.querySelector('#orbita-painel').getBoundingClientRect(); return `${e.id}: ${r.top < p.bottom && r.bottom > p.top && r.left < p.right}`; });
+    expect(coberto).toMatch(/false$/);
+  }
+});
+
+/** De ponta a ponta, quantos pixels ocupa o que não é fundo escuro nem aura: as linhas claras do objeto. */
+const larguraNaTela = (page, foto) => page.evaluate(async (src) => {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const { width: w, height: h } = img, tela = new OffscreenCanvas(w, h).getContext('2d');
+  tela.drawImage(img, 0, 0);
+  const { data } = tela.getImageData(0, 0, w, h), colunas = [];
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 130 && data[i + 1] > 95 && data[i + 2] > 200) colunas.push((i / 4) % w);
+  return colunas.length && Math.max(...colunas) - Math.min(...colunas);
+}, `data:image/png;base64,${foto.toString('base64')}`);

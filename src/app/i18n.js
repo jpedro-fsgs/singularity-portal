@@ -58,6 +58,10 @@ const T = {
     carregando: 'Carregando…',
     sem3d: 'O 3D não abriu desta vez. Recarregue a página para tentar de novo.',
     emOrbita: 'em órbita',
+    orbita: {
+      rotulo: 'Objetos em órbita', ver: 'ver o que está em órbita', dica: 'clique para acompanhar', acompanhando: 'acompanhando', anterior: 'anterior', proximo: 'próximo', soltar: 'soltar',
+      solidos: { icosaedro: 'icosaedro', octaedro: 'octaedro', tetraedro: 'tetraedro', dodecaedro: 'dodecaedro', cubo: 'cubo' },
+    },
     nav: ['sistema', 'que-haja', 'projetos', 'sobre', 'contato'],
     tema: { noite: 'tema: noite', dia: 'tema: dia' },
     movimento: { ligado: 'movimento: ligado', pausado: 'movimento: pausado' },
@@ -114,6 +118,10 @@ const T = {
     carregando: 'Loading…',
     sem3d: 'The 3D didn\'t open this time. Reload the page to try again.',
     emOrbita: 'in orbit',
+    orbita: {
+      rotulo: 'Objects in orbit', ver: 'see what\'s in orbit', dica: 'click to follow', acompanhando: 'following', anterior: 'previous', proximo: 'next', soltar: 'let go',
+      solidos: { icosaedro: 'icosahedron', octaedro: 'octahedron', tetraedro: 'tetrahedron', dodecaedro: 'dodecahedron', cubo: 'cube' },
+    },
     nav: ['system', 'let-there-be', 'projects', 'about', 'contact'],
     tema: { noite: 'theme: night', dia: 'theme: day' },
     movimento: { ligado: 'motion: on', pausado: 'motion: paused' },
@@ -170,6 +178,10 @@ const T = {
     carregando: 'Cargando…',
     sem3d: 'El 3D no se abrió esta vez. Recarga la página para intentarlo de nuevo.',
     emOrbita: 'en órbita',
+    orbita: {
+      rotulo: 'Objetos en órbita', ver: 'ver qué hay en órbita', dica: 'haz clic para seguirlo', acompanhando: 'siguiendo', anterior: 'anterior', proximo: 'siguiente', soltar: 'soltar',
+      solidos: { icosaedro: 'icosaedro', octaedro: 'octaedro', tetraedro: 'tetraedro', dodecaedro: 'dodecaedro', cubo: 'cubo' },
+    },
     nav: ['sistema', 'hágase', 'proyectos', 'sobre-mí', 'contacto'],
     tema: { noite: 'tema: noche', dia: 'tema: día' },
     movimento: { ligado: 'movimiento: activo', pausado: 'movimiento: en pausa' },
@@ -226,6 +238,10 @@ const T = {
     carregando: '加载中…',
     sem3d: '这次没能打开 3D。请刷新页面再试一次。',
     emOrbita: '在轨道上',
+    orbita: {
+      rotulo: '轨道上的物体', ver: '看看轨道上有什么', dica: '点击跟随', acompanhando: '正在跟随', anterior: '上一个', proximo: '下一个', soltar: '放开',
+      solidos: { icosaedro: '二十面体', octaedro: '八面体', tetraedro: '四面体', dodecaedro: '十二面体', cubo: '立方体' },
+    },
     nav: ['系统', '要有', '项目', '关于', '联系'],
     tema: { noite: '主题：夜', dia: '主题：日' },
     movimento: { ligado: '动效：开', pausado: '动效：暂停' },
