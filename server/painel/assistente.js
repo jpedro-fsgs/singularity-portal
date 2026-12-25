@@ -21,6 +21,7 @@ Reply with one JSON object {"texts":[{"id","lines"}]}: every id and, in each one
 - When a word has more than one meaning, "context" tells which one it is: next to network traffic, "pacotes" are data packets, not software packages.
 - The voice is ${VOZ}, unless the original has them.
 - A button stays as short as a button, and a title stays a title. What is all in lowercase stays in lowercase.
+- Claim exactly what the original claims, no more and no less. "Não lê", "não abre", "não vê" and "não acessa" say what someone does not do, not what they cannot do. "Cannot" is only for "não consegue", "não pode" and "não dá para". And "costuma" is not "always".
 - Follow the vocabulary of "reference". When there is a "before", keep its translation wherever it still fits, and change only what changed.
 - Keep as they are: names of people, companies, products and technologies, code, addresses, arrows (→) and anything in braces, like {n}. Acronyms change only if the language has its own (IA is AI in English).
 - {objeto} is where the page writes the name of a thing, of any gender: no article before it, nor anything that has to agree with it.

@@ -167,6 +167,7 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
 - **Os objetos fixados ocupam no máximo metade da órbita.** A outra metade é sempre dos visitantes.
 - **Traduzir é um clique, e não acontece sozinho.** Cada tradução custa, e no meio de uma frase sairia pela metade. A IA só mexe no que ficou para trás: o que o dono escreveu à mão em outro idioma fica como está.
 - **Nada que a IA escreve vai ao ar sozinho.** Entra no rascunho, e quem publica é o dono.
+- **A tradução promete tanto quanto o português, nem mais nem menos.** Sem uma regra para isso, "não lê o banco" virava "can't read the database" em quase toda tradução, e num aviso de privacidade é promessa demais. A regra (`SISTEMA_TRADUZIR`, em `server/painel/assistente.js`) cita os verbos em português de propósito: das sete redações medidas, só essa acertou nos dois sentidos, 16 vezes em cada uma das 12 frases. Em chinês, "não vê" continua saindo 看不到, que é o jeito natural de dizer.
 
 ### LLM
 
