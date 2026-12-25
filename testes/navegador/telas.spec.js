@@ -130,6 +130,46 @@ test.describe('resposta demorada', () => {
   });
 });
 
+// ── links para uma parte do site, como os da barra ───────────────────────
+test.describe('ir a uma parte do site', () => {
+  test.use({ modo: 'leve', viewport: { width: 390, height: 640 } }); // sem a cena há mais quadros por segundo; e, baixa assim, a tela deixa a parte chegar ao alto
+  /** Quanto falta, em pixels, para a parte ficar no alto da tela. */
+  const falta = (page, alvo) => page.locator(alvo).evaluate((e) => Math.abs(Math.round(e.getBoundingClientRect().top - parseFloat(getComputedStyle(e).scrollMarginTop))));
+  /** Anota as alturas por onde a página passou, já fora do topo, sem a parte na tela. */
+  const anotar = (alvo) => {
+    window.__caminho = new Set();
+    requestAnimationFrame(function quadro() {
+      const r = document.querySelector(alvo)?.getBoundingClientRect();
+      if (r && scrollY > 0 && (r.top >= innerHeight || r.bottom <= 0)) window.__caminho.add(Math.round(scrollY));
+      requestAnimationFrame(quadro);
+    });
+  };
+  const caminho = (page) => page.evaluate(() => [...window.__caminho]);
+
+  test('quem chega pelo link vai direto, e continua lá quando as letras e os logos aparecem', async ({ page }) => {
+    let soltar;
+    const presos = new Promise((ok) => { soltar = ok; });
+    await page.route(/\.(woff2|svg)$/, async (r) => { await presos; await r.continue(); });
+    await page.addInitScript(anotar, '#stack');
+    const aberta = abrir(page, '/#stack'); // só termina de abrir com as letras e os logos
+    await expect(page.locator('#stack')).toBeInViewport(); // o Firefox só acerta a altura exata no fim
+    soltar();
+    await aberta;
+    await expect(page.locator('html')).toHaveClass(/carregada/);
+    await expect.poll(() => falta(page, '#stack')).toBeLessThanOrEqual(1);
+    expect(await caminho(page)).toEqual([]);
+  });
+
+  test('dentro do site, o link da barra rola até ela', async ({ page }) => {
+    await chegar(page);
+    await expect(page.locator('html')).toHaveClass(/carregada/);
+    await page.evaluate(anotar, '#sobre');
+    await page.locator('#barra [data-janela="3"]').click();
+    await expect.poll(() => falta(page, '#sobre')).toBeLessThanOrEqual(1);
+    expect(await caminho(page)).not.toEqual([]);
+  });
+});
+
 // ── movimento e endereços ────────────────────────────────────────────────
 test.describe('saudação', () => {
   test.use({ movimento: 'ligado', modo: 'leve' });

@@ -36,6 +36,7 @@ test('chega-se pelo campo e pelo rodapé, e de lá se volta à parte escolhida d
     await expect(page.locator('#barra [aria-current]')).toHaveText(`5:${en.privacidade.link}`);
     await expect(page.locator('#barra [aria-current]')).toBeInViewport({ ratio: 1 });
     await page.getByRole('link', { name: `4:${en.nav[4]}` }).click();
+    await page.waitForURL('**/?lang=en#contato');
     await expect(page.locator('#contato')).toBeInViewport();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }

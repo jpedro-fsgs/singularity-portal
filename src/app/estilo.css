@@ -1,8 +1,7 @@
 /* Singularity Portal — layout da página. Só tokens e componentes do Alvorada; nada de cor solta. */
 
-html { scroll-behavior: smooth; }
 body { min-height: 100vh; overflow-x: hidden; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: no-preference) { html.carregada { scroll-behavior: smooth; } } /* não vale na chegada: ver main.js */
 
 /* ── fundo: cena 3D fixa atrás de tudo, até onde a barra começa ─────────
    Se o canvas passar por baixo da barra opaca, o Chromium recorta também uma faixa igual no topo. */

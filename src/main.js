@@ -136,6 +136,11 @@ addEventListener('resize', aoRolar);
 { const ro = new ResizeObserver(aoRolar); comZona.forEach((bloco) => ro.observe(bloco)); }
 aoRolar();
 
+// A rolagem suave só vale depois que a página carrega: quem chega por um link para uma parte (/#contato) vai direto a ela.
+// Com a página ainda se montando, o WebKit do Safari não chegava ao fim do caminho.
+const rolarSuave = () => document.documentElement.classList.add('carregada');
+if (document.readyState === 'complete') rolarSuave(); else addEventListener('load', rolarSuave, { once: true }); // no `npm run dev`, este código pode chegar depois
+
 // ── propaganda e estado do campo ─────────────────────────────────────────
 const form = $('#criar'), entrada = $('#desejo'), campo = $('#criar-campo'), ajuda = $('#desejo-ajuda'), botaoCriar = $('#criar-botao');
 const propaganda = $('#propaganda'), propagandaTexto = $('#propaganda-texto');
