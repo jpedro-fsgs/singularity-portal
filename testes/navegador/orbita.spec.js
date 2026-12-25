@@ -289,6 +289,26 @@ test.describe('com a cena andando', () => {
       }
     });
   }
+
+  test('numa máquina lenta, que mostra só os 40 mais novos, o acompanhado continua lá', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.addInitScript(() => { // o site acha que cada quadro leva 30 ms, e o teste não demora mais por isso
+      const pedir = window.requestAnimationFrame;
+      let agora = 0;
+      performance.now = () => agora;
+      window.requestAnimationFrame = (f) => pedir(() => f(agora));
+      pedir(function quadro() { agora += 30; pedir(quadro); });
+    });
+    await comVizinhos(page, Array.from({ length: 45 }, (_, i) => ({ ...VIZINHOS[0], id: `corpo${i}`, rotulos: { ...VIZINHOS[0].rotulos, pt: `objeto ${i}` }, criadoEm: i })));
+    await chegar(page);
+    await botao(page, 'ver').click();
+    await expect(acompanhado(page)).toHaveText(chamado('objeto 44'));
+    for (let i = 0; i < 6; i++) await botao(page, 'anterior').click(); // dá a volta: os cinco sólidos, e o mais antigo
+    await expect(acompanhado(page)).toHaveText(chamado('objeto 0'));
+    await andar(page, 12); // desce um degrau a cada 3 s; o terceiro é o que esconde
+    await botao(page, 'anterior').click();
+    await expect(acompanhado(page), 'os do meio estão escondidos, e ele não').toHaveText(chamado('objeto 5'));
+  });
 });
 
 // ── o objeto de quem olha ────────────────────────────────────────────────

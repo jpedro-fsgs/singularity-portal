@@ -134,11 +134,11 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
 
   let limiteVisiveis = MAX_OBJETOS;
   function limitar() {
-    // FIFO: os mais antigos saem primeiro; o da sessão fica
+    // FIFO: os mais antigos saem primeiro; o da sessão fica, e o acompanhado não se esconde
     const lista = [...objetos.values()].sort((a, b) => a.dados.criadoEm - b.dados.criadoEm);
     while (lista.length > MAX_OBJETOS) { const o = lista.shift(); if (o.dados.id !== idSessao) removerObjeto(o.dados.id); }
     const ocultar = Math.max(0, lista.length - limiteVisiveis);
-    lista.forEach((o, i) => { o.pivo.visible = i >= ocultar || o.dados.id === idSessao; });
+    lista.forEach((o, i) => { o.pivo.visible = i >= ocultar || o.dados.id === idSessao || o === foco; });
   }
 
   // ── tema ─────────────────────────────────────────────────────────────────
