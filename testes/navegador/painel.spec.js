@@ -285,7 +285,7 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   await expect(doLlm(page, 'Chave de API')).toBeFocused();
   await doLlm(page, 'Chave de API').fill(CHAVE);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('2 modelos para escolher.')).toBeVisible();
+  await expect(page.locator('.recado', { hasText: '2 modelos para escolher.' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /gpt-6-luna/ })).toBeChecked(); // o que o site já usou vem escolhido, com o preço
   await expect(doLlm(page, 'Entrada')).toHaveValue('0,125');
 
@@ -728,7 +728,7 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
       await abrir(page, '/admin#/llm');
       await doLlm(page, 'Chave de API').fill(CHAVE);
       await botao(page, 'Buscar modelos').click();
-      await expect(page.getByText('2 modelos para escolher.')).toBeVisible();
+      await expect(page.locator('.recado', { hasText: '2 modelos para escolher.' })).toBeVisible();
       await botao(page, 'Testar e usar').click();
       await expect(botao(page, 'Desfazer')).toBeVisible();
       await conferir('LLM escolhido');
@@ -768,7 +768,7 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
       await abrir(page, '/admin#/llm');
       await doLlm(page, 'Chave de API').fill(CHAVE);
       await botao(page, 'Buscar modelos').click();
-      await expect(page.getByText('2 modelos para escolher.')).toBeVisible();
+      await expect(page.locator('.recado', { hasText: '2 modelos para escolher.' })).toBeVisible();
       await expect(botao(page, 'Buscar modelos')).not.toHaveClass(/alv-ativo/); // por 1 s depois do clique, a Borda fica cheia com ou sem o foco
       await conferir(18);
       await botao(page, 'sair').click();
