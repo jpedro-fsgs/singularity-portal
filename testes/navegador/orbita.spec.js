@@ -242,6 +242,25 @@ test('de um objeto a outro, a câmera viaja: não salta', async ({ page, servido
   expect(Math.hypot(depois[0] - antes[0], depois[1] - antes[1]), 'e quase no mesmo lugar').toBeLessThan(400); // uns 30 px. Com um salto, passa de 800
 });
 
+test('o painel não deixa um retângulo vazio na cena', async ({ page, browserName }) => { // o Chromium 158 deixava. O 153, não
+  test.skip(browserName !== 'chromium', 'mede pixels: um motor basta');
+  const nomes = ['lobo', 'farol', 'violão', 'relógio', 'melancia']; // só acontecia com alguns comprimentos: dependia da fração de pixel em que o painel começa
+  await comVizinhos(page, nomes.map((pt, i) => ({ ...VIZINHOS[0], id: `corpo${i}`, rotulos: { ...VIZINHOS[0].rotulos, pt } })));
+  await chegar(page);
+  await page.evaluate(() => {
+    document.documentElement.classList.add('sem-blur'); // como numa máquina lenta: com o desfoque, o navegador desenha a cena inteira de qualquer jeito
+    document.querySelector('#cena').style.backgroundColor = '#0f0'; // atrás da cena, só aparece onde ela falta
+  });
+  await botao(page, 'ver').click();
+  const vistos = [];
+  while (vistos.length < nomes.length) {
+    vistos.push(await acompanhado(page).textContent());
+    expect(await verdeNaTela(page, await page.screenshot()), vistos.at(-1)).toBe(0);
+    await botao(page, 'proximo').click();
+  }
+  expect(vistos.sort()).toEqual(nomes.map((quem) => chamado(quem)).sort());
+});
+
 // ── com a cena andando ───────────────────────────────────────────────────
 test.describe('com a cena andando', () => {
   test.use({ movimento: 'ligado' });
@@ -394,4 +413,17 @@ const larguraNaTela = (page, foto) => page.evaluate(async (src) => {
   const { data } = tela.getImageData(0, 0, w, h), colunas = [];
   for (let i = 0; i < data.length; i += 4) if (data[i] > 130 && data[i + 1] > 95 && data[i + 2] > 200) colunas.push((i / 4) % w);
   return colunas.length && Math.max(...colunas) - Math.min(...colunas);
+}, `data:image/png;base64,${foto.toString('base64')}`);
+
+/** Quantos pixels da foto são do verde posto atrás da cena. */
+const verdeNaTela = (page, foto) => page.evaluate(async (src) => {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const tela = new OffscreenCanvas(img.width, img.height).getContext('2d');
+  tela.drawImage(img, 0, 0);
+  const { data } = tela.getImageData(0, 0, img.width, img.height);
+  let verdes = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 1] - Math.max(data[i], data[i + 2]) > 100) verdes++;
+  return verdes;
 }, `data:image/png;base64,${foto.toString('base64')}`);
