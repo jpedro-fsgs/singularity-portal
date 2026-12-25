@@ -13,7 +13,6 @@ html:has(.publicacao) { scroll-padding: 96px 0 180px; } /* o campo em foco apare
 .acoes-em-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 [aria-busy="true"] { cursor: progress; }
 #tema { margin-left: auto; }
-.barra { overflow-x: auto; scrollbar-width: none; }
 
 /* ── campos ── */
 .campo__topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); min-height: 24px; color: var(--texto-3); }
@@ -166,7 +165,6 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 
 @media (max-width: 640px) {
   .painel { padding: var(--space-5) var(--space-4) calc(var(--barra) + var(--space-5)); }
-  .alv-display-l { font-size: 36px; }
   .cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .orbitas__criar .alv-btn-moldura { margin-top: 0; }
   .publicacao { padding: var(--space-3) var(--space-4); }

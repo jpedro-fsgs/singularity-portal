@@ -3,7 +3,7 @@ FROM node:26-slim AS site
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY index.html admin.html vite.config.js ./
+COPY index.html privacidade.html admin.html vite.config.js ./
 COPY public ./public
 COPY scripts ./scripts
 COPY src ./src

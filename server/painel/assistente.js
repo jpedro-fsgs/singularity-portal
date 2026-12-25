@@ -68,6 +68,7 @@ const LEITOR = {
   'recepcao.quarentaEDois': 'Someone on visit number 42. The joke is that 42 is the answer to life, the universe and everything.',
   'recepcao.topo': 'One of the three people who came here the most, more than 10 times. They do not know they are.',
 };
+const LEITOR_DO_AVISO = 'Someone who wants to know what the site does with their data. Keep every fact, number and time limit in "current", and state no other: a promise the site does not keep would be a lie.';
 // O nome do objeto pode ser masculino, feminino ou plural: "seu {objeto}" viraria "seu melancia"
 const CONCORDA = /(?<!\p{L})(?:[nd]?(?:[oa]|uma?|uns|ess[ea]|est[ea]|aquel[ea])|ao|à|pel[oa]|[mst]eu|minha|[st]ua|noss[oa])s?\s+\{objeto\}/iu;
 const verVizinhos = (vizinhos = []) => vizinhos.map(({ nome, texto }) => ({ label: nome, text: texto }));
@@ -163,7 +164,7 @@ export function criarAssistente({ llm, limites, pagina }) {
       const ate = prazo(modelo), opcoes = new Map(), igualAoAtual = JSON.stringify(atuais.map(umaLinha)), querem = umaLinha(pedido);
       const itens = !campo.itens ? 1 : querem ? campo.itens : Math.min(campo.itens, atuais.length || 3); // sem pedido, tantas linhas quantas já há
       const dados = {
-        label: lugar(campo), kind: TIPOS[campo.tipo], max: campo.max, maxLines: itens, current: atuais, request: querem, neighbours: verVizinhos(vizinhos), reader: LEITOR[id],
+        label: lugar(campo), kind: TIPOS[campo.tipo], max: campo.max, maxLines: itens, current: atuais, request: querem, neighbours: verVizinhos(vizinhos), reader: id.startsWith('privacidade.') ? LEITOR_DO_AVISO : LEITOR[id],
         voice: JEITO.map((chave) => noAr(`${chave}.pt`)),
         facts: [...FATOS.flatMap((chave) => noAr(`${chave}.pt`)), ...noAr('projetos').filter((p) => p.visivel).map((p) => `${p.titulo.pt}: ${p.descricao.pt} (${p.tags.pt.join(', ')})`)],
       };

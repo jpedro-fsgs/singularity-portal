@@ -32,7 +32,7 @@ const visitantes = criarVisitantes({ banco, limites, desejos });
 const copias = criarCopias({ banco, caminho });
 const vigia = criarVigia({ desejos, limites, visitantes, provedor, copias, provar: config.producao, log });
 const painel = criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, log });
-const app = await criarApp({ config, desejos, visitantes, vigia, painel, dist: resolve(raiz, 'dist'), logger: { level: config.nivelLog } });
+const app = await criarApp({ config, llm, desejos, visitantes, vigia, painel, dist: resolve(raiz, 'dist'), logger: { level: config.nivelLog } });
 repasse.log = app.log;
 
 if (config.aviso && llm.origem() !== 'painel') app.log.warn(config.aviso);

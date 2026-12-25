@@ -4,10 +4,6 @@ html { scroll-behavior: smooth; }
 body { min-height: 100vh; overflow-x: hidden; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
-.logo-noite { display: block; } .logo-dia { display: none; }
-[data-theme="dia"] .logo-noite { display: none; } [data-theme="dia"] .logo-dia { display: block; }
-@media (prefers-color-scheme: light) { :root:not([data-theme]) .logo-noite { display: none; } :root:not([data-theme]) .logo-dia { display: block; } }
-
 /* ── fundo: cena 3D fixa atrás de tudo, até onde a barra começa ─────────
    Se o canvas passar por baixo da barra opaca, o Chromium recorta também uma faixa igual no topo. */
 .fundo { position: fixed; inset: 0 0 var(--barra); z-index: 0; background-color: var(--fundo); }
@@ -109,14 +105,9 @@ button[aria-busy="true"] { cursor: progress; }
 .rodape { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); color: var(--texto-3); padding-top: var(--space-5); border-top: 1px solid var(--linha); }
 .rodape__visitas { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
 .rodape__visitas[hidden] { display: none; }
-.rodape__visitas .alv-btn { padding-inline: 0; font-size: inherit; }
+.rodape .alv-btn { padding-inline: 0; font-size: inherit; }
 
-/* ── barra: com os dois controles, falta espaço antes do celular. A localização some e a barra rola ── */
-@media (max-width: 1060px) {
-  .barra { overflow-x: auto; scrollbar-width: none; }
-  .barra .alv-barra__local { display: none; }
-  #movimento { margin-left: auto; }
-}
+@media (max-width: 1060px) { #movimento { margin-left: auto; } }
 
 /* ── CAPTCHA ──────────────────────────────────────────────────────── */
 .captcha { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - var(--space-5) * 2)); max-height: calc(100vh - var(--space-4) * 2); padding: 0; border: 0; color: var(--texto); background-color: var(--superficie); box-shadow: var(--eco-forte); overflow: auto; }
@@ -183,7 +174,6 @@ button[aria-busy="true"] { cursor: progress; }
 /* ── celular ──────────────────────────────────────────────────────── */
 @media (max-width: 640px), (max-height: 480px) { /* em pé ou deitado */
   .alv-display-xl { font-size: 48px; }
-  .alv-display-l { font-size: 36px; }
 }
 @media (max-width: 640px) {
   .orbita { top: var(--space-4); padding: 0 var(--space-4); }

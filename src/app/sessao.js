@@ -1,7 +1,7 @@
 // Objeto da sessão num cookie de 7 dias (igual ao teto de vida do objeto).
 // Guarda só o id: rótulo e geometria vêm da API.
 const NOME = 'sp_objeto';
-const SETE_DIAS = 7 * 24 * 3600;
+export const SETE_DIAS = 7 * 24 * 3600;
 const gravar = (valor, segundos) => {
   document.cookie = `${NOME}=${valor}; Max-Age=${segundos}; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
 };

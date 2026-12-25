@@ -48,7 +48,7 @@
       <p class="alv-body-mono recepcao" id="recepcao"></p>
       <div class="alv-prompt"><span class="alv-prompt__usuario">jp@singularidade</span> :~$ <span class="alv-prompt__comando">whoami</span></div>
       <h1 class="alv-display-xl saudacao" id="saudacao">
-        <span class="alv-sr-only" data-i18n="saudacaoCompleta"></span>
+        <span class="alv-sr-only" id="saudacao-completa"></span>
         <span aria-hidden="true"><span class="saudacao__glitch" id="saudacao-glitch"></span> <span class="saudacao__nome">João Pedro<span class="alv-ponto" data-i18n="ponto"></span></span></span>
       </h1>
       <p class="alv-body-mono sistema__tagline" data-i18n="tagline"></p>
@@ -66,11 +66,12 @@
         <label class="alv-display-l criar__rotulo" id="desejo-rotulo" for="desejo"><span data-i18n="campo"></span><span class="alv-ponto">…</span></label>
         <div class="criar__linha">
           <span class="alv-campo__moldura alv-borda alv-borda--p criar__moldura" data-borda="foco">
-            <input class="alv-campo__entrada alv-title criar__entrada" id="desejo" name="desejo" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="desejo-ajuda">
+            <input class="alv-campo__entrada alv-title criar__entrada" id="desejo" name="desejo" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="desejo-ajuda desejo-aviso">
           </span>
           <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><button class="alv-btn alv-btn--primario criar__botao" id="criar-botao" type="submit" data-i18n="criar"></button></span>
         </div>
         <span class="alv-campo__ajuda" id="desejo-ajuda" data-i18n="campoAjuda"></span>
+        <span class="alv-campo__ajuda" id="desejo-aviso"><span data-i18n="privacidade.aviso"></span> <a href="/privacidade" data-i18n="privacidade.link"></a></span>
       </div>
       <button class="alv-btn alv-btn--texto criar__dispensar" id="dispensar" type="button" data-i18n="dispensar"></button>
     </form>
@@ -119,6 +120,7 @@
       <img class="logo-noite" src="/src/alvorada/assets/logos/jp-escuro.svg" alt="" height="20">
       <img class="logo-dia" src="/src/alvorada/assets/logos/jp-claro.svg" alt="" height="20">
       <span>joão pedro gonçalves<span class="alv-ponto">.</span></span>
+      <a class="alv-btn alv-btn--texto" href="/privacidade" data-i18n="privacidade.link"></a>
       <div class="rodape__visitas" id="visitas" hidden>
         <p id="visitas-aviso"></p>
         <button class="alv-btn alv-btn--texto" id="visitas-botao" type="button"></button>

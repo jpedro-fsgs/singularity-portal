@@ -15,6 +15,10 @@ export const LINKS_PROJETOS = {
   nexolab: '',
 };
 
+// O dia que a página de privacidade mostra em "Atualizado em": o da última mudança dos textos dela em i18n.js. Mudou lá, mude aqui
+// (um teste cobra). O que o dono publica pelo painel conta sozinho.
+export const PRIVACIDADE_EM = Date.UTC(2026, 11, 25, 12); // meio-dia: o mesmo dia em quase todo fuso
+
 // Aba do navegador e prévia de link. Iguais aos do index.html, porque as redes sociais só leem o HTML.
 export const PAGINA = {
   titulo: 'joão pedro gonçalves. · Singularity Portal',

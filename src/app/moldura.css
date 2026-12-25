@@ -1,4 +1,4 @@
-/* O que o site e o painel têm em comum: a barra no pé, o atalho para pular e o atributo hidden. */
+/* O que as páginas do site e o painel têm em comum: a barra no pé, o atalho para pular, o logo de cada tema e o atributo hidden. */
 
 html { --barra: 40px; /* altura de .alv-barra */ scroll-padding-bottom: var(--barra); }
 [hidden] { display: none !important; } /* as classes do Alvorada definem display e venceriam o atributo */
@@ -6,6 +6,13 @@ html { --barra: 40px; /* altura de .alv-barra */ scroll-padding-bottom: var(--ba
 .pular { position: fixed; top: var(--space-2); left: var(--space-2); z-index: 50; background-color: var(--fundo); transform: translateY(-200%); }
 .pular:focus-visible { transform: none; }
 
+.logo-noite { display: block; } .logo-dia { display: none; }
+[data-theme="dia"] .logo-noite { display: none; } [data-theme="dia"] .logo-dia { display: block; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .logo-noite { display: none; } :root:not([data-theme]) .logo-dia { display: block; } }
+
+@media (max-width: 640px), (max-height: 480px) { .alv-display-l { font-size: 36px; } } /* celular em pé ou deitado */
+
 /* ── barra de status fixa no pé, como no tmux ─────────────────────── */
-.barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
+.barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; overflow-x: auto; scrollbar-width: none; }
 .barra__controle { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+@media (max-width: 1060px) { .barra .alv-barra__local { display: none; } } /* com as janelas e os controles, falta espaço antes do celular */

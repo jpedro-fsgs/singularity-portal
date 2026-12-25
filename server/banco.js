@@ -155,7 +155,7 @@ export function abrirBanco(caminho) {
 
     visitar: db.prepare('UPDATE visitantes SET visitas = visitas + (visto_em <= :saiuAte), visto_em = :agora WHERE id = :id RETURNING visitas, conceito'),
     chegar: db.prepare('INSERT INTO visitantes (id, visitas, visto_em) VALUES (?, 1, ?) RETURNING visitas, conceito'),
-    conceitoDe: db.prepare('SELECT conceito FROM visitantes WHERE id = ?'),
+    visitante: db.prepare('SELECT visitas, visto_em AS vistoEm, conceito FROM visitantes WHERE id = ?'),
     criou: db.prepare('UPDATE visitantes SET conceito = ? WHERE id = ?'),
     vieramMais: db.prepare('SELECT COUNT(*) AS n FROM visitantes WHERE visitas > ?'),
     visitantes: db.prepare('SELECT COUNT(*) AS todos, COALESCE(SUM(visitas > 1), 0) AS voltaram FROM visitantes'),
@@ -247,7 +247,8 @@ export function abrirBanco(caminho) {
     /** Mais uma visita, se a anterior acabou até `saiuAte`. { visitas, conceito }, ou null se o banco não conhece este id. */
     visitar: (id, { agora, saiuAte }) => q.visitar.get({ id, agora, saiuAte }) ?? null,
     chegar: (id, agora) => q.chegar.get(id, agora),
-    conceitoDe: (id) => q.conceitoDe.get(id)?.conceito ?? null,
+    /** O que se sabe de um visitante, sem contar visita: { visitas, vistoEm, conceito }, ou null. */
+    visitante: (id) => q.visitante.get(id) ?? null,
     criou: (id, conceito) => { q.criou.run(conceito, id); },
     vieramMais: (visitas) => q.vieramMais.get(visitas).n,
     esquecerVisitante: (id) => { q.esquecerVisitante.run(id); },

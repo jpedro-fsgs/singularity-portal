@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacidade · joão pedro gonçalves.</title>
+<meta name="description" content="Este site sabe pouco sobre você, e eu prefiro assim. Aqui está o que ele guarda, por quanto tempo e para onde vai.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="/src/alvorada/assets/favicon.svg" type="image/svg+xml">
+<script src="/tema.js"></script>
+<script type="module" src="/src/privacidade.js"></script>
+</head>
+<body>
+<header class="cabeca">
+  <a class="cabeca__assinatura" href="/">
+    <img class="logo-noite" src="/src/alvorada/assets/logos/assinatura-linha-escuro.svg" alt="joão pedro gonçalves." height="24">
+    <img class="logo-dia" src="/src/alvorada/assets/logos/assinatura-linha-claro.svg" alt="joão pedro gonçalves." height="24">
+  </a>
+</header>
+
+<main class="folha" id="conteudo">
+  <div class="folha__abertura">
+    <div class="alv-prompt"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">cat privacidade.md</span></div>
+    <h1 class="alv-display-l"><span data-i18n="privacidade.titulo"></span><span class="alv-ponto">.</span></h1>
+    <p class="alv-ui-body" data-i18n="privacidade.abertura"></p>
+    <p class="alv-meta folha__data" id="atualizada"></p>
+  </div>
+</main>
+
+<nav class="alv-barra barra" data-i18n-rotulo="secoesRotulo" id="barra">
+  <a class="alv-barra__chip" href="/">[jp]</a>
+  <a class="alv-barra__janela" href="/#sistema" data-janela="0"></a>
+  <a class="alv-barra__janela" href="/#que-haja" data-janela="1"></a>
+  <a class="alv-barra__janela" href="/#projetos" data-janela="2"></a>
+  <a class="alv-barra__janela" href="/#sobre" data-janela="3"></a>
+  <a class="alv-barra__janela" href="/#contato" data-janela="4"></a>
+  <a class="alv-barra__janela" href="/privacidade" aria-current="page" id="janela-atual"></a>
+  <span class="alv-barra__local" data-i18n="local"></span>
+  <button class="alv-barra__janela barra__controle" id="tema" type="button"></button>
+</nav>
+</body>
+</html>

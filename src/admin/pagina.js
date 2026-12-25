@@ -106,11 +106,15 @@ export function telaPagina(rota) {
   }
   const partes = el('nav', { class: 'partes', 'aria-label': 'Partes da página' }, el('form', { role: 'search', onsubmit: (ev) => ev.preventDefault() }, procura.elemento), quantosAchados, achados, listaDePartes);
 
+  /** Em que página do site estão os textos da parte aberta. */
+  const noSite = () => links.find(({ grupo: g }) => g.id === aberto).grupo.endereco ?? '/';
+
   // ── no meio, os campos de uma parte ou o histórico ──
   const meio = el('section', { class: 'edicao__campos', 'aria-labelledby': 'parte-titulo' }, carregando());
   function abrirParte(id, { focar = true } = {}) {
     const { grupo } = links.find(({ grupo: g }) => g.id === id) ?? links[0];
     aberto = grupo.id;
+    verPrevia.href = `${noSite()}?previa`;
     vivos.clear();
     links.forEach(({ grupo: g, link }) => (g.id === aberto ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current')));
     const titulo = subtitulo(grupo.titulo, { id: 'parte-titulo' });
@@ -154,9 +158,8 @@ export function telaPagina(rota) {
   // ── no alto, o que está no ar; embaixo, o que falta publicar ──
   const noAr = el('p', { class: 'alv-ui-body-s' }), situacao = el('p', { class: 'alv-ui-strong' });
   const faltas = el('div', { class: 'publicacao__recado alv-ui-body-s' }), recado = el('div', { class: 'publicacao__recado alv-ui-body-s' });
-  const publicar = principal('Publicar', { onclick: enviar });
-  const botoes = el('div', { class: 'acoes-em-linha' }, publicar,
-    secundario('Ver prévia', { href: '/?previa', target: 'previa' }),
+  const publicar = principal('Publicar', { onclick: enviar }), verPrevia = secundario('Ver prévia', { href: '/?previa', target: 'previa' });
+  const botoes = el('div', { class: 'acoes-em-linha' }, publicar, verPrevia,
     discreto('Descartar', { onclick() {
       const antes = rascunho.trocar({}), desfazer = voltarAo(antes);
       tentou = false; mudou(); dizer('Rascunho descartado.', desfazer); desfazer.focus(); // o botão clicado saiu da tela
@@ -205,7 +208,7 @@ export function telaPagina(rota) {
       estado = nova; tentou = false;
       rascunho.acertar(estado, { minha: true });
       if (aberto === HISTORICO) abrirParte(HISTORICO, { focar: false });
-      const verSite = discreto('Ver o site →', { href: '/', target: 'site' });
+      const verSite = discreto('Ver o site →', { href: noSite(), target: 'site' });
       dizer(`Versão ${estado.versao} no ar.`, verSite);
       verSite.focus();
     } catch (e) {

@@ -136,6 +136,13 @@ test('antes de {objeto} não passa nada que mude com o nome dele: "seu {objeto}"
   assert.deepEqual(perguntas[1].dados.rejected, [{ lines: errado, why: 'An article or a possessive before {objeto}.' }]);
 });
 
+test('no aviso de privacidade, o LLM sabe que não pode tirar nem inventar nada, e sem as marcas o texto não passa', async () => {
+  const { sugerir, perguntas } = await subir(() => opcoes(['Quem lê: {servico}.', 'Fica {dias}.'], ['Ninguém lê nada.'], ['Lê {servico}, e fica {dias}.']));
+  assert.deepEqual((await sugerir({ campo: 'privacidade.escrita.texto', linhas: ['Um: {servico}.', 'Dois: {dias}.'] }))[1].opcoes, [['Quem lê: {servico}.', 'Fica {dias}.'], ['Lê {servico}, e fica {dias}.']]);
+  await sugerir({ campo: 'privacidade.ip.texto', linhas: ['Um.'] });
+  assert.ok(perguntas.every((p) => /Keep every fact.*state no other/.test(p.dados.reader)));
+});
+
 test('sobrando menos de duas sugestões, pede de novo uma vez, dizendo o que houve', async () => {
   const { sugerir, perguntas } = await subir((_, vez) => (vez === 1 ? opcoes('Agora.', 'x'.repeat(161), 'Boa') : opcoes('Boa', 'Outra')));
   assert.deepEqual((await sugerir())[1].opcoes, [['Boa'], ['Outra']]);

@@ -1,0 +1,37 @@
+/* A página /privacidade — leitura longa: texto em Geist, com o título de cada parte ao lado. Só tokens e componentes do Alvorada. */
+
+.cabeca, .folha { max-width: 1100px; margin: 0 auto; padding-inline: var(--space-8); }
+.cabeca { padding-top: var(--space-6); }
+.cabeca__assinatura { display: inline-block; }
+.previa ~ .cabeca { padding-top: calc(var(--barra) + var(--space-6)); } /* a faixa da prévia do dono fica presa no alto */
+
+.folha { display: flex; flex-direction: column; gap: var(--space-7); padding-block: var(--space-8) calc(var(--barra) + var(--space-8)); }
+.folha__abertura { display: flex; flex-direction: column; gap: var(--space-4); max-width: 68ch; }
+.folha__data { min-height: 1lh; color: var(--texto-3); } /* a data chega depois: o lugar já é dela */
+
+.parte { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 68ch); gap: var(--space-4) var(--space-7); padding-top: var(--space-5); border-top: 1px solid var(--linha); }
+.parte__texto { display: flex; flex-direction: column; gap: var(--space-4); color: var(--texto-2); }
+.parte__contatos { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+.quadro { margin-top: var(--space-2); }
+.quadro .alv-btn { align-self: flex-start; margin-top: var(--space-2); }
+.quadro dl, .guardados { margin: 0; }
+.quadro dl { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: var(--space-1) var(--space-5); }
+.quadro dl > div { display: contents; }
+.quadro dt { color: var(--texto-3); }
+.quadro dd { margin: 0; color: var(--texto); overflow-wrap: anywhere; }
+
+.guardados { display: flex; flex-direction: column; gap: var(--space-4); }
+.guardados dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); color: var(--texto-3); }
+.guardados code { color: var(--texto); }
+.guardados dd { margin: 0; }
+
+@media (max-width: 1060px) {
+  .parte { grid-template-columns: minmax(0, 68ch); }
+  #tema { margin-left: auto; } /* a localização, que o empurrava, sumiu (ver moldura.css) */
+}
+@media (max-width: 640px) {
+  .cabeca, .folha { padding-inline: var(--space-4); }
+  .cabeca { padding-top: var(--space-5); }
+  .folha { gap: var(--space-6); padding-block: var(--space-7) calc(var(--barra) + var(--space-7)); }
+}

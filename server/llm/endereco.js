@@ -13,12 +13,19 @@ proibidos.addAddress('fd00:ec2::254', 'ipv6');
 const NOME_LOCAL = /^[^.]+$|\.(local|localhost|internal|lan|home\.arpa)$/; // sem ponto: localhost, ou o nome de um contêiner vizinho
 const ROTA = /\/(chat\/completions|responses|messages|embeddings|models)$/; // quem copia o endereço da documentação costuma trazer a rota junto
 
+const lerNome = ({ hostname }) => { const nome = hostname.replace(/^\[|\]$/g, ''); return { nome, familia: { 4: 'ipv4', 6: 'ipv6' }[isIP(nome)] }; };
+/** O endereço é desta máquina ou da rede em que ela está? */
+export function daRedeDoDono(endereco) {
+  const { nome, familia } = lerNome(new URL(endereco));
+  return familia ? daRede.check(nome, familia) : NOME_LOCAL.test(nome);
+}
+
 /** { endereco } sem a barra do fim, ou { erro }: 'invalido', 'sem_https' ou 'proibido'. */
 export function lerEndereco(texto) {
   const url = URL.canParse(texto) ? new URL(texto) : null;
   if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password || url.search || url.hash) return { erro: 'invalido' };
-  const nome = url.hostname.replace(/^\[|\]$/g, ''), familia = { 4: 'ipv4', 6: 'ipv6' }[isIP(nome)];
+  const { nome, familia } = lerNome(url);
   if (familia ? proibidos.check(nome, familia) : /^(metadata|instance-data)(\.|$)/.test(nome)) return { erro: 'proibido' };
-  if (url.protocol === 'http:' && !(familia ? daRede.check(nome, familia) : NOME_LOCAL.test(nome))) return { erro: 'sem_https' };
+  if (url.protocol === 'http:' && !daRedeDoDono(url)) return { erro: 'sem_https' };
   return { endereco: url.origin + url.pathname.replace(/\/+$/, '').replace(ROTA, '') };
 }

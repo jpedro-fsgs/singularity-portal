@@ -30,6 +30,13 @@ export const projetosOriginais = () => textos('pt').projetos.map(({ slug }, i) =
   return { slug, link: LINKS_PROJETOS[slug] ?? '', visivel: true, titulo: emCada('titulo'), descricao: emCada('descricao'), tags: emCada('tags') };
 });
 
+/** Os botões de contato, só os preenchidos: o rótulo e os atributos do link. */
+export const contatos = ({ email, github, linkedin }) => [
+  email && { rotulo: 'email.sh', href: `mailto:${email}` },
+  github && { rotulo: 'github.sh ↗', href: github, target: '_blank', rel: 'noopener' },
+  linkedin && { rotulo: 'linkedin.sh ↗', href: linkedin, target: '_blank', rel: 'noopener' },
+].filter(Boolean);
+
 /** Tudo o que a página mostra num idioma. Uma mudança null, que só existe no rascunho, vale o original. */
 export function montarConteudo(mudancas, idioma) {
   let t = textos(idioma);

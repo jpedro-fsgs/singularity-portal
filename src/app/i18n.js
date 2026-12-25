@@ -94,6 +94,58 @@ const T = {
     ],
     stack: ['Python', 'ML/MLOps', 'Agentes de IA', 'Three.js/WebGL', 'Linux/home server', 'Redes'],
     contatoTexto: 'Tem um projeto, uma vaga ou uma ideia ainda sem forma? Escreva.',
+    privacidade: { // {servico}: quem lê o que se escreve. {dias}: quanto o objeto fica em órbita. O texto tem de dizer o que o código faz
+      link: 'privacidade', aviso: 'Um LLM lê o que você escreve. Nada pessoal, por favor.',
+      titulo: 'Privacidade', atualizada: 'Atualizado em',
+      abertura: 'Este site sabe pouco sobre você, e eu prefiro assim. Aqui está o que ele guarda, por quanto tempo e para onde vai.',
+      escrita: {
+        titulo: 'O que você escreve',
+        texto: [
+          'O que você completa em “Que haja…” vai para um LLM, que entende o pedido e desenha o objeto. Vão só o texto e o idioma da página, sem IP nem cookie. Quem lê hoje: {servico}.',
+          'O objeto passa cerca de {dias} em órbita, ou mais, se eu gostar dele. O nome fica à vista de todos, sem dizer quem pediu. Por isso, não escreva nada pessoal ali, nem seu, nem dos outros.',
+          'Eu não guardo a sua frase. Fica o que o LLM entendeu, como “melancia”, e o desenho, sem prazo, para o próximo que pedir a mesma coisa. Por 30 dias, fica também um código calculado a partir da frase, para reconhecer um pedido repetido. Sozinho, ele não mostra o que você escreveu.',
+          'Na versão leve, sem 3D, o que você escreve nem sai do navegador.',
+        ],
+        deFora: 'Esse serviço tem as próprias regras: pode ficar em outro país e guardar por um tempo o que recebe.',
+      },
+      servico: { proprio: 'um modelo que roda num servidor meu', outro: 'um serviço de LLM que eu escolhi', ninguem: 'ninguém, porque o LLM está desligado' },
+      visitas: {
+        titulo: 'Suas visitas',
+        texto: [
+          'Um cookie guarda um código sorteado. É com ele que o site sabe que você voltou e escolhe a frase da chegada. No servidor ficam quantas vezes você veio, quando foi a última e o que criou por último, ligados a esse código. Nem nome, nem e-mail.',
+          'Quem passa um ano sem voltar é esquecido. Quem pede também, na hora. Nada disso vai para as cópias de segurança, e abrir esta página não conta como visita.',
+        ],
+        quadro: 'O que o site lembra de você agora', vezes: 'visitas', ultima: 'última', criou: 'último objeto',
+        nada: 'Nada. Nenhuma visita deste navegador foi contada.', naoContar: 'não contar minhas visitas',
+      },
+      ip: {
+        titulo: 'Seu endereço IP',
+        texto: ['Serve só para limitar quantos pedidos cada endereço faz por hora, porque cada desenho novo custa dinheiro. O servidor guarda só um código calculado a partir dele, por cerca de uma hora, e apaga. O endereço não vai para o LLM nem para o registro do servidor.'],
+      },
+      navegador: {
+        titulo: 'O que fica no seu navegador',
+        texto: ['Cookies e anotações: só os desta lista, e todos deste site. Dá para apagar nas configurações do navegador.'],
+        itens: {
+          visita: 'O código das suas visitas, ou o pedido para não contar. O prazo recomeça a cada visita.',
+          objeto: 'Qual dos objetos em órbita é o seu.',
+          tema: 'O tema que você escolheu, noite ou dia.',
+          movimento: 'Se você pausou o movimento.',
+          capacidade: 'O resultado do teste que escolhe entre o 3D e a versão leve.',
+        },
+        semPrazo: 'até você apagar',
+      },
+      ausentes: {
+        titulo: 'O que não tem aqui',
+        texto: ['Anúncios, estatísticas de terceiros, botões de rede social e qualquer coisa carregada de outro lugar. O CAPTCHA também não conta nada a ninguém: a sua resposta não sai do navegador.'],
+      },
+      direitos: {
+        titulo: 'Quem responde e o que você pode pedir',
+        texto: [
+          'Quem responde por este site sou eu, João Pedro Gonçalves. A LGPD, a lei brasileira de proteção de dados, garante no artigo 18 que você possa saber o que o site guarda sobre você e com quem foi dividido, corrigir, apagar e reclamar à ANPD, a agência que cuida do assunto.',
+          'O quadro lá em cima já mostra e apaga o que está ligado a você. Se um objeto em órbita fala de você, me avise, e eu tiro. Para isso e para o resto:',
+        ],
+      },
+    },
   },
   en: {
     htmlLang: 'en',
@@ -166,6 +218,58 @@ const T = {
     ],
     stack: ['Python', 'ML/MLOps', 'AI agents', 'Three.js/WebGL', 'Linux/home server', 'Networking'],
     contatoTexto: 'Got a project, a role or an idea that still has no shape? Write to me.',
+    privacidade: { // {servico}: quem lê o que se escreve. {dias}: quanto o objeto fica em órbita. O texto tem de dizer o que o código faz
+      link: 'privacy', aviso: 'An LLM reads what you write. Nothing personal, please.',
+      titulo: 'Privacy', atualizada: 'Updated',
+      abertura: 'This site knows little about you, and I like it that way. Here\'s what it keeps, for how long and where it goes.',
+      escrita: {
+        titulo: 'What you write',
+        texto: [
+          'What you add to “Let there be…” goes to an LLM, which works out the request and draws the object. Only the text and the page language are sent, with no IP address and no cookie. Who reads it today: {servico}.',
+          'The object spends about {dias} in orbit, or longer if I like it. Its name is in plain sight, with no mention of who asked for it. So don\'t write anything personal there, about you or anyone else.',
+          'I don\'t keep your sentence. What stays, with no time limit, is what the LLM understood, like “watermelon”, and the drawing, for the next person who asks for the same thing. For 30 days there\'s also a code worked out from the sentence, to recognize a repeated request. On its own, it doesn\'t show what you wrote.',
+          'In the light version, without 3D, what you write never leaves your browser.',
+        ],
+        deFora: 'That service has its own rules: it may be in another country and keep what it receives for a while.',
+      },
+      servico: { proprio: 'a model running on a server of mine', outro: 'an LLM service I chose', ninguem: 'nobody, because the LLM is switched off' },
+      visitas: {
+        titulo: 'Your visits',
+        texto: [
+          'A cookie holds a random code. That\'s how the site knows you came back and picks the welcome line. The server keeps how many times you came, when the last one was and the last thing you created, tied to that code. No name, no email.',
+          'Stay away for a year and you\'re forgotten. Ask for it and it happens right away. None of this goes into the backups, and opening this page doesn\'t count as a visit.',
+        ],
+        quadro: 'What the site remembers about you right now', vezes: 'visits', ultima: 'last one', criou: 'last object',
+        nada: 'Nothing. No visit from this browser has been counted.', naoContar: 'don\'t count my visits',
+      },
+      ip: {
+        titulo: 'Your IP address',
+        texto: ['It\'s only used to limit how many requests each address makes per hour, because every new drawing costs money. The server keeps only a code worked out from it, for about an hour, then deletes it. The address doesn\'t go to the LLM or into the server log.'],
+      },
+      navegador: {
+        titulo: 'What stays in your browser',
+        texto: ['Cookies and notes: only the ones on this list, all of them from this site. You can clear them in your browser settings.'],
+        itens: {
+          visita: 'The code for your visits, or your request not to count them. The clock restarts on every visit.',
+          objeto: 'Which of the objects in orbit is yours.',
+          tema: 'The theme you picked, night or day.',
+          movimento: 'Whether you paused the motion.',
+          capacidade: 'The result of the test that picks between 3D and the light version.',
+        },
+        semPrazo: 'until you clear it',
+      },
+      ausentes: {
+        titulo: 'What you won\'t find here',
+        texto: ['Ads, third-party analytics, social media buttons or anything loaded from somewhere else. The CAPTCHA doesn\'t tell on you either: your answer never leaves the browser.'],
+      },
+      direitos: {
+        titulo: 'Who answers for it and what you can ask',
+        texto: [
+          'The person behind this site is me, João Pedro Gonçalves. Article 18 of the LGPD, Brazil\'s data protection law, gives you the right to know what the site keeps about you and who it was shared with, to correct it, to delete it and to complain to the ANPD, the agency in charge.',
+          'The box above already shows and deletes what\'s tied to you. If an object in orbit is about you, tell me and I\'ll take it down. For that and anything else:',
+        ],
+      },
+    },
   },
   es: {
     htmlLang: 'es',
@@ -238,6 +342,58 @@ const T = {
     ],
     stack: ['Python', 'ML/MLOps', 'Agentes de IA', 'Three.js/WebGL', 'Linux/home server', 'Redes'],
     contatoTexto: '¿Tienes un proyecto, un puesto o una idea que todavía no tiene forma? Escríbeme.',
+    privacidade: { // {servico}: quem lê o que se escreve. {dias}: quanto o objeto fica em órbita. O texto tem de dizer o que o código faz
+      link: 'privacidad', aviso: 'Un LLM lee lo que escribes. Nada personal, por favor.',
+      titulo: 'Privacidad', atualizada: 'Actualizado el',
+      abertura: 'Este sitio sabe poco de ti, y yo lo prefiero así. Aquí está lo que guarda, por cuánto tiempo y adónde va.',
+      escrita: {
+        titulo: 'Lo que escribes',
+        texto: [
+          'Lo que completas en “Hágase…” va a un LLM, que entiende el pedido y dibuja el objeto. Van solo el texto y el idioma de la página, sin IP ni cookies. Quién lo lee hoy: {servico}.',
+          'El objeto pasa cerca de {dias} en órbita, o más, si me gusta. El nombre queda a la vista de todos, sin decir quién lo pidió. Por eso, no escribas nada personal ahí, ni tuyo ni de otros.',
+          'No guardo tu frase. Queda lo que entendió el LLM, como “sandía”, y el dibujo, sin límite de tiempo, para la próxima persona que pida lo mismo. Durante 30 días queda también un código calculado a partir de la frase, para reconocer un pedido repetido. Por sí solo, no muestra lo que escribiste.',
+          'En la versión ligera, sin 3D, lo que escribes ni siquiera sale del navegador.',
+        ],
+        deFora: 'Ese servicio tiene sus propias reglas: puede estar en otro país y guardar por un tiempo lo que recibe.',
+      },
+      servico: { proprio: 'un modelo que corre en un servidor mío', outro: 'un servicio de LLM que elegí yo', ninguem: 'nadie, porque el LLM está apagado' },
+      visitas: {
+        titulo: 'Tus visitas',
+        texto: [
+          'Una cookie guarda un código al azar. Con él, el sitio sabe que volviste y elige la frase de bienvenida. En el servidor quedan cuántas veces viniste, cuándo fue la última y lo último que creaste, ligados a ese código. Ni nombre ni correo.',
+          'Quien pasa un año sin volver queda en el olvido. Quien lo pide también, al instante. Nada de esto va a las copias de seguridad, y abrir esta página no cuenta como visita.',
+        ],
+        quadro: 'Lo que el sitio recuerda de ti ahora', vezes: 'visitas', ultima: 'última', criou: 'último objeto',
+        nada: 'Nada. No se ha contado ninguna visita de este navegador.', naoContar: 'no contar mis visitas',
+      },
+      ip: {
+        titulo: 'Tu dirección IP',
+        texto: ['Solo sirve para limitar cuántos pedidos hace cada dirección por hora, porque cada dibujo nuevo cuesta dinero. El servidor guarda solo un código calculado a partir de ella, durante cerca de una hora, y lo borra. La dirección no va al LLM ni al registro del servidor.'],
+      },
+      navegador: {
+        titulo: 'Lo que queda en tu navegador',
+        texto: ['Cookies y notas: solo las de esta lista, y todas de este sitio. Puedes borrarlas en la configuración del navegador.'],
+        itens: {
+          visita: 'El código de tus visitas, o el pedido de no contarlas. El plazo vuelve a empezar en cada visita.',
+          objeto: 'Cuál de los objetos en órbita es el tuyo.',
+          tema: 'El tema que elegiste, noche o día.',
+          movimento: 'Si pausaste el movimiento.',
+          capacidade: 'El resultado de la prueba que elige entre el 3D y la versión ligera.',
+        },
+        semPrazo: 'hasta que lo borres',
+      },
+      ausentes: {
+        titulo: 'Lo que no hay aquí',
+        texto: ['Anuncios, estadísticas de terceros, botones de redes sociales ni nada cargado de otro lugar. El CAPTCHA tampoco le cuenta nada a nadie: tu respuesta no sale del navegador.'],
+      },
+      direitos: {
+        titulo: 'Quién responde y qué puedes pedir',
+        texto: [
+          'Quien responde por este sitio soy yo, João Pedro Gonçalves. La LGPD, la ley brasileña de protección de datos, te garantiza en su artículo 18 saber qué guarda el sitio sobre ti y con quién se compartió, corregirlo, borrarlo y reclamar ante la ANPD, la agencia que se encarga del tema.',
+          'El recuadro de arriba ya muestra y borra lo que está ligado a ti. Si un objeto en órbita habla de ti, avísame y lo quito. Para eso y para lo demás:',
+        ],
+      },
+    },
   },
   'zh-Hans': {
     htmlLang: 'zh-Hans',
@@ -310,6 +466,58 @@ const T = {
     ],
     stack: ['Python', 'ML/MLOps', 'AI 智能体', 'Three.js/WebGL', 'Linux/家庭服务器', '网络'],
     contatoTexto: '有项目、职位，或者一个还没成形的想法？给我写信吧。',
+    privacidade: { // {servico}: quem lê o que se escreve. {dias}: quanto o objeto fica em órbita. O texto tem de dizer o que o código faz
+      link: '隐私', aviso: '你写的内容会由 LLM 读取。请不要写个人信息。',
+      titulo: '隐私', atualizada: '更新于',
+      abertura: '本站对你所知甚少，我也希望如此。这里写明它保存什么、保存多久、送到哪里。',
+      escrita: {
+        titulo: '你写的内容',
+        texto: [
+          '你在“要有……”里填写的内容会发给 LLM，由它理解请求并画出物体。发送的只有文字和页面语言，不含 IP，也不含 cookie。现在由谁读取：{servico}。',
+          '物体大约在轨道上停留 {dias}，我喜欢的话会留得更久。名字谁都看得到，但不会显示是谁要的。所以，请不要在那里写任何个人信息，不管是你自己的，还是别人的。',
+          '我不保存你写的那句话。留下的是 LLM 理解出来的东西，比如“西瓜”，还有画好的图形，会一直保存，给下一个提出同样请求的人用。另外还有一个由那句话算出来的代码，保留 30 天，用来识别重复的请求。单凭它，看不出你写了什么。',
+          '在没有 3D 的轻量版里，你写的内容根本不会离开浏览器。',
+        ],
+        deFora: '该服务有自己的规则：它可能在别的国家，也可能把收到的内容保留一段时间。',
+      },
+      servico: { proprio: '运行在我自己服务器上的模型', outro: '我选用的一个 LLM 服务', ninguem: '没有人，因为 LLM 已关闭' },
+      visitas: {
+        titulo: '你的造访',
+        texto: [
+          '一个 cookie 里存着一个随机代码。网站靠它知道你又回来了，并挑选欢迎语。服务器上保存的是你来过几次、上次是什么时候、最后创造了什么，都只与这个代码相连。没有姓名，也没有邮箱。',
+          '一年没有再来的人会被忘掉。提出要求的人也会，而且立刻生效。这些都不会进入备份，打开这个页面也不算一次造访。',
+        ],
+        quadro: '本站此刻记得的关于你的事', vezes: '造访次数', ultima: '上次造访', criou: '最后创造的物体',
+        nada: '什么都没有。这个浏览器还没有被记录过造访。', naoContar: '不要记录我的造访',
+      },
+      ip: {
+        titulo: '你的 IP 地址',
+        texto: ['它只用来限制每个地址每小时的请求次数，因为每画一个新图形都要花钱。服务器只保存一个由它算出来的代码，大约一小时后删除。地址不会发给 LLM，也不会写进服务器日志。'],
+      },
+      navegador: {
+        titulo: '留在你浏览器里的东西',
+        texto: ['cookie 和本地记录：只有这份清单上的，而且全部来自本站。你可以在浏览器设置里清除。'],
+        itens: {
+          visita: '你的造访代码，或者不要记录的请求。每次造访都会重新计时。',
+          objeto: '轨道上哪个物体是你的。',
+          tema: '你选择的主题：夜或日。',
+          movimento: '你是否暂停了动效。',
+          capacidade: '用来在 3D 和轻量版之间做选择的测试结果。',
+        },
+        semPrazo: '直到你清除为止',
+      },
+      ausentes: {
+        titulo: '这里没有的东西',
+        texto: ['广告、第三方统计、社交媒体按钮，以及任何从别处加载的东西。CAPTCHA 也不会告诉任何人：你的回答不会离开浏览器。'],
+      },
+      direitos: {
+        titulo: '谁负责，以及你可以要求什么',
+        texto: [
+          '负责这个网站的人是我，João Pedro Gonçalves。巴西的数据保护法 LGPD 第 18 条保障你有权知道本站保存了关于你的什么、与谁共享过，有权更正、删除，也有权向主管机构 ANPD 投诉。',
+          '上面的方框已经可以显示并删除与你相关的内容。如果轨道上有物体涉及你，告诉我，我会把它撤下来。这件事和其他事情，都可以联系我：',
+        ],
+      },
+    },
   },
 };
 

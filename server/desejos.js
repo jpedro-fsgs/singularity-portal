@@ -6,7 +6,7 @@ import { geometriaDoLlm } from './llm/expandir.js';
 
 export const IDIOMAS = ['pt', 'en', 'es', 'zh-Hans'];
 const DIA = 24 * 3600 * 1000;
-const MEMORIA_MS = 30 * DIA;
+export const MEMORIA_MS = 30 * DIA;
 const PEDIDO_MS = 5 * 60 * 1000;
 const RECUSAS = new Set(['gibberish', 'meta', 'obsceno']);
 

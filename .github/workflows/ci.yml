@@ -60,6 +60,7 @@ jobs:
         run: |
           curl -sf http://127.0.0.1:3000/api/avisos
           curl -sf http://127.0.0.1:3000/ | grep -q '<div class="fundo" id="cena">'
+          curl -sf http://127.0.0.1:3000/privacidade | grep -q '<main class="folha"'
           curl -sf -X POST http://127.0.0.1:3000/api/normalizar -H 'Content-Type: application/json' -d '{"texto":"uma melancia","idioma":"pt"}' | grep -q '"status":"ok"'
       - name: Cria a senha do painel, entra e publica um texto
         run: |

@@ -3,8 +3,8 @@ import './app/base.js';
 import './app/estilo.css';
 
 import { observarBordas } from './alvorada/js/alvorada.js';
-import { detectarIdioma } from './app/i18n.js';
-import { montarConteudo, mudancasDoRascunho, mudancasNoAr } from './app/conteudo.js';
+import { contato, idioma, mudancas, previa, projetos, t } from './app/abrir.js';
+import { contatos } from './app/conteudo.js';
 import { el } from './app/dom.js';
 import { ligarTema } from './app/tema.js';
 import { glitch } from './app/glitch.js';
@@ -17,35 +17,19 @@ import { criarLeve } from './app/leve.js';
 import { criarAcompanhar } from './app/acompanhar.js';
 
 const $ = (s) => document.querySelector(s);
-const idioma = detectarIdioma();
-
-// ── conteúdo: o do código, com o que o dono publicou por cima ────────────
-let mudancas = mudancasNoAr();
-if (import.meta.env.DEV) mudancas = await fetch('/api/mudancas').then((r) => r.json()).catch(() => ({})); // o Vite não põe no HTML
 const endereco = new URLSearchParams(location.search);
-const previa = endereco.has('previa') ? { visitas: Math.max(1, parseInt(endereco.get('visita'), 10) || 1), topo: endereco.has('topo') } : null;
-if (previa) { // o dono confere antes de publicar (ver src/admin/), como se fosse a visita de número tal
-  mudancas = { ...mudancas, ...mudancasDoRascunho() };
-  import('./admin/previa.js').then((m) => m.avisar(idioma, previa));
-}
-const { t, contato, projetos } = montarConteudo(mudancas, idioma);
-if (mudancas['pagina.titulo']) document.title = mudancas['pagina.titulo'];
+const simulada = previa ? { visitas: Math.max(1, parseInt(endereco.get('visita'), 10) || 1), topo: endereco.has('topo') } : null;
+if (previa) import('./admin/previa.js').then((m) => m.avisar(idioma, simulada)); // como se fosse a visita de número tal
 let modo = 'completa'; // ou 'leve'
 let cena = null;       // só na versão completa
 let leve = null;       // só na versão leve
 let motivoDaLeve = '';
 
-// ── textos ───────────────────────────────────────────────────────────────
-document.documentElement.lang = t.htmlLang;
-const pegar = (chave) => chave.split('.').reduce((o, k) => o?.[k], t);
-document.querySelectorAll('[data-i18n]').forEach((n) => {
-  const k = n.dataset.i18n;
-  n.textContent = k === 'saudacaoCompleta' ? `${t.saudacao} João Pedro${t.ponto}` : pegar(k);
-});
-document.querySelectorAll('[data-i18n-rotulo]').forEach((n) => n.setAttribute('aria-label', pegar(n.dataset.i18nRotulo)));
+// ── textos: os marcados no HTML já estão no lugar (ver abrir.js) ─────────
+if (mudancas['pagina.titulo']) document.title = mudancas['pagina.titulo'];
 $('meta[name="description"]').content = t.descricaoPagina;
+$('#saudacao-completa').textContent = `${t.saudacao} João Pedro${t.ponto}`;
 $('#desejo').placeholder = t.placeholder;
-document.querySelectorAll('[data-janela]').forEach((a) => { const i = Number(a.dataset.janela); a.textContent = `${i}:${t.nav[i]}`; });
 
 // 3ª tela: projetos, sobre, stack, contato
 projetos.forEach((p, i) => {
@@ -59,17 +43,10 @@ projetos.forEach((p, i) => {
 });
 t.sobre.forEach((txt) => $('#sobre-paragrafos').append(el('p', { class: 'alv-body-mono', text: txt })));
 t.stack.forEach((s) => $('#lista-stack').append(el('span', { class: 'alv-tag', text: s })));
-{
-  const links = [
-    contato.email && { href: `mailto:${contato.email}`, rotulo: 'email.sh' },
-    contato.github && { href: contato.github, rotulo: 'github.sh ↗', externo: true },
-    contato.linkedin && { href: contato.linkedin, rotulo: 'linkedin.sh ↗', externo: true },
-  ].filter(Boolean);
-  links.forEach((l, i) => {
-    const a = el('a', { class: i === 0 ? 'alv-btn alv-btn--primario' : 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': i === 0 ? null : 'acao', href: l.href, target: l.externo ? '_blank' : null, rel: l.externo ? 'noopener' : null, text: l.rotulo });
-    $('#contato-links').append(i === 0 ? el('span', { class: 'alv-btn-moldura alv-borda alv-borda--p', 'data-borda': 'acao' }, a) : a);
-  });
-}
+contatos(contato).forEach(({ rotulo, ...attrs }, i) => {
+  const a = el('a', { class: i === 0 ? 'alv-btn alv-btn--primario' : 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': i === 0 ? null : 'acao', ...attrs, text: rotulo });
+  $('#contato-links').append(i === 0 ? el('span', { class: 'alv-btn-moldura alv-borda alv-borda--p', 'data-borda': 'acao' }, a) : a);
+});
 
 observarBordas();
 
@@ -209,9 +186,16 @@ function statusSessao(rotulo, { fora = false } = {}) {
 // ── modos: completa ou leve ──────────────────────────────────────────────
 const botaoCarregar = $('#carregar');
 
+/** "Um LLM lê o que você escreve", ao pé do campo. A versão leve não manda nada a ninguém: lá, o aviso não seria verdade. */
+function avisarDoLlm(sim) {
+  $('#desejo-aviso').hidden = !sim;
+  entrada.setAttribute('aria-describedby', sim ? 'desejo-ajuda desejo-aviso' : 'desejo-ajuda'); // mesmo escondido, o leitor de tela o leria
+}
+
 function entrarModoLeve(motivo) {
   modo = 'leve'; motivoDaLeve = motivo;
   document.documentElement.classList.add('modo-leve');
+  avisarDoLlm(false);
   orbita.mostrar(false);
   cena?.destroy(); cena = null;
   $('#cena').hidden = true;
@@ -227,6 +211,7 @@ function entrarModoLeve(motivo) {
 
 function sairDoModoLeve() {
   document.documentElement.classList.remove('modo-leve');
+  avisarDoLlm(true);
   leve?.destroy(); leve = null;
   $('#leve').hidden = true;
   botaoCarregar.hidden = true;
@@ -280,7 +265,7 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
 }
 
 // ── universo e sessão ────────────────────────────────────────────────────
-const lembrado = receber({ t, idioma, simulada: previa, aoEsquecer: esquecerObjeto }); // o que a pessoa criou, como o servidor lembra
+const lembrado = receber({ t, idioma, simulada, aoEsquecer: esquecerObjeto }); // o que a pessoa criou, como o servidor lembra
 let materializados = 0;
 
 async function sincronizarUniverso({ inicial = false } = {}) {

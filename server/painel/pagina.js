@@ -1,28 +1,37 @@
 // O que o dono publica na página: textos, projetos e contatos. O código tem os originais; o banco, só o que mudou.
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
+import { basename } from 'node:path';
 import { igual, juntar, limpar } from '../../src/app/catalogo.js';
 
 const escapar = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-// O que buscadores e redes sociais leem no HTML, sem rodar o site
+// O que buscadores e redes sociais leem no HTML de cada página, sem rodar o site
+const DESCRICAO = /(?<=<meta name="description" content=")[^"]*/;
 const NO_HTML = {
-  'pagina.titulo': /(?<=<title>)[^<]*(?=<\/title>)/,
-  'descricaoPagina.pt': /(?<=<meta name="description" content=")[^"]*/,
-  'pagina.previaTitulo': /(?<=<meta property="og:title" content=")[^"]*/,
-  'pagina.previaDescricao': /(?<=<meta property="og:description" content=")[^"]*/,
+  'index.html': {
+    'pagina.titulo': /(?<=<title>)[^<]*(?=<\/title>)/,
+    'descricaoPagina.pt': DESCRICAO,
+    'pagina.previaTitulo': /(?<=<meta property="og:title" content=")[^"]*/,
+    'pagina.previaDescricao': /(?<=<meta property="og:description" content=")[^"]*/,
+  },
+  'privacidade.html': {
+    'privacidade.titulo.pt': /(?<=<title>)[^<]*(?= · [^·<]*<\/title>)/, // antes da assinatura
+    'privacidade.abertura.pt': DESCRICAO,
+  },
 };
 
 /** O HTML com o que mudou: no cabeçalho, para os robôs, e num <meta>, para o site mostrar desde a primeira pintura. */
-export function vestir(html, mudancas) {
+function vestir(html, mudancas, lugares) {
   if (!Object.keys(mudancas).length) return html;
   let vestido = html;
-  for (const [chave, lugar] of Object.entries(NO_HTML)) if (chave in mudancas) vestido = vestido.replace(lugar, () => escapar(mudancas[chave]));
+  for (const [chave, lugar] of Object.entries(lugares)) if (chave in mudancas) vestido = vestido.replace(lugar, () => escapar(mudancas[chave]));
   return vestido.replace('</head>', () => `<meta name="sp:mudancas" content="${escapar(JSON.stringify(mudancas))}">\n</head>`);
 }
 
 export function criarPagina({ banco, agora = Date.now }) {
-  let lida = null, pronta = null; // a versão no ar, e o HTML vestido com ela
+  let lida = null;           // a versão no ar
+  const prontas = new Map(); // arquivo → o HTML vestido com ela
 
   /** O que está no ar: { versao, mudancas, criadaEm }. A versão 0 é a do código. */
   function noAr() {
@@ -43,14 +52,14 @@ export function criarPagina({ banco, agora = Date.now }) {
     noAr,
     publicas,
 
-    /** O index.html montado, com a versão no ar. */
+    /** Uma das páginas montadas, com a versão no ar. */
     html(arquivo) {
       const chave = `${statSync(arquivo).mtimeMs} ${noAr().versao}`; // montar o site de novo com o servidor no ar também vale
-      if (pronta?.chave !== chave) {
-        const corpo = vestir(readFileSync(arquivo, 'utf8'), publicas());
-        pronta = { chave, corpo, etag: `W/"${createHash('sha1').update(corpo).digest('base64url')}"` };
+      if (prontas.get(arquivo)?.chave !== chave) {
+        const corpo = vestir(readFileSync(arquivo, 'utf8'), publicas(), NO_HTML[basename(arquivo)]);
+        prontas.set(arquivo, { chave, corpo, etag: `W/"${createHash('sha1').update(corpo).digest('base64url')}"` });
       }
-      return pronta;
+      return prontas.get(arquivo);
     },
 
     versoes: () => banco.paginas().map((p) => ({ ...p, mudancas: limpar(p.mudancas) })),

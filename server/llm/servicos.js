@@ -1,5 +1,6 @@
 // Os serviços de LLM que o painel oferece prontos, os preços conhecidos e a leitura da lista de modelos de cada um.
 // Qualquer outro entra como "outro", com o endereço dele, desde que fale um dos formatos de protocolos.js.
+import { daRedeDoDono } from './endereco.js';
 
 /**
  * `enderecos`: um por formato que o serviço fala; o primeiro é o padrão. `local`: roda no computador do dono, sem chave.
@@ -23,6 +24,19 @@ export const SERVICOS = {
     enderecos: { chat: 'https://opencode.ai/inference/go/openai/v1', responses: 'https://opencode.ai/inference/go/openai/v1', anthropic: 'https://opencode.ai/inference/go/anthropic/v1', gemini: 'https://opencode.ai/inference/go/google/v1beta' },
   },
 };
+
+/**
+ * Quem recebe o que o visitante escreve, para a página de privacidade: { onde, nome }. 'servico': um destes, pelo nome.
+ * 'proprio': um computador do dono. 'outro': um endereço que só ele conhece, e que daqui não sai. 'ninguem': não há LLM.
+ */
+export function quemLe({ servico, endereco, modelo } = {}) {
+  if (!endereco) return { onde: 'ninguem', nome: null };
+  const { nome, local, enderecos } = SERVICOS[servico] ?? { enderecos: {} }, { origin } = new URL(endereco);
+  const repassa = /[-:]cloud$/.test(modelo); // o Ollama do dono manda estes para a nuvem do Ollama
+  if (local && daRedeDoDono(endereco) && !repassa) return { onde: 'proprio', nome: null };
+  // com LLM_BASE_URL ou o endereço trocado, pode ser qualquer um
+  return Object.values(enderecos).some((e) => new URL(e).origin === origin) || (local && repassa) ? { onde: 'servico', nome } : { onde: 'outro', nome: null };
+}
 
 // US$ por 1 milhão de tokens: [entrada, saída]. Na OpenAI, a entrada já conta a gravação de cache (1,25×), para o teto
 // diário errar para cima. Servem de sugestão no painel, onde o dono confere e corrige; muitos serviços já mandam os deles na lista.

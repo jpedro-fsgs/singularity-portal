@@ -51,5 +51,12 @@ export async function receber({ t, idioma, simulada, aoEsquecer }) {
     } catch { aviso.textContent = t.erroFalha; }
     botao.removeAttribute('aria-busy');
   });
+  // voltou com o botão do navegador, que traz a página como estava: na de privacidade, a pessoa pode ter pedido para ser esquecida
+  addEventListener('pageshow', async (ev) => {
+    if (!ev.persisted || simulada) return;
+    const agora = (await api.privacidade().catch(() => null))?.visita.contando ?? contando;
+    if (contando && !agora) aoEsquecer();
+    contar(agora);
+  });
   return objeto;
 }

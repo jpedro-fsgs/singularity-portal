@@ -2,6 +2,7 @@
 !package.json
 !package-lock.json
 !index.html
+!privacidade.html
 !admin.html
 !vite.config.js
 !public

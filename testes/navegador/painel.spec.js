@@ -564,6 +564,31 @@ test('procurar um texto leva ao campo, em qualquer parte da página', async ({ d
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Contato.');
 });
 
+test('a prévia e o site abrem na página em que o texto está', async ({ dono: page, visitante }) => {
+  const seguir = async (nome) => { const [aberta] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('link', { name: nome }).click()]); return aberta; };
+  await abrir(page, '/admin#/pagina/privacidade');
+  await campo(page, 'privacidade.titulo.pt').fill('Seus dados');
+  const previa = await seguir('Ver prévia');
+  await expect(previa.getByRole('heading', { level: 1 })).toHaveText('Seus dados.');
+  await expect(previa.getByText('prévia: só você vê')).toBeVisible();
+  await expect(previa.getByRole('navigation', { name: 'Prévia' }).getByRole('link', { name: 'Próxima visita' }), 'a frase que muda a cada visita é do portfólio').toHaveCount(0);
+
+  await page.bringToFront();
+  await botao(page, 'Publicar').click();
+  const site = await seguir('Ver o site');
+  await expect(site.getByRole('heading', { level: 1 })).toHaveText('Seus dados.');
+  await expect(site.getByText('prévia: só você vê')).toHaveCount(0);
+  await page.bringToFront();
+  await page.getByRole('link', { name: 'Contato' }).click();
+  await campo(page, 'contato.email').fill('eu@exemplo.com');
+  await expect(page.getByRole('link', { name: 'Ver prévia' })).toHaveAttribute('href', '/?previa');
+  await botao(page, 'Publicar').click();
+  await expect(faixa(page)).toContainText('Versão 2 no ar.');
+  const visita = await visitante();
+  await abrir(visita, '/privacidade');
+  await expect(visita.getByRole('link', { name: 'email.sh' }), 'os contatos são os mesmos nas duas páginas').toHaveAttribute('href', 'mailto:eu@exemplo.com');
+});
+
 test('duas abas abertas: o que se escreve ou publica numa aparece na outra', async ({ dono: page }) => {
   await abrir(page, '/admin#/pagina/abertura');
   const outra = await page.context().newPage();
@@ -847,5 +872,7 @@ test.describe('alto contraste', () => {
 
 test('quem visita o site não baixa nada do painel', async ({ page, servidor }) => {
   await chegar(page);
+  await abrir(page, '/privacidade');
+  await expect(page.locator('.quadro dd').first()).toBeVisible();
   expect(servidor.recebidos.filter((endereco) => /admin|painel|previa/.test(endereco))).toEqual([]);
 });

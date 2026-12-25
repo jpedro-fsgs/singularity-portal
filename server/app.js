@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { gravarCookie, lerCookie } from './cookies.js';
 import { falhaDoLlm, IDIOMAS } from './desejos.js';
 import { rotasDoPainel } from './painel/rotas.js';
+import { criarPrivacidade } from './privacidade.js';
 import { LEMBRAR_MS, NAO_CONTAR } from './visitantes.js';
 
 // Tudo é servido daqui: nada de script, fonte ou chamada para outro domínio.
@@ -39,7 +40,8 @@ const VISITA = 'sp_visita'; // o código do visitante, ou NAO_CONTAR
 const codigoDe = (req) => lerCookie(req, VISITA);
 const guardarCodigo = (req, resposta, valor) => gravarCookie(req, resposta, { nome: VISITA, valor, caminho: '/api', segundos: LEMBRAR_MS / 1000 });
 
-export async function criarApp({ config, desejos, visitantes, vigia, painel, dist, logger = false }) {
+export async function criarApp({ config, llm, desejos, visitantes, vigia, painel, dist, logger = false }) {
+  const privacidade = criarPrivacidade({ config, llm, visitantes, pagina: painel.pagina });
   const app = Fastify({
     logger,
     trustProxy: config.confiarProxy,
@@ -60,17 +62,18 @@ export async function criarApp({ config, desejos, visitantes, vigia, painel, dis
     return falhaDoLlm(erro) ? resposta.code(502).send({ erro: 'sem_resposta' }) : resposta.code(500).send({ erro: 'interno' });
   });
   const temSite = !!dist && existsSync(dist);
-  /** A página, com o que o dono publicou pelo painel. */
-  function entregarPagina(req, resposta) {
-    const { corpo, etag } = painel.pagina.html(join(dist, 'index.html'));
+  /** Uma página, com o que o dono publicou pelo painel. */
+  const entregar = (arquivo) => (req, resposta) => {
+    const { corpo, etag } = painel.pagina.html(join(dist, arquivo));
     resposta.header('Cache-Control', 'no-cache').header('ETag', etag);
     if (resposta.statusCode === 200 && req.headers['if-none-match'] === etag) return resposta.code(304).send();
     return resposta.type('text/html; charset=utf-8').send(corpo);
-  }
+  };
+  const portfolio = entregar('index.html');
   app.setNotFoundHandler((req, resposta) => {
     resposta.code(404);
     const visita = req.method === 'GET' && !req.url.startsWith('/api') && req.headers.accept?.includes('text/html');
-    return temSite && visita ? entregarPagina(req, resposta) : resposta.send({ erro: 'nao_encontrado' }); // endereço errado também cai no portfólio
+    return temSite && visita ? portfolio(req, resposta) : resposta.send({ erro: 'nao_encontrado' }); // endereço errado também cai no portfólio
   });
 
   await app.register(compress, { threshold: 1024 });
@@ -118,6 +121,9 @@ export async function criarApp({ config, desejos, visitantes, vigia, painel, dis
       return { contando: false };
     });
 
+    // o que a página /privacidade mostra: só lê, para olhar não contar como visita
+    api.get('/privacidade', async (req) => privacidade.para(codigoDe(req)));
+
     // no npm run dev, quem entrega o HTML é o Vite, e o site busca aqui o que está publicado
     if (!config.producao) api.get('/mudancas', async () => painel.pagina.publicas());
 
@@ -125,7 +131,8 @@ export async function criarApp({ config, desejos, visitantes, vigia, painel, dis
   }, { prefix: '/api' });
 
   if (temSite) {
-    for (const url of ['/', '/index.html']) app.get(url, entregarPagina);
+    for (const url of ['/', '/index.html']) app.get(url, portfolio);
+    for (const url of ['/privacidade', '/privacidade/', '/privacidade.html']) app.get(url, entregar('privacidade.html'));
     for (const url of ['/admin', '/admin/']) app.get(url, (_req, resposta) => resposta.sendFile('admin.html'));
     await app.register(estatico, {
       root: dist,

@@ -35,7 +35,12 @@ export function criarVisitantes({ banco, limites, desejos, agora = Date.now }) {
     },
     criou: (codigo, conceito) => banco.criou(id(codigo), conceito),
     /** O último objeto que a pessoa criou volta à órbita: { status, objeto? }, ou null se não há o que trazer. */
-    trazerDeVolta: ({ codigo, ip }) => desejos.trazerDeVolta({ conceito: banco.conceitoDe(id(codigo)), ip }),
+    trazerDeVolta: ({ codigo, ip }) => desejos.trazerDeVolta({ conceito: banco.visitante(id(codigo))?.conceito ?? null, ip }),
+    /** Tudo o que o site lembra de quem tem este código, sem contar visita nem adiar o esquecimento: { contando, visitas, vistoEm, objeto }. */
+    lembrado(codigo) {
+      const { visitas, vistoEm, conceito } = banco.visitante(id(codigo)) ?? { visitas: 0, vistoEm: null, conceito: null };
+      return { contando: codigo !== NAO_CONTAR, visitas, vistoEm, objeto: conceito && desejos.ondeEsta(conceito) };
+    },
     esquecer: (codigo) => banco.esquecerVisitante(id(codigo)),
 
     contar: () => banco.contarVisitantes(),

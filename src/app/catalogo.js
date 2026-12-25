@@ -11,6 +11,8 @@ const texto = (id, rotulo, max, ajuda) => ({ id, tipo: 'texto', rotulo, max, aju
 const lista = (id, tipo, rotulo, max, itens, ajuda) => ({ id, tipo, rotulo, max, itens, ajuda, traduz: true });
 /** Frases que se revezam na mesma linha da página. */
 const frases = (id, rotulo, ajuda) => lista(id, 'frases', rotulo, 160, 12, ajuda);
+/** Um texto com lugares que o site preenche: sem uma das marcas, a página deixaria de dizer aquilo. */
+const comMarcas = (campo, ...marcas) => ({ ...campo, marcas });
 /** O mesmo em qualquer idioma. */
 const unico = (id, tipo, rotulo, max, ajuda) => ({ id, tipo, rotulo, max, ajuda, traduz: false });
 
@@ -139,6 +141,59 @@ export const GRUPOS = [
     ] })),
     { titulo: 'Enquanto o desenho não chega', ajuda: 'As frases se revezam.', campos: [0, 1, 2, 3, 4].map((n) => texto(`espera.${n}`, `Frase ${n + 1}`, 50)) },
   ] },
+  { id: 'privacidade', titulo: 'Privacidade', endereco: '/privacidade', secoes: [
+    { titulo: 'No portfólio', campos: [
+      texto('privacidade.link', 'Link para a página', 24, 'No rodapé, abaixo do “Que haja…” e na barra dela.'),
+      texto('privacidade.aviso', 'Aviso abaixo do campo', 100, 'O link vem depois. Na versão leve, que não manda nada ao LLM, ele não aparece.'),
+    ] },
+    { titulo: 'Abertura', ajuda: 'A página conta o que o site guarda e manda para fora. Escreva só o que ele faz de verdade.', campos: [
+      texto('privacidade.titulo', 'Título', 30),
+      texto('privacidade.abertura', 'Abertura', 200, 'Também é a descrição da página nos buscadores.'),
+      texto('privacidade.atualizada', 'Antes da data', 24, 'O site põe o dia em que um destes textos mudou por último.'),
+    ] },
+    { titulo: 'O que a pessoa escreve', ajuda: '{servico} vira o nome do serviço de LLM em uso, e {dias}, quanto o objeto fica em órbita.', campos: [
+      texto('privacidade.escrita.titulo', 'Título', 60),
+      comMarcas(lista('privacidade.escrita.texto', 'paragrafos', 'Parágrafos', 400, 8, 'Uma linha em branco separa um do outro.'), '{servico}', '{dias}'),
+      texto('privacidade.escrita.deFora', 'Sobre o serviço', 260, 'Vem depois do nome dele. Some quando o LLM roda na sua rede ou está desligado.'),
+      texto('privacidade.servico.proprio', 'Em vez do nome: um LLM na sua rede', 80),
+      texto('privacidade.servico.outro', 'Em vez do nome: um serviço fora da lista', 80, 'O endereço dele não aparece.'),
+      texto('privacidade.servico.ninguem', 'Em vez do nome: sem LLM', 80),
+    ] },
+    { titulo: 'As visitas', campos: [
+      texto('privacidade.visitas.titulo', 'Título', 60),
+      lista('privacidade.visitas.texto', 'paragrafos', 'Parágrafos', 400, 8, 'Uma linha em branco separa um do outro.'),
+    ] },
+    { titulo: 'O quadro com o que o site lembra', ajuda: 'Os outros textos dele são os do rodapé, em Recepção.', campos: [
+      texto('privacidade.visitas.quadro', 'Título', 60),
+      texto('privacidade.visitas.vezes', 'Quantas visitas', 30),
+      texto('privacidade.visitas.ultima', 'Quando foi a última', 30),
+      texto('privacidade.visitas.criou', 'O que a pessoa criou', 30),
+      texto('privacidade.visitas.nada', 'Para quem não foi contado', 100),
+      texto('privacidade.visitas.naoContar', 'Botão de nem começar a contar', 40),
+    ] },
+    { titulo: 'O endereço IP', campos: [
+      texto('privacidade.ip.titulo', 'Título', 60),
+      lista('privacidade.ip.texto', 'paragrafos', 'Parágrafos', 400, 8),
+    ] },
+    { titulo: 'O que fica no navegador', ajuda: 'O nome, o tipo e o prazo de cada um vêm do código.', campos: [
+      texto('privacidade.navegador.titulo', 'Título', 60),
+      lista('privacidade.navegador.texto', 'paragrafos', 'Parágrafos', 400, 8),
+      texto('privacidade.navegador.itens.visita', 'sp_visita', 160),
+      texto('privacidade.navegador.itens.objeto', 'sp_objeto', 160),
+      texto('privacidade.navegador.itens.tema', 'sp:tema', 160),
+      texto('privacidade.navegador.itens.movimento', 'sp:movimento', 160),
+      texto('privacidade.navegador.itens.capacidade', 'sp:capacidade', 160),
+      texto('privacidade.navegador.semPrazo', 'Prazo dos que não vencem', 30),
+    ] },
+    { titulo: 'O que o site não tem', campos: [
+      texto('privacidade.ausentes.titulo', 'Título', 60),
+      lista('privacidade.ausentes.texto', 'paragrafos', 'Parágrafos', 400, 8),
+    ] },
+    { titulo: 'Quem responde', ajuda: 'Os endereços de Contato vêm logo depois.', campos: [
+      texto('privacidade.direitos.titulo', 'Título', 60),
+      lista('privacidade.direitos.texto', 'paragrafos', 'Parágrafos', 400, 8, 'Uma linha em branco separa um do outro.'),
+    ] },
+  ] },
   { id: 'barra', titulo: 'Barra', secoes: [
     { titulo: 'Janelas', campos: ['Primeira tela', 'Que haja…', 'Projetos', 'Sobre', 'Contato'].map((nome, i) => texto(`nav.${i}`, nome, 20)) },
     { titulo: 'Controles', campos: [
@@ -218,12 +273,24 @@ function lerLista(bruto, max, itens, nome) {
   return longo ? falha(`“${[...longo].slice(0, 24).join('')}…” não cabe: use até ${max} letras.`) : { valor };
 }
 
-const MARCAS = ['{n}', '{objeto}']; // o que o site troca (ver recepcao.js)
+/** O que está entre chaves e não é uma das `marcas`, que o site troca. */
+const marcaErrada = (linhas, marcas) => linhas.join(' ').match(/\{[^}]*\}?|\}/g)?.find((m) => !marcas.includes(m));
+const soAsMarcas = (marcas, errada) => falha(`Entre chaves, só ${marcas.join(' e ')}: confira “${errada}”.`);
+
+const NAS_FRASES = ['{n}', '{objeto}']; // ver recepcao.js
 function lerFrases(bruto, max, itens) {
-  const lido = lerLista(bruto, max, itens, 'frases'), errada = lido.valor?.join(' ').match(/\{[^}]*\}?|\}/g)?.find((m) => !MARCAS.includes(m));
+  const lido = lerLista(bruto, max, itens, 'frases');
   if (lido.erros) return lido;
-  if (errada) return falha(`Entre chaves, só {n} e {objeto}: confira “${errada}”.`);
+  const errada = marcaErrada(lido.valor, NAS_FRASES);
+  if (errada) return soAsMarcas(NAS_FRASES, errada);
   return lido.valor.some((frase) => !frase.includes('{objeto}')) ? lido : falha('Escreva ao menos uma sem {objeto}: nem todos têm um em órbita.');
+}
+function lerParagrafos(bruto, { max, itens, marcas }) {
+  const lido = lerLista(bruto, max, itens, 'parágrafos');
+  if (lido.erros || !marcas) return lido;
+  const errada = marcaErrada(lido.valor, marcas), falta = marcas.find((m) => !lido.valor.join(' ').includes(m));
+  if (errada) return soAsMarcas(marcas, errada);
+  return falta ? falha(`Falta ${falta}: é onde o site põe o que vale hoje.`) : lido;
 }
 
 function lerEmail(bruto, max) {
@@ -264,7 +331,7 @@ function lerProjetos(bruto) {
 export function lerCampo(campo, bruto) {
   switch (campo?.tipo) {
     case 'texto': return lerTexto(bruto, campo.max);
-    case 'paragrafos': return lerLista(bruto, campo.max, campo.itens, 'parágrafos');
+    case 'paragrafos': return lerParagrafos(bruto, campo);
     case 'etiquetas': return lerLista(bruto, campo.max, campo.itens, 'etiquetas');
     case 'frases': return lerFrases(bruto, campo.max, campo.itens);
     case 'email': return lerEmail(bruto, campo.max);
