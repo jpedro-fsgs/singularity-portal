@@ -1,0 +1,5 @@
+/* A Geist Sans traz desenhos próprios para a pontuação chinesa, estreitos demais, e o CSS do pacote não limita as letras que ela
+   cobre, como fazem os das outras duas fontes. Aqui ela para antes dos sinais chineses, que ficam com a fonte de cada aparelho. */
+@font-face { font-family: 'Geist Sans'; font-weight: 400; font-display: swap; src: url('@fontsource/geist-sans/files/geist-sans-latin-400-normal.woff2') format('woff2'); unicode-range: U+0-2E7F; }
+@font-face { font-family: 'Geist Sans'; font-weight: 500; font-display: swap; src: url('@fontsource/geist-sans/files/geist-sans-latin-500-normal.woff2') format('woff2'); unicode-range: U+0-2E7F; }
+@font-face { font-family: 'Geist Sans'; font-weight: 600; font-display: swap; src: url('@fontsource/geist-sans/files/geist-sans-latin-600-normal.woff2') format('woff2'); unicode-range: U+0-2E7F; }
