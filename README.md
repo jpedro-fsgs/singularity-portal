@@ -86,7 +86,7 @@ exemplo.com {
 
 - **Sem `CONFIAR_PROXY`, todos os visitantes parecem ter o mesmo IP** e dividem as 3 criações por hora.
 - **O HTTPS é obrigatório.** O Caddy redireciona quem chega sem ele, e o site avisa o navegador para só voltar por HTTPS, durante um ano (HSTS). Outro proxy precisa redirecionar e mandar `X-Forwarded-For` e `X-Forwarded-Proto`.
-- **O aviso de privacidade promete que o IP dos visitantes não vai para registro nenhum.** Com o Caddy, como está acima, é verdade. O Nginx anota cada acesso (`access_log off;` desliga), e a Cloudflare tem os registros dela. Com um deles na frente, desligue o registro ou conte no aviso, pelo painel.
+- **O aviso de privacidade promete que o IP dos visitantes não vai para registro nenhum.** Com o Caddy, como está acima, é verdade. O Nginx anota cada acesso (`access_log off;` desliga), e a Cloudflare tem os registros dela. Com um deles na frente, desligue o registro ou corrija a seção "Seu endereço IP" do aviso, pelo painel.
 - **Ponha um e-mail nos contatos,** no painel. O aviso manda falar com você para tirar um objeto de órbita, e o GitHub pede conta.
 - O banco fica no volume `dados` e se atualiza sozinho em versões novas.
 - Mudou o `URL_DO_SITE`? Rode o comando acima de novo, porque o endereço entra na montagem do site.
@@ -107,7 +107,7 @@ Perdeu a senha? Rode de novo: sai outra, e a antiga deixa de valer, junto com as
 - **Traduzir:** mudou o português? Um clique traduz para os outros três idiomas o que ficou para trás. O que você escreveu à mão não é tocado, e o que veio da IA fica marcado até alguém mexer.
 - **Sugerir:** ao lado de cada texto, a IA propõe três jeitos de dizer, a partir do que você pedir. O escolhido entra no rascunho já traduzido.
 - **Recepção** (em Página): as frases que recebem quem chega, uma lista para cada caso. `{n}` vira o número de visitas e `{objeto}`, o nome do que a pessoa criou. A prévia mostra a frase de qualquer visita.
-- **Privacidade** (em Página): os textos do aviso. A data no alto dele muda sozinha quando você publica, e o nome do serviço de LLM acompanha o que está em uso.
+- **Privacidade** (em Página): o aviso, seção por seção. Abra uma para mudar o texto, esconda a que não servir, mude a ordem e crie até 12 suas. As que vêm com o site dá para esconder, mas não remover. A data no alto do aviso muda sozinha quando você publica, e o nome do serviço de LLM acompanha o que está em uso.
 - **O banco guarda só o que você mudou.** Os originais continuam no código, e um texto em que ninguém mexeu acompanha as versões novas dele.
 
 ### Escolher o LLM
@@ -227,7 +227,9 @@ src/app/
   base.js · geist.css · moldura.css · tema.js · dom.js   o que todas as páginas dividem: fontes, barra, tema, elementos
 src/admin/              o painel (só em português), que o site não carrega
   main.js · api.js      entrada, telas por endereço · cliente de /api/admin
-  geral.js · orbitas.js · llm.js · pagina.js · projetos.js   as telas
+  geral.js · orbitas.js · llm.js · pagina.js   as telas
+  fichas.js             uma lista de fichas que abrem e fecham: criar, esconder, remover, mudar a ordem
+  projetos.js · partes.js   as duas que existem: os cartões de projeto e as seções do aviso
   rascunho.js           as mudanças que ainda não foram publicadas, no navegador do dono
   traducao.js · assistente.js   o que falta traduzir · os botões "Traduzir" e "Sugerir"
   previa.js             a faixa no alto do site quando o dono confere o rascunho (/?previa)
@@ -323,14 +325,16 @@ POST   /llm/testar {servico, protocolo, endereco?, chave?, modelo, vetorModelo?,
 POST   /llm/desfazer {id}      → o mesmo de GET /llm | 410 tarde_demais   só a última troca
 DELETE /llm                    → o mesmo de GET /llm   volta ao .env e apaga a chave
 
-POST   /textos/traduzir {textos: [{ campo, projeto?, linhas, vizinhos?, para }]}
+POST   /textos/traduzir {textos: [{ campo, item?, linhas, vizinhos?, para }]}
                                → { textos: [{ n, idioma, linhas }], custo, falha }   n: o lugar no pedido
+       item           o slug do projeto ou da seção do aviso, se o texto for de um deles
 POST   /textos/sugerir {campo, linhas, pedido?, vizinhos?}   → { opcoes: [[linha, …], …], custo }
 
 GET    /pagina                 → { versao, mudancas, criadaEm, versoes }   versão 0: a do código
 PUT    /pagina {base, mudancas}   → o mesmo | 409 conflito, com o mesmo | 422 nao_confere { erros }
        base           a versão que a pessoa estava vendo
        mudancas       { "tagline.pt": "…", "contato.email": null }   null volta ao original
+                      as listas, "projetos" e "privacidade.partes", vão inteiras, na ordem em que aparecem
 
 Item  = { conceito, rotulos, geometria, situacao, fixado, criadoEm, entrouEm, saiEm }
 Erros = 401 sem_sessao · 403 outro_site
@@ -355,6 +359,6 @@ Os campos de `mudancas`, e o `campo` de cada texto, estão em `src/app/catalogo.
 - **3D que falha:** se a cena não abre, ou se o navegador toma o WebGL e não devolve em 5 s, entra a versão leve com um aviso. Nada fica salvo, então recarregar tenta de novo.
 - **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, a cena vem parada e a câmera não segue a rolagem, mas criar funciona. Na versão leve, só uma imagem é baixada.
 - **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
-- **Textos do painel:** o servidor põe no HTML o que o dono publicou. A página já nasce com os textos novos, e os buscadores e as prévias de link leem o título e a descrição certos. Um projeto escondido não vai nem no código da página.
+- **Textos do painel:** o servidor põe no HTML o que o dono publicou. A página já nasce com os textos novos, e os buscadores e as prévias de link leem o título e a descrição certos. Projeto escondido não vai nem no código da página, e seção do aviso que o dono criou e escondeu também não.
 - **Privacidade:** o texto digitado vai para o provedor do LLM, sem IP nem cookie. O servidor guarda só o conceito resultante; do texto (por 30 dias) e do IP (por cerca de uma hora) fica apenas um HMAC, que não vai para as cópias do banco. Das visitas, ele guarda quantas foram, quando foi a última e o último objeto criado, sob o HMAC do código sorteado. Quem passa um ano sem voltar é esquecido sozinho. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
-- **Aviso de privacidade:** `/privacidade` conta tudo isso ao visitante, nos quatro idiomas, e mostra o que o site lembra dele naquele momento, com um botão que apaga na hora. Uma linha abaixo do "Que haja…" já diz que um LLM lê o que se escreve ali. O nome do serviço em uso, os prazos e a data vêm do servidor. Os testes comparam o aviso com o código, para ele não prometer o que o site não faz.
+- **Aviso de privacidade:** `/privacidade` conta tudo isso ao visitante, nos quatro idiomas, e mostra o que o site lembra dele naquele momento, com um botão que apaga na hora. O dono muda os textos e a ordem, esconde seções e cria outras pelo painel. Uma linha abaixo do "Que haja…" já diz que um LLM lê o que se escreve ali. O nome do serviço em uso, os prazos e a data vêm do servidor. Os testes comparam o aviso com o código, para ele não prometer o que o site não faz.
