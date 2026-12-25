@@ -69,14 +69,15 @@ export const test = base.extend({
   },
 });
 
+/** Quem sai da página larga pedidos pela metade. O Firefox reclama da fonte no console, e o WebKit, da API, como erro da página. */
+const interrompido = (texto) => /download failed .*status=2152398850|\/api\/\S+ due to access control checks/.test(texto);
+
 async function preparar(context, guardado, erros) {
   await context.addInitScript(lembrancas, guardado);
-  context.on('weberror', (e) => erros.push(e.error().message));
+  context.on('weberror', (e) => { if (!interrompido(e.error().message)) erros.push(e.error().message); });
   context.on('console', (m) => {
     const daApi = /\/api\//.test(m.location().url); // 502 e falta de rede são casos testados, não defeitos
-    // quem sai da página larga pedidos pela metade: o Firefox reclama da fonte, e o WebKit, da API, às vezes sem dizer de que endereço
-    const interrompida = /download failed .*status=2152398850|\/api\/\S+ due to access control checks/.test(m.text());
-    if ((m.type() === 'error' && !daApi && !interrompida) || /content.security.policy/i.test(m.text())) erros.push(m.text());
+    if ((m.type() === 'error' && !daApi && !interrompido(m.text())) || /content.security.policy/i.test(m.text())) erros.push(m.text());
   });
 }
 
