@@ -120,13 +120,16 @@ function linhasDe(bloco) {
   }
   return linhas;
 }
-/** Retângulos do texto das duas primeiras telas que está à vista, do mais alto para o mais baixo. */
+/**
+ * Retângulos dos blocos à vista que ficam direto sobre a cena (`data-zona`), do mais alto para o mais baixo. A cena abre espaço para eles
+ * e apaga o que passa atrás do texto. `opaca`: o bloco tem fundo próprio e só precisa do espaço. `discreta`: só apaga, sem sair do lugar.
+ */
 const comZona = [...document.querySelectorAll('[data-zona]')];
 function zonasDeTexto() {
   const fim = innerHeight - barra.offsetHeight;
   return comZona.map((bloco) => {
     const r = [...bloco.children].map((f) => f.getBoundingClientRect()).filter((f) => f.width && f.height); // o bloco é mais largo que o texto
-    return { opaca: bloco.dataset.zona === 'opaca', linhas: linhasDe(bloco), left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
+    return { opaca: bloco.dataset.zona === 'opaca', discreta: bloco.dataset.zona === 'discreta', linhas: linhasDe(bloco), left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
   }).filter((z) => z.bottom > z.top).sort((a, b) => (b.bottom - b.top) - (a.bottom - a.top));
 }
 function aoRolar() {
@@ -137,7 +140,7 @@ function aoRolar() {
     const h = innerHeight;
     const clamp = (x) => Math.min(1, Math.max(0, x));
     const aprox = clamp(1 - $('#que-haja').getBoundingClientRect().top / h);
-    const nave = clamp(1 - ($('#projetos').getBoundingClientRect().top - h * 0.1) / (h * 0.7));
+    const nave = clamp(1 - ($('#projetos').getBoundingClientRect().top - h * 0.35) / (h * 0.55)); // fechado antes de o título chegar à luz da versão leve
     vidro.style.setProperty('--nave', nave.toFixed(3));
     cena?.definirScroll(aprox, nave);
     cena?.definirZonas(zonasDeTexto());

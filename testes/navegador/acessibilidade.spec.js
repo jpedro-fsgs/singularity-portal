@@ -162,6 +162,10 @@ const universoCheio = async () => {
   return Array.from({ length: 100 }, (_, i) => ({ id: `teste${i}x${(i * 7919).toString(36)}`, conceito: 'x', rotulos: { pt: 'x' }, geometria: geometrias[i % nomes.length], criadoEm: i }));
 };
 
+// onde a rolagem para: o alvo no meio da tela ou, com um número, o alto dele a essa parte da altura.
+// O título dos projetos para três vezes na chegada à nave, com o vidro ainda fechando: embaixo, no meio e na altura da luz da versão leve
+const PARADAS = [['#sistema', 0], ['#que-haja', 0], ['#propaganda'], ['#projetos-titulo', 0.72], ['#projetos-titulo', 0.5], ['#projetos-titulo', 0.35], ['#projetos'], ['#sobre'], ['#stack'], ['#contato'], ['#visitas']];
+
 for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], ['noite', 390, 844], ['dia', 390, 844], ['noite', 844, 390], ['dia', 844, 390], ['noite', 320, 568], ['dia', 320, 568]]) {
   for (const versao of ['completa', 'parada', 'leve']) { // parada: para quem pediu menos movimento, a câmera não segue a rolagem
     test.describe(`contraste, tema ${tema} em ${width}×${height}, versão ${versao}`, () => {
@@ -179,17 +183,21 @@ for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], [
         await (await objetos)?.finished(); // sem eles atrás do texto, a medida não diria nada
         await expect(page.locator('#recepcao')).toHaveText(pt.recepcao.quarentaEDois[0]);
         await expect(page.locator('#status-sessao')).toBeVisible({ visible: versao !== 'leve' });
+        await semLetras(page);
         const fracos = [];
-        for (const alvo of ['#sistema', '#que-haja', '#propaganda', '#projetos', '#sobre', '#stack', '#contato', '#visitas']) {
+        for (const [alvo, altura] of PARADAS) {
           if (alvo === '#propaganda') await page.locator('#dispensar').click();
           if (alvo === '#que-haja' && versao !== 'leve') { // daqui em diante, acompanhando o sólido mais perto da singularidade: é de onde a luz dela ocupa mais tela
             await page.locator('#orbita-ver').click();
             for (const _ of Object.keys(pt.orbita.solidos)) await page.locator('#orbita-anterior').click();
             await expect(page.locator('#orbita-nome')).toHaveText(`${pt.orbita.acompanhando} · ${pt.orbita.solidos.icosaedro}`);
           }
-          await page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant', block: e.matches('.tela') ? 'start' : 'center' }));
+          await page.locator(alvo).evaluate((e, altura) => {
+            if (altura === null) e.scrollIntoView({ behavior: 'instant', block: 'center' });
+            else scrollBy({ top: e.getBoundingClientRect().top - innerHeight * altura, behavior: 'instant' });
+          }, altura ?? null);
           await acomodar(page);
-          fracos.push(...await medirContraste(page, alvo));
+          fracos.push(...await medirContraste(page, altura ? `${alvo} a ${altura * 100}%` : alvo, { tapado: !!altura }));
         }
         expect(fracos).toEqual([]);
       });
@@ -197,9 +205,23 @@ for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], [
   }
 }
 
-/** Fotografa a tela sem as letras e compara a cor de cada texto com os pixels que ficam atrás dele. */
-async function medirContraste(page, onde) {
-  const trechos = await page.evaluate(() => {
+/**
+ * Tira as letras e deixa todo o resto, para fotografar o que fica atrás delas. Uma vez só, antes de rolar: trocar o estilo com a
+ * página já rolada faz o Chromium 153 redesenhar um pedaço dela 512 px fora do lugar. A cor de cada texto (`color`) continua a de verdade.
+ */
+const semLetras = (page) => page.evaluate(() => {
+  const folha = new CSSStyleSheet();
+  folha.replaceSync('*, *::placeholder { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; text-shadow: none !important; }');
+  document.adoptedStyleSheets = [folha];
+});
+
+/**
+ * Compara a cor de cada texto com os pixels que ficam atrás dele. Precisa da página `semLetras`.
+ * `tapado`: no meio da rolagem, há texto debaixo dos controles da órbita, que têm fundo próprio. Ele não se vê e não conta.
+ */
+async function medirContraste(page, onde, { tapado = false } = {}) {
+  const trechos = await page.evaluate((tapado) => {
+    const painel = document.querySelector('#orbita-painel'), tampa = painel.getBoundingClientRect();
     const lista = [], nos = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), chao = document.querySelector('#barra').getBoundingClientRect().top;
     for (let n; (n = nos.nextNode());) {
       const e = n.parentElement;
@@ -208,18 +230,15 @@ async function medirContraste(page, onde) {
       faixa.selectNodeContents(n);
       const grande = parseFloat(fontSize) >= 24 || (parseFloat(fontSize) >= 18.66 && Number(fontWeight) >= 700);
       for (const r of faixa.getClientRects()) {
+        if (tapado && !painel.contains(e) && r.bottom > tampa.top && r.top < tampa.bottom && r.right > tampa.left && r.left < tampa.right) continue;
         const fim = e.closest('#barra') ? innerHeight : chao;
         if (r.width > 1 && r.top >= 0 && r.bottom <= fim && r.left >= 0 && r.right <= innerWidth) lista.push({ texto: n.textContent.trim().slice(0, 40), cor: color, minimo: grande ? 3 : 4.5, x: r.left, y: r.top, w: r.width, h: r.height });
       }
     }
-    const folha = new CSSStyleSheet();
-    folha.replaceSync('*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }');
-    document.adoptedStyleSheets = [folha];
     return lista;
-  });
+  }, tapado);
   const foto = await page.screenshot();
   return page.evaluate(async ({ trechos, foto, onde }) => {
-    document.adoptedStyleSheets = [];
     const img = new Image();
     img.src = foto;
     await img.decode();

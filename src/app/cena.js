@@ -18,7 +18,7 @@ const MAX_OBJETOS = 100;
 const TAMANHO = 0.4;          // raio dos objetos dos visitantes
 const ATRAS_DO_TEXTO = 0.07;  // opacidade do que passa atrás do texto; é pouco porque, com cem objetos, vários se somam no mesmo lugar
 const LUZ_ATRAS_DO_TEXTO = 0.25; // o quanto fica da luz da singularidade com o texto bem em cima dela
-const ALCANCE_DA_LUZ = 1.5;   // até onde, em volta da singularidade, a luz tira contraste do texto
+const ALCANCE_DA_LUZ = 2;     // até onde, em volta da singularidade, a luz tira contraste do texto
 const GIRO = 0.35;            // rad/s dos objetos dos visitantes
 const ESPERA_3D_MS = 5000;    // quanto o navegador tem para devolver o WebGL que tomou
 
@@ -165,21 +165,23 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   // ── enquadramento: o texto tem prioridade ────────────────────────────────
   // zonas = retângulos de texto na tela, em px do canvas. O alvo da câmera fica no meio da maior área
   // livre em volta do principal (o primeiro), e o que passa atrás de qualquer um deles esmaece, a não ser
-  // que ele tenha fundo próprio (opaca).
+  // que ele tenha fundo próprio (opaca). O texto da nave só esmaece o que está atrás de cada linha (discreta).
   let zonas = [], linhas = []; // os blocos de texto sem fundo próprio, e cada linha deles
   const centro = new THREE.Vector2(0.5, 0.5), desejoCentro = new THREE.Vector2(0.5, 0.5); // fração da tela
 
   function definirZonas(lista) {
-    zonas = lista.filter((o) => !o.opaca); linhas = zonas.flatMap((o) => o.linhas);
+    const semFundo = lista.filter((o) => !o.opaca), noQuadro = lista.filter((o) => !o.discreta);
+    linhas = semFundo.flatMap((o) => o.linhas);
+    zonas = semFundo.flatMap((o) => (o.discreta ? o.linhas : o));
     sujo = true;
     if (menosMovimento.matches && !enquadrar) return;
-    const z = lista[0];
+    const z = noQuadro[0];
     enquadrar = !z;
     desejoCentro.set(0.5, 0.5);
     if (z) {
       if (largura - z.right > Math.max(z.top, altura - z.bottom) && largura >= altura) desejoCentro.x = 0.5 + 0.75 * ((z.right + largura) / 2 / largura - 0.5);
       else {
-        const teto = Math.max(0, ...lista.filter((o) => o.bottom <= z.top).map((o) => o.bottom)); // o que já ocupa o alto da tela
+        const teto = Math.max(0, ...noQuadro.filter((o) => o.bottom <= z.top).map((o) => o.bottom)); // o que já ocupa o alto da tela
         desejoCentro.y = (z.top - teto > altura - z.bottom ? (teto + z.top) / 2 : (z.bottom + altura) / 2) / altura;
       }
       desejoCentro.x = clamp(desejoCentro.x, 0.2, 0.8); desejoCentro.y = clamp(desejoCentro.y, 0.2, 0.8);
