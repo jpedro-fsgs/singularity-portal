@@ -152,7 +152,7 @@ test.describe('ir a uma parte do site', () => {
     await page.route(/\.(woff2|svg)$/, async (r) => { await presos; await r.continue(); });
     await page.addInitScript(anotar, '#stack');
     const aberta = abrir(page, '/#stack'); // só termina de abrir com as letras e os logos
-    await expect(page.locator('#stack')).toBeInViewport(); // o Firefox só acerta a altura exata no fim
+    await expect(page.locator('#stack')).toBeInViewport({ timeout: 25_000 }); // `abrir` tenta de novo aos 10 s. E o Firefox só acerta a altura exata no fim
     soltar();
     await aberta;
     await expect(page.locator('html')).toHaveClass(/carregada/);

@@ -428,6 +428,7 @@ test('escrever, conferir a prévia e publicar: só então o visitante vê', asyn
   await expect(tagline).toHaveText(pt.tagline);
   await expect(site.getByText('prévia: só você vê')).toHaveCount(0);
 
+  await page.bringToFront();
   await botao(page, 'Publicar').click();
   await expect(faixa(page)).toContainText('Versão 1 no ar.');
   await expect(faixa(page).getByRole('link', { name: 'Ver o site' })).toBeFocused();
@@ -596,6 +597,7 @@ test('duas abas abertas: o que se escreve ou publica numa aparece na outra', asy
   await campo(page, 'saudacao.pt').fill('Olá, sou');
   await expect(campo(outra, 'saudacao.pt')).toHaveValue('Olá, sou');
   await expect(faixa(outra)).toContainText('1 mudança ainda não publicada');
+  await page.bringToFront(); // `outra` abriu por cima
   await botao(page, 'Publicar').click();
   await expect(outra.getByText('No ar: a versão 1')).toBeVisible();
   await expect(faixa(outra)).toBeHidden();

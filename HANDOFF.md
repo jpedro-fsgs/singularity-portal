@@ -63,7 +63,7 @@ O ambiente `singularity-portal`, na conta do dono, já tem tudo isto. Em [outro 
     npx playwright test --trace off --project=firefox
   ```
 
-  Sem o Docker também dá: na mesma imagem, cada navegador vem numa camada só dele, de uns 110 MB, dentro de `ms-playwright/`. Baixe a camada pela API do registro, extraia e aponte `PLAYWRIGHT_BROWSERS_PATH` para a pasta. O resto do comando é igual.
+  Sem o Docker também dá: na mesma imagem, cada navegador vem numa camada só dele, de uns 110 MB, dentro de `ms-playwright/`. Baixe a camada pela API do registro, extraia e aponte `PLAYWRIGHT_BROWSERS_PATH` para a pasta. O resto do comando é igual. O WebKit ainda pede bibliotecas do sistema (`npx playwright install-deps webkit`).
 
 - **Imagem do site:** só o CI monta e testa. Na nuvem, o `npm ci` de dentro do Docker recusa o certificado do proxy (`SELF_SIGNED_CERT_IN_CHAIN`).
 
@@ -297,7 +297,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 ## Armadilhas dos testes de navegador
 
 - **O `@playwright/test` fica na versão exata 1.63.0**, a do Chromium que já vem nas sessões na nuvem do Claude Code. Se um dia a nuvem trocar de versão, os testes acusam "Executable doesn't exist": ponha no `package.json` a versão que `cd / && node -p "require('playwright/package.json').version"` responder. Num computador, qualquer versão serve, com `npx playwright install` depois de trocar.
-- **Abra páginas com `chegar`, `abrir` e `recarregar`** (`testes/navegador/apoio.js`), nunca com `page.goto`. O Playwright perde algumas navegações do Firefox com a página já pronta na tela, e essas funções tentam de novo.
+- **Abra páginas com `chegar`, `abrir` e `recarregar`** (`testes/navegador/apoio.js`), nunca com `page.goto`. O Playwright perde algumas navegações do Firefox com a página já pronta na tela, e essas funções tentam de novo depois de 10 s. Quem confere algo sem esperar por elas precisa de um prazo maior.
 - **O teste do painel começa com `dono`**, em `painel.spec.js`: a página já vem com a sessão aberta. Para muitos objetos, ou para o teto do dia, troque o LLM por `provedorFalso()`: o simulado junta nomes parecidos e não gasta nada.
 - **Peça objetos com `desejar`.** A página rola macio: um clique no meio do caminho aperta o botão e solta fora dele, e nada acontece. Essa função chega ao campo antes de digitar.
 - **Pedidos se contam no servidor** (`servidor.recebidos`), não no navegador: o WebKit anuncia vídeos que não chega a baixar.
