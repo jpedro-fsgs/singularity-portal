@@ -8,7 +8,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 
 - **Site:** dá para ver o nome de cada objeto, ir até ele e acompanhar a órbita. Quem volta é recebido conforme o número de visitas, e o site lembra o objeto da pessoa.
 - **Painel do dono:** pronto, em `/admin`. Cuida dos objetos em órbita, escolhe o LLM (serviço, chave e modelo) e muda os textos, os projetos e os contatos sem mexer no código. Nos textos, a IA sugere o que dizer e traduz para os outros idiomas. O README explica em "Entrar no painel".
-- **Testes:** 180 automáticos e 204 de navegador, todos passando no GitHub.
+- **Testes:** 180 automáticos e 205 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
 - **Branches:** o trabalho acontece na `claude/funny-maxwell-l24ugl`, e a `main` recebe cada etapa pronta, sempre com o ok do dono. A primeira ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), também com o ok do dono. Para ver o que ainda não foi à `main`:
 
@@ -209,7 +209,7 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 11 minutos.
 
 - **180 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API e textos.
-- **204 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado e o painel. O Chromium roda todos. O Firefox pula 39 e o WebKit, 44: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **205 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado e o painel. O Chromium roda todos. O Firefox pula 40 e o WebKit, 45: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Painel:** entrar e sair, sessão que acaba no meio, criar e cuidar dos objetos, escolher o LLM, traduzir e sugerir textos, rascunho, prévia, publicação, histórico, projetos, duas abas ao mesmo tempo, os dois temas e telas de 320 px. Foi conferido ao contrário também: 131 defeitos postos de propósito, 131 acusados.
 - **Novidades de 25/12** (LLM e IA no painel, nomes e órbitas, recepção e visitas): mais 180 defeitos postos de propósito, 180 acusados. Na primeira rodada, 14 passaram sem ninguém perceber, e cada um ganhou o seu teste.
 - **Câmera que acompanha:** 29 objetos, em 17 tamanhos de tela e 4 situações. O acompanhado aparece inteiro em todas, menos na primeira tela de um celular de 320 px, onde o texto não deixa espaço.
@@ -227,7 +227,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 
 ## Armadilhas do site
 
-- **A cena termina onde a barra começa** (`.fundo { inset: 0 0 var(--barra) }`). Com o canvas passando por baixo da barra opaca, o Chromium deixa uma faixa de 40 px sem desenho no topo.
+- **Nada fixo e todo opaco por cima da cena.** O Chromium 158 deixa nela um retângulo vazio do mesmo tamanho, no reflexo do elemento: o que está no alto faz o buraco embaixo. Por isso a cena termina onde a barra começa (`.fundo { inset: 0 0 var(--barra) }`), e o painel de quem acompanha uma órbita é 96% opaco. É fácil não ver: só acontece quando o site já tirou o desfoque do vidro, como faz em máquina lenta, e com alguns nomes de objeto. O 153, que roda no GitHub, não tem o defeito.
 - **A Borda define `position: relative`** e vence o `position: fixed` de um `<dialog>`. Vale para qualquer sobreposição com `alv-borda` (ver `.captcha`).
 - **A Borda guarda as camadas dentro do elemento.** Trocar o texto com `textContent` apaga a moldura: ponha o texto num `<span>` e troque o do `<span>`.
 - **As classes do Alvorada definem `display`** e vencem o atributo `hidden`. Por isso existe `[hidden] { display: none !important; }`.
