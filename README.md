@@ -58,7 +58,7 @@ npm run test:navegador -- --project=chromium
 ```
 
 - Cada teste sobe o próprio servidor, com o provedor simulado e o banco em memória: não gasta nada e não mexe nos seus dados.
-- No Linux, o Firefox só tem WebGL com janela. Numa máquina sem monitor, ponha `xvfb-run` na frente do comando.
+- No Linux, o Firefox só tem WebGL com janela. Numa máquina sem monitor, ponha `xvfb-run` na frente do comando e `--workers=1` no fim, para a janela de um teste não cobrir a do outro.
 
 A avaliação compara o LLM com `testes/llm/referencia.json`, que guarda quantas de 5 vezes cada pedido dava certo. Ela termina com erro se algo piorou ou se um pedido impróprio passou. Mudou as instruções de propósito e gostou do resultado? Grave a referência nova, por cerca de US$ 0,06:
 

@@ -4,6 +4,12 @@ import { defineConfig } from '@playwright/test';
 
 const ci = !!process.env.CI;
 
+/**
+ * No GitHub, cada Firefox tem a própria tela: as duas são criadas em .github/workflows/ci.yml. Na mesma tela, a janela de um cobria a do outro, e o Firefox
+ * trata a página coberta como fora de vista: desfaz o arraste no meio.
+ */
+const tela = ci ? { DISPLAY: `${process.env.DISPLAY}.${process.env.TEST_PARALLEL_INDEX}` } : {};
+
 export default defineConfig({
   testDir: 'testes/navegador',
   fullyParallel: true,
@@ -23,7 +29,7 @@ export default defineConfig({
     // WebGL por software, para o resultado ser o mesmo com ou sem placa de vídeo
     { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } } },
     // sem janela, o Firefox para Linux não tem WebGL: numa máquina sem monitor, rode com xvfb-run
-    { name: 'firefox', use: { browserName: 'firefox', headless: false, launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } } },
+    { name: 'firefox', use: { browserName: 'firefox', headless: false, launchOptions: { env: { ...process.env, ...tela }, firefoxUserPrefs: { 'webgl.force-enabled': true } } } },
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
 });

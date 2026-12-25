@@ -57,10 +57,13 @@ O ambiente `singularity-portal`, na conta do dono, já tem tudo isto. Em [outro 
   ```
 
   ```bash
-  docker run --rm --init --ipc host -e LIBGL_ALWAYS_SOFTWARE=1 -v "$PWD":/site -w /site \
+  docker run --rm --init --ipc host -e CI=1 -e LIBGL_ALWAYS_SOFTWARE=1 -v "$PWD":/site -w /site \
     mcr.microsoft.com/playwright:v1.63.0-noble \
-    xvfb-run -a npx playwright test --trace off --project=firefox
+    xvfb-run -a -s "-screen 0 1280x1024x24 -screen 1 1280x1024x24" \
+    npx playwright test --trace off --project=firefox
   ```
+
+  Sem o Docker também dá: na mesma imagem, cada navegador vem numa camada só dele, de uns 110 MB, dentro de `ms-playwright/`. Baixe a camada pela API do registro, extraia e aponte `PLAYWRIGHT_BROWSERS_PATH` para a pasta. O resto do comando é igual.
 
 - **Imagem do site:** só o CI monta e testa. Na nuvem, o `npm ci` de dentro do Docker recusa o certificado do proxy (`SELF_SIGNED_CERT_IN_CHAIN`).
 
@@ -298,9 +301,9 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **O teste do painel começa com `dono`**, em `painel.spec.js`: a página já vem com a sessão aberta. Para muitos objetos, ou para o teto do dia, troque o LLM por `provedorFalso()`: o simulado junta nomes parecidos e não gasta nada.
 - **Peça objetos com `desejar`.** A página rola macio: um clique no meio do caminho aperta o botão e solta fora dele, e nada acontece. Essa função chega ao campo antes de digitar.
 - **Pedidos se contam no servidor** (`servidor.recebidos`), não no navegador: o WebKit anuncia vídeos que não chega a baixar.
-- **Não conte com o relógio.** Numa máquina lenta, um prazo fixo acaba antes de o teste olhar. Com `demorado('gerar')`, o LLM simulado só responde quando o teste chama `provedor.terminar()`. Antes de fotografar a cena pausada, `acomodar(page)` espera ela parar de desenhar. O clique do Playwright espera o alvo parar de se mexer, mas `page.mouse` não: antes de arrastar, espere a animação acabar. E, com menos movimento, uma animação de 0,01 ms ainda aparece como `running` até o quadro seguinte.
+- **Não conte com o relógio.** Numa máquina lenta, um prazo fixo acaba antes de o teste olhar. Com `demorado('gerar')`, o LLM simulado só responde quando o teste chama `provedor.terminar()`. Antes de fotografar a cena pausada, `acomodar(page)` espera ela parar de desenhar. E, com menos movimento, uma animação de 0,01 ms ainda aparece como `running` até o quadro seguinte.
 - **O Chromium da nuvem é mais novo que o do GitHub** (158 contra 153, em 25/12/2026), e já houve teste que só falhava lá. O de lá também está na nuvem, em `/opt/pw-browsers/headless_shell_as_downloaded/chrome-headless-shell`. Para usá-lo, ponha esse caminho em `launchOptions.executablePath`, no projeto `chromium` do `playwright.config.js`, e não envie a mudança.
-- **Na nuvem, o Firefox e o WebKit do Playwright só rodam no GitHub.** Para olhar algo neles sem esperar a rodada, servem o WebKit do Ubuntu (`apt-get install webkit2gtk-driver`) e o Firefox do conda-forge (pacotes `firefox` e `geckodriver`), os dois por WebDriver. São outras versões: um defeito pode aparecer menor ali, ou nem aparecer.
+- **No Linux, cada Firefox precisa da própria tela.** Quando a janela de um cobre a do outro, ele trata a página de baixo como fora de vista e desfaz o arraste no meio. No GitHub há duas telas virtuais, uma para cada teste que roda ao mesmo tempo. Mudou o `workers`, no `playwright.config.js`? Mude junto o número de telas, no `ci.yml`.
 - **Com duas abas, traga à frente a que vai ser clicada** (`page.bringToFront()`). O Firefox não desenha a de trás, e o clique espera até o prazo acabar.
 - **Nem todo motor serve para tudo.** No WebKit, tirar uma foto suja o console, porque a CSP barra a folha de estilo que o Playwright injeta. Para conferir o que foi desenhado, use `guardarDesenho`, de `apoio.js`, que lê do próprio canvas. Ainda no WebKit, a cena segue mostrando o último quadro depois de perder o WebGL. O Firefox só simula o alto contraste claro.
 - **“Contraste sem medida” num teste** quer dizer que o axe desistiu de um texto: ele está num degradê, meio coberto ou no meio de uma lista que rola. Acrescente o caso a `PARA_MEDIR`, em `apoio.js`, que arruma a página para a medida sem mexer nas cores.
