@@ -34,7 +34,7 @@ const FORMATOS = {
     pronta: { choices: [{ message: { content: '{"a":1}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 500 } },
     cortada: { choices: [{ message: { content: '{"a":' }, finish_reason: 'length' }] },
     recusada: { choices: [{ message: { content: null, refusal: 'não posso' }, finish_reason: 'stop' }] },
-    caminho: '/chat/completions', chave: ['Authorization', 'Bearer sk-teste'],
+    caminho: '/chat/completions', cabecalhos: { Authorization: 'Bearer sk-teste' },
     corpo: {
       model: 'm', messages: [{ role: 'system', content: 's' }, { role: 'user', content: 'u' }], max_tokens: 10, reasoning_effort: 'none',
       response_format: { type: 'json_schema', json_schema: { name: 'n', strict: true, schema: ESQUEMA } },
@@ -44,7 +44,7 @@ const FORMATOS = {
     pronta: { output: [{ type: 'reasoning', summary: [] }, { type: 'message', content: [{ type: 'output_text', text: '{"a":1}' }] }], usage: { input_tokens: 1000, output_tokens: 500 } },
     cortada: { output: [{ type: 'message', content: [{ type: 'output_text', text: '{"a":' }] }], incomplete_details: { reason: 'max_output_tokens' } },
     recusada: { output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'não posso' }] }] },
-    caminho: '/responses', chave: ['Authorization', 'Bearer sk-teste'],
+    caminho: '/responses', cabecalhos: { Authorization: 'Bearer sk-teste' },
     corpo: {
       model: 'm', input: [{ role: 'system', content: 's' }, { role: 'user', content: 'u' }], max_output_tokens: 10, store: false, reasoning: { effort: 'none' },
       text: { format: { type: 'json_schema', name: 'n', strict: true, schema: ESQUEMA } },
@@ -54,14 +54,14 @@ const FORMATOS = {
     pronta: { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"a":1}' }], stop_reason: 'end_turn', usage: { input_tokens: 900, cache_read_input_tokens: 100, output_tokens: 500 } },
     cortada: { content: [{ type: 'text', text: '{"a":' }], stop_reason: 'max_tokens' },
     recusada: { content: [], stop_reason: 'refusal' },
-    caminho: '/messages', chave: ['x-api-key', 'sk-teste'],
+    caminho: '/messages', cabecalhos: { 'x-api-key': 'sk-teste', 'anthropic-version': '2026-10-21' },
     corpo: { model: 'm', max_tokens: 10, system: 's', messages: [{ role: 'user', content: 'u' }], thinking: { type: 'disabled' }, output_config: { format: { type: 'json_schema', schema: ESQUEMA } } },
   },
   gemini: {
     pronta: { candidates: [{ content: { parts: [{ text: 'pensando', thought: true }, { text: '{"a":' }, { text: '1}' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 300, thoughtsTokenCount: 200 } },
     cortada: { candidates: [{ content: { parts: [{ text: '{"a":' }] }, finishReason: 'MAX_TOKENS' }] },
     recusada: { promptFeedback: { blockReason: 'SAFETY' } },
-    caminho: '/models/m:generateContent', chave: ['x-goog-api-key', 'sk-teste'],
+    caminho: '/models/m:generateContent', cabecalhos: { 'x-goog-api-key': 'sk-teste' },
     corpo: {
       systemInstruction: { parts: [{ text: 's' }] }, contents: [{ role: 'user', parts: [{ text: 'u' }] }],
       generationConfig: { maxOutputTokens: 10, responseMimeType: 'application/json', responseJsonSchema: ESQUEMA, thinkingConfig: { thinkingBudget: 0 } },
@@ -75,7 +75,8 @@ for (const [protocolo, f] of Object.entries(FORMATOS)) {
     const pronta = await c.pedir({ esquema: ESQUEMA }), [pedido] = c.pedidos;
     assert.deepEqual([pronta.json, pronta.corte, pronta.recusa, pronta.tokens], [{ a: 1 }, false, false, { entrada: 1000, saida: 500 }]);
     assert.ok(Math.abs(pronta.custo - 0.002) < 1e-12, 'preço da tabela × tokens');
-    assert.deepEqual([pedido.url, pedido.method, pedido.headers[f.chave[0]], pedido.redirect], [`https://llm.exemplo/v1${f.caminho}`, 'POST', f.chave[1], 'manual']);
+    assert.deepEqual([pedido.url, pedido.method, pedido.redirect], [`https://llm.exemplo/v1${f.caminho}`, 'POST', 'manual']);
+    assert.deepEqual(pedido.headers, { 'Content-Type': 'application/json', 'User-Agent': 'portal-api/1.0', ...f.cabecalhos }, 'a chave no lugar certo, e nada além do necessário');
     assert.deepEqual(pedido.corpo, f.corpo);
     const cortada = await c.pedir(), recusada = await c.pedir();
     assert.deepEqual([cortada.json, cortada.corte, recusada.json, recusada.recusa], [null, true, null, true]);
@@ -237,7 +238,7 @@ test('sem pista no motivo, experimenta uma coisa de cada vez, até o servidor re
   assert.equal(mudo.p.conexao.jeito.objeto, false);
 
   let quebrado = false;
-  const depois = exigente(() => (quebrado ? 'Your prompt was flagged' : undefined));
+  const depois = exigente(() => (quebrado ? 'Your prompt was flagged' : undefined), 'chat', { modelo: 'gpt-6-luna' }); // um nome que o motivo não cita
   await depois.p.gerar('car');
   quebrado = true;
   await assert.rejects(depois.p.gerar('x'), { status: 400 });

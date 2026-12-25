@@ -93,6 +93,14 @@ test('a chave guardada só vai para o servidor a que pertence', async () => {
   assert.equal(servico.pedidos.at(-1).url, 'https://api.openai.com/v1/models', 'o endereço de um serviço pronto não vem do navegador');
 });
 
+test('a chave vale mesmo colada com o "Bearer " da documentação, e de uma curta o painel não mostra nem o fim', async () => {
+  const { servico, pedir } = await subirCom();
+  const usar = async (chave) => { const [codigo, r] = await pedir('POST', '/llm/testar', { ...OPENAI, ...LUNA, chave }); return [codigo, r.chaves?.[0].fim, servico.pedidos.at(-1)?.chave]; };
+  assert.deepEqual(await usar(` Bearer ${CHAVE}\n`), [200, '6789', CHAVE]);
+  assert.deepEqual(await usar('sk-doze-letr'), [200, 'letr', 'sk-doze-letr']);
+  assert.deepEqual(await usar('sk-onze-let'), [200, '', 'sk-onze-let']);
+});
+
 test('a chave do .env serve para trocar só o modelo, sem ficar copiada no banco', async () => {
   const env = { PROVEDOR: 'openai', LLM_API_KEY: DO_ENV }, banco = abrirBanco(':memory:');
   const s = await subirCom({ env, banco });
@@ -145,6 +153,14 @@ test('sem verba, o teste não pergunta nada; e um LLM de graça não precisa del
   const [codigo, r] = await s.pedir('POST', '/llm/testar', local);
   assert.deepEqual([codigo, r.nome, r.prova.custo, s.servico.pedidos[0].chave], [200, 'ollama/qwen3:4b', 0, null]);
   assert.equal((await s.criar('a kite')).status, 'ok');
+});
+
+test('um formato sem vetores não guarda o modelo deles, e o site compara só os nomes', async () => {
+  const s = await subirCom();
+  const [codigo, r] = await s.pedir('POST', '/llm/testar', { servico: 'anthropic', protocolo: 'anthropic', chave: CHAVE, ...LUNA, vetorModelo: 'text-embedding-3-small' });
+  assert.deepEqual([codigo, r.origem, r.conexao.vetorModelo], [200, 'painel', null]);
+  assert.equal((await s.criar('a kite')).status, 'ok');
+  assert.deepEqual(new Set(s.servico.pedidos.map((p) => p.url)), new Set(['https://api.anthropic.com/v1/messages']));
 });
 
 test('a lista acha o caminho que falta no endereço, e na rede de casa tudo é de graça', async () => {

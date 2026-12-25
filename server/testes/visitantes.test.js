@@ -184,4 +184,9 @@ test('a faxina esquece quem passou um ano sem voltar e, se faltar lugar, quem s√
   assert.deepEqual(s.visitantes.contar(), { todos: 2, voltaram: 1 });
   assert.equal((await bia.visitar()).visitas, 3);
   assert.equal((await caio.visitar()).visitas, 1);
+
+  const { faxinaDeVisitantes } = s.banco; let maximo;
+  s.banco.faxinaDeVisitantes = (o) => { ({ maximo } = o); return faxinaDeVisitantes(o); };
+  s.relogio.t += DIA; await s.vigia.ronda();
+  assert.equal(maximo, 100_000, 'a ronda do dia n√£o deixa o banco crescer sem fim');
 });

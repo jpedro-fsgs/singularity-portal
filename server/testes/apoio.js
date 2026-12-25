@@ -42,7 +42,7 @@ export const json = (status, corpo, headers) => new Response(typeof corpo === 's
  */
 export function servicoFalso() {
   const pedidos = [], s = { pedidos, falha: () => null };
-  const conversar = ({ messages: [{ content: sistema }, { content: usuario }] }) => {
+  const conversar = (sistema, usuario) => {
     if (!sistema.startsWith('A visitor')) return CAIXA;
     const conceito = JSON.parse(usuario).texto.split(' ').at(-1);
     return { assunto: 'thing', conceito, rotulos: { pt: conceito, en: conceito, es: conceito, zh: conceito } };
@@ -55,7 +55,9 @@ export function servicoFalso() {
     if (falha) return falha;
     if (url.endsWith('/models')) return json(200, { data: [{ id: 'gpt-6-luna' }, { id: 'modelo-sem-preco' }, { id: 'text-embedding-3-small' }, { id: 'whisper-1' }] });
     if (url.endsWith('/embeddings')) return json(200, { data: [{ index: 0, embedding: [1, 0] }], usage: { prompt_tokens: 10 } });
-    return json(200, { choices: [{ message: { content: JSON.stringify(conversar(corpo)) }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 100 } });
+    const texto = JSON.stringify(conversar(corpo.system ?? corpo.messages[0].content, corpo.messages.at(-1).content));
+    if (url.endsWith('/messages')) return json(200, { content: [{ type: 'text', text: texto }], stop_reason: 'end_turn', usage: { input_tokens: 1000, output_tokens: 100 } });
+    return json(200, { choices: [{ message: { content: texto }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 100 } });
   };
   return s;
 }
