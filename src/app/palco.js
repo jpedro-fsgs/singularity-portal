@@ -94,6 +94,8 @@ export function criarPalco({ acaso = Math.random } = {}) {
     trocarPapel(m, papel) { largar(m); mat(papel, m); },
     /** Respiração do halo; fase em radianos. */
     pulsar: (fase) => halo.scale.setScalar(1.1 + Math.sin(fase) * 0.07),
+    /** Quanto se vê da luz em volta da singularidade, de 0 a 1. O ponto fica sempre aceso. */
+    acender(quanto) { aura.material.opacity = halo.material.opacity = quanto; },
     dispose: () => scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }),
   };
 }

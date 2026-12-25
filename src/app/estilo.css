@@ -12,9 +12,12 @@ body { min-height: 100vh; overflow-x: hidden; }
    Se o canvas passar por baixo da barra opaca, o Chromium recorta também uma faixa igual no topo. */
 .fundo { position: fixed; inset: 0 0 var(--barra); z-index: 0; background-color: var(--fundo); }
 .fundo canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-/* versão leve: a singularidade do vídeo fica sempre no mesmo ponto da tela (os centros de scripts/gravar-leve.js) */
-.leve__video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 70% 46%; }
+/* versão leve: a singularidade fica sempre no mesmo ponto do vídeo (os centros de scripts/gravar-leve.js). Se ela cairia
+   atrás do texto, leve.js faz o vídeo passar da borda, à direita ou, em pé, no alto, e ela sai pelo lado livre */
+#leve { overflow: hidden; }
+.leve__video { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 46%; transition: width .6s ease-out, height .6s ease-out; }
 @media (orientation: portrait) { .leve__video { object-position: 50% 31%; } }
+@media (prefers-reduced-motion: reduce) { .leve__video { transition: none; } }
 
 /* ── vidro da nave (3ª tela): opacidade e desfoque seguem --nave (0 → 1) ── */
 .vidro {
@@ -66,6 +69,7 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .sistema__tagline { color: var(--texto-2); max-width: 52ch; }
 .sistema__rolar { position: absolute; right: var(--space-8); bottom: calc(var(--barra) + var(--space-8)); color: var(--texto-3); text-decoration: none; }
 .sistema__rolar:hover { color: var(--texto); }
+.modo-leve .sistema__rolar { background-color: color-mix(in srgb, var(--fundo) 80%, transparent); } /* na cena 3D, o que passa atrás dele esmaece; no vídeo, não dá */
 .carregar, .sessao { padding-left: 0; }
 .sessao { font-size: 14px; }
 .sistema__aviso { color: var(--texto-2); }

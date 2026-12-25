@@ -16,7 +16,9 @@ function sorteio(id) {
 
 const MAX_OBJETOS = 100;
 const TAMANHO = 0.4;          // raio dos objetos dos visitantes
-const ATRAS_DO_TEXTO = 0.1;   // opacidade do que passa atrás do texto
+const ATRAS_DO_TEXTO = 0.07;  // opacidade do que passa atrás do texto; é pouco porque, com cem objetos, vários se somam no mesmo lugar
+const LUZ_ATRAS_DO_TEXTO = 0.25; // o quanto fica da luz da singularidade com o texto bem em cima dela
+const ALCANCE_DA_LUZ = 1.5;   // até onde, em volta da singularidade, a luz tira contraste do texto
 const GIRO = 0.35;            // rad/s dos objetos dos visitantes
 const ESPERA_3D_MS = 5000;    // quanto o navegador tem para devolver o WebGL que tomou
 
@@ -49,6 +51,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   // ── sólidos do sistema ───────────────────────────────────────────────────
   const orbitas = []; // tudo o que gira: estes cinco e os objetos dos visitantes
   const naTela = () => ({ x: 0, y: 0, raio: 0, naFrente: false }); // px do canvas, no último quadro
+  const luz = { solido: sistema, tamanho: ALCANCE_DA_LUZ, visao: 1, tela: naTela() }; // a da singularidade
   let octaPontos = null; // sem objeto da sessão, o octaedro é o único sólido com vértices em sinal
   SOLIDOS.forEach((s, i) => {
     const geo = s.geo(), pontos = new THREE.Points(geo, verticeMat(i === 1 ? 'sinal' : 'acento', 3));
@@ -163,11 +166,11 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   // zonas = retângulos de texto na tela, em px do canvas. O alvo da câmera fica no meio da maior área
   // livre em volta do principal (o primeiro), e o que passa atrás de qualquer um deles esmaece, a não ser
   // que ele tenha fundo próprio (opaca).
-  let zonas = [];
+  let zonas = [], linhas = []; // os blocos de texto sem fundo próprio, e cada linha deles
   const centro = new THREE.Vector2(0.5, 0.5), desejoCentro = new THREE.Vector2(0.5, 0.5); // fração da tela
 
   function definirZonas(lista) {
-    zonas = lista;
+    zonas = lista.filter((o) => !o.opaca); linhas = zonas.flatMap((o) => o.linhas);
     sujo = true;
     if (menosMovimento.matches && !enquadrar) return;
     const z = lista[0];
@@ -193,12 +196,18 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     o.tela.raio = o.tamanho * camera.projectionMatrix.elements[5] * altura / 2 / Math.max(distancia, 0.1);
   }
 
-  /** Quanto do objeto se vê: 1 longe do texto, ATRAS_DO_TEXTO quando encosta nele. */
-  function visaoDe({ tela: { x, y, raio, naFrente } }) {
-    if (!zonas.length || !naFrente) return 1;
-    let folga = Infinity;
-    for (const z of zonas) if (!z.opaca) folga = Math.min(folga, Math.hypot(Math.max(z.left - x, 0, x - z.right), Math.max(z.top - y, 0, y - z.bottom)) - raio);
-    return ATRAS_DO_TEXTO + (1 - ATRAS_DO_TEXTO) * clamp(folga / 40);
+  /** Distância até o texto mais perto, em px. */
+  function ateOTexto({ x, y, naFrente }, textos) {
+    let menor = Infinity;
+    if (naFrente) for (const r of textos) menor = Math.min(menor, Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)));
+    return menor;
+  }
+
+  /** Muda aos poucos o quanto se vê: `minimo` com o texto em cima (folga 0), tudo com folga de 1 em diante. */
+  function esmaecer(o, dt, folga, minimo) {
+    const visao = minimo + (1 - minimo) * clamp(folga);
+    if (Math.abs(visao - o.visao) < 0.004) o.visao = visao;
+    else { o.visao += (visao - o.visao) * (menosMovimento.matches ? 1 : 1 - Math.exp(-dt * 6)); sujo = true; }
   }
 
   // ── câmera ───────────────────────────────────────────────────────────────
@@ -330,11 +339,12 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     atualizarCamera(dt, tempo);
     for (const o of orbitas) {
       projetar(o);
-      const visao = visaoDe(o);
-      if (Math.abs(visao - o.visao) < 0.004) o.visao = visao;
-      else { o.visao += (visao - o.visao) * (menosMovimento.matches ? 1 : 1 - Math.exp(-dt * 6)); sujo = true; }
+      esmaecer(o, dt, (ateOTexto(o.tela, zonas) - o.tela.raio) / 40, ATRAS_DO_TEXTO);
       for (const parte of o.solido.children) parte.material.opacity = o.visao;
     }
+    projetar(luz);
+    esmaecer(luz, dt, ateOTexto(luz.tela, linhas) / luz.tela.raio, LUZ_ATRAS_DO_TEXTO);
+    palco.acender(luz.visao);
     renderer.render(scene, camera);
     aoDesenhar();
   }

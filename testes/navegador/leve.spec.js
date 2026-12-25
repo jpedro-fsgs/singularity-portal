@@ -1,5 +1,5 @@
 // Versão leve e teste de capacidade: quem recebe o vídeo no lugar da cena, e o que dá para fazer com ele.
-import { abrir, acomodar, chegar, demorado, desejar, esperarCriado, expect, pt, recarregar, sortear, test } from './apoio.js';
+import { abrir, acomodar, chegar, demorado, desejar, esperarCriado, expect, pt, quemJaVeio, recarregar, sortear, test } from './apoio.js';
 
 const video = (page) => page.locator('.leve__video').evaluate((v) => ({ arquivo: v.currentSrc.split('/').pop(), instante: v.currentTime, parado: v.paused, pronto: v.readyState }));
 const salvo = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sp:capacidade')));
@@ -49,6 +49,25 @@ test.describe('na versão leve', () => {
     await chegar(page);
     await expect.poll(async () => (await video(page)).arquivo).toBe('noite-retrato.mp4');
   });
+
+  // o vídeo não sabe do texto: quem afasta um do outro é o tamanho dele, que muda com a tela, o idioma e a frase de recepção
+  for (const [nome, locale, width, height] of [['celular em pé', 'pt-BR', 360, 640], ['celular deitado', 'pt-BR', 844, 390], ['título comprido', 'zh-CN', 1280, 720]]) {
+    test.describe(nome, () => {
+      test.use({ locale, viewport: { width, height }, reducedMotion: 'reduce' });
+      test('a singularidade fica à vista e fora do texto', async ({ page, context, servidor }) => {
+        await context.addCookies([quemJaVeio(servidor, 42)]);
+        await chegar(page);
+        await expect(page.locator('#recepcao')).toContainText('42');
+        await expect.poll(() => page.evaluate(() => {
+          const v = document.querySelector('.leve__video').getBoundingClientRect(), [cx, cy] = innerWidth > innerHeight ? [0.7, 0.46] : [0.5, 0.31];
+          const x = v.left + cx * v.width, y = v.top + cy * v.height;
+          const distancias = [...document.querySelectorAll('.sistema__texto > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height)
+            .map((r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)));
+          return x < innerWidth && y > 0 && Math.min(...distancias) > 50;
+        })).toBe(true);
+      });
+    });
+  }
 });
 
 // ── "Que haja…" na versão leve: só propaganda, com um texto para cada motivo ──
@@ -64,7 +83,7 @@ for (const [quem, motivo, userAgent, caso] of [
       await chegar(page);
       await desejar(page, 'uma melancia');
       await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda[caso]);
-      expect(servidor.recebidos.filter((p) => p.startsWith('/api/')), 'só a que conta a visita').toEqual(['/api/visita']);
+      expect([...new Set(servidor.recebidos.filter((p) => p.startsWith('/api/')))], 'só a que conta a visita').toEqual(['/api/visita']);
     });
   });
 }

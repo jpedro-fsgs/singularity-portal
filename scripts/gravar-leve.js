@@ -16,10 +16,11 @@ const raiz = resolve(fileURLToPath(import.meta.url), '../..');
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const SEGUNDOS = 12, FPS = 30, QUADROS = SEGUNDOS * FPS;
-// centro = onde a singularidade fica; texto = canto em que o site escreve (o vídeo usa object-fit: cover)
+// centro = onde a singularidade fica (src/app/leve.js conta com isso); texto = o canto em que o site escreve, à esquerda
+// e abaixo desse ponto: ali os sólidos somem aos poucos. O vídeo usa object-fit: cover
 const FORMATOS = {
-  paisagem: { largura: 1280, altura: 720, centro: [0.7, 0.46], texto: { x: 0.56, y: 0.56 } },
-  retrato: { largura: 720, altura: 1280, centro: [0.5, 0.31], texto: { x: 1.2, y: 0.58 } },
+  paisagem: { largura: 1280, altura: 720, centro: [0.7, 0.46], texto: { x: 0.7, y: 0.3 } },
+  retrato: { largura: 720, altura: 1280, centro: [0.5, 0.31], texto: { x: 1.2, y: 0.35 } },
 };
 const versoes = ['noite', 'dia'].flatMap((tema) => Object.entries(FORMATOS).map(([formato, f]) => ({ nome: `${tema}-${formato}`, tema, ...f })));
 

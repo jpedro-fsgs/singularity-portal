@@ -109,13 +109,24 @@ const alvos = janelas.map((a) => document.querySelector(a.getAttribute('href')))
 const vidro = $('.vidro'), barra = $('#barra');
 let pendenteScroll = false, janelaAtual = 0;
 
+const faixa = document.createRange();
+/** Cada linha de texto do bloco que deixa ver a cena: o campo e o botão principal têm fundo próprio. */
+function linhasDe(bloco) {
+  const linhas = [], textos = document.createTreeWalker(bloco, NodeFilter.SHOW_TEXT);
+  for (let n; (n = textos.nextNode());) {
+    if (!n.data.trim() || n.parentElement.closest('.alv-btn--primario')) continue;
+    faixa.selectNodeContents(n);
+    linhas.push(...faixa.getClientRects());
+  }
+  return linhas;
+}
 /** Retângulos do texto das duas primeiras telas que está à vista, do mais alto para o mais baixo. */
 const comZona = [...document.querySelectorAll('[data-zona]')];
 function zonasDeTexto() {
   const fim = innerHeight - barra.offsetHeight;
   return comZona.map((bloco) => {
     const r = [...bloco.children].map((f) => f.getBoundingClientRect()).filter((f) => f.width && f.height); // o bloco é mais largo que o texto
-    return { opaca: bloco.dataset.zona === 'opaca', left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
+    return { opaca: bloco.dataset.zona === 'opaca', linhas: linhasDe(bloco), left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
   }).filter((z) => z.bottom > z.top).sort((a, b) => (b.bottom - b.top) - (a.bottom - a.top));
 }
 function aoRolar() {
@@ -202,7 +213,7 @@ function entrarModoLeve(motivo) {
   cena?.destroy(); cena = null;
   $('#cena').hidden = true;
   $('#leve').hidden = false;
-  leve ??= criarLeve($('#leve'), { pausada: pausado(), aoSerBarrado: () => { movimento = 'pausado'; aplicarMovimento(); } });
+  leve ??= criarLeve($('#leve'), { texto: $('.sistema__texto'), pausada: pausado(), aoSerBarrado: () => { movimento = 'pausado'; aplicarMovimento(); } });
   aplicarMovimento();
   const falhou3d = motivo === 'sem-3d'; // tentar de novo agora daria no mesmo
   botaoCarregar.hidden = falhou3d;

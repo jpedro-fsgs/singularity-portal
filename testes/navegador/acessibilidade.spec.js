@@ -4,7 +4,7 @@ import { geometriaDoLlm } from '../../server/llm/expandir.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
 import { provedorFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA } from '../../src/app/i18n.js';
-import { acomodar, apontarPara, chegar, comBorda, comVizinhos, desejar, esperarCriado, expect, percorrerFoco, pt, semViolacoes, sortear, test } from './apoio.js';
+import { acomodar, apontarPara, chegar, comBorda, comVizinhos, desejar, esperarCriado, expect, percorrerFoco, pt, quemJaVeio, semViolacoes, sortear, test } from './apoio.js';
 
 const nunca = () => { throw new ErroLLM('HTTP 500', { status: 500 }); };
 
@@ -162,20 +162,25 @@ const universoCheio = async () => {
   return Array.from({ length: 100 }, (_, i) => ({ id: `teste${i}x${(i * 7919).toString(36)}`, conceito: 'x', rotulos: { pt: 'x' }, geometria: geometrias[i % nomes.length], criadoEm: i }));
 };
 
-for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], ['noite', 390, 844], ['dia', 390, 844], ['noite', 844, 390], ['dia', 844, 390]]) {
+for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], ['noite', 390, 844], ['dia', 390, 844], ['noite', 844, 390], ['dia', 844, 390], ['noite', 320, 568], ['dia', 320, 568]]) {
   for (const versao of ['completa', 'parada', 'leve']) { // parada: para quem pediu menos movimento, a câmera não segue a rolagem
     test.describe(`contraste, tema ${tema} em ${width}×${height}, versão ${versao}`, () => {
       test.skip(({ browserName }) => browserName !== 'chromium', 'mede pixels: um motor basta');
       test.use({ tema, modo: versao === 'leve' ? 'leve' : 'completa', reducedMotion: versao === 'parada' ? 'reduce' : 'no-preference', viewport: { width, height } });
-      test('todo texto passa do mínimo com 100 objetos atrás', async ({ page }) => {
+      test('todo texto passa do mínimo com 100 objetos atrás', async ({ page, context, servidor }) => {
         const universo = await universoCheio();
+        const { objeto } = await servidor.criar('uma melancia'); // não está entre os 100: a 1ª tela tem a frase mais comprida e o botão que o traz de volta
+        await context.addCookies([quemJaVeio(servidor, 42, { conceito: objeto.conceito })]);
+        servidor.painel.orbitas.agir(objeto.conceito, 'tirar');
         await page.addInitScript(() => { let s = 1; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; }); // a poeira da cena é sorteada
         await page.route('**/api/universo', (r) => r.fulfill({ json: universo }));
         const objetos = versao === 'leve' ? null : page.waitForResponse('**/api/universo');
         await chegar(page);
         await (await objetos)?.finished(); // sem eles atrás do texto, a medida não diria nada
+        await expect(page.locator('#recepcao')).toHaveText(pt.recepcao.quarentaEDois[0]);
+        await expect(page.locator('#status-sessao')).toBeVisible({ visible: versao !== 'leve' });
         const fracos = [];
-        for (const alvo of ['#sistema', '#que-haja', '#propaganda', '#projetos', '#sobre', '#stack', '#contato']) {
+        for (const alvo of ['#sistema', '#que-haja', '#propaganda', '#projetos', '#sobre', '#stack', '#contato', '#visitas']) {
           if (alvo === '#propaganda') await page.locator('#dispensar').click();
           if (alvo === '#que-haja' && versao !== 'leve') { // daqui em diante, acompanhando o sólido mais perto da singularidade: é de onde a luz dela ocupa mais tela
             await page.locator('#orbita-ver').click();
