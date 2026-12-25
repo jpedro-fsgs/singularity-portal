@@ -146,7 +146,7 @@ export function telaLlm() {
   } }, el('h3', { class: 'alv-title', text: 'Conexão' }), servico.elemento, protocolo.elemento, endereco.elemento, chave.elemento, buscar, recadoDaLista.elemento);
 
   // ── o modelo ──
-  const modelo = campoDeTexto({ id: 'modelo', rotulo: 'Modelo', maxlength: '200', ...semCorretor, oninput() { modelo.errar(''); filtrar(); acertarPreco(); },
+  const modelo = campoDeTexto({ id: 'modelo', rotulo: 'Modelo', maxlength: '200', ...semCorretor, oninput() { digitando = true; modelo.errar(''); filtrar(); acertarPreco(); },
     onkeydown(ev) { // com a lista na tela, Enter completa com o primeiro que sobrou
       const primeiro = opcoes.querySelector('li:not([hidden]) input');
       if (ev.key !== 'Enter' || !primeiro || modelos.some((m) => m.id === modelo.entrada.value.trim())) return;
@@ -157,6 +157,7 @@ export function telaLlm() {
   const opcoes = el('ul', { class: 'modelos__lista' }), nenhuma = el('p', { class: 'modelos__nenhum alv-ui-body-s', text: 'Nenhum da lista tem este nome. Se ele existe, pode testar assim mesmo.' });
   const lista = el('fieldset', { hidden: true }, el('legend', { class: 'alv-ui-label', text: 'Lista do serviço, com o preço de entrada e de saída' }), el('div', { class: 'modelos alv-borda' }, opcoes, nenhuma));
   const paraVetores = el('datalist', { id: 'modelos-de-embeddings' });
+  let digitando = false; // o que está no campo é um pedaço de nome, que filtra a lista, ou um modelo já escolhido?
 
   function listar() {
     const daVez = Object.groupBy(modelos, (m) => m.tipo);
@@ -166,7 +167,7 @@ export function telaLlm() {
       el('span', { class: 'alv-meta', text: verPreco(m.precos) })))));
     paraVetores.replaceChildren(...(daVez.vetor ?? []).map((m) => el('option', { value: m.id })));
     lista.hidden = !opcoes.childElementCount; nenhuma.hidden = true;
-    marcar();
+    if (digitando) filtrar(); else marcar(); // a lista pode chegar depois que o dono começou a escrever
     const li = opcoes.querySelector(':checked')?.closest('li');
     if (li) opcoes.scrollTop = li.offsetTop - opcoes.clientHeight / 2;
   }
@@ -179,7 +180,7 @@ export function telaLlm() {
   }
   /** Na lista fica marcado o que está escrito no campo. */
   function marcar() { for (const r of opcoes.querySelectorAll('input')) r.checked = r.value === modelo.entrada.value.trim(); }
-  function escolher(id) { modelo.escrever(id); modelo.errar(''); marcar(); acertarPreco(); }
+  function escolher(id) { digitando = false; modelo.escrever(id); modelo.errar(''); marcar(); acertarPreco(); }
 
   const esforco = campoDeEscolha({ id: 'esforco', rotulo: 'Raciocínio', ajuda: 'Quanto ele pensa antes de desenhar. Mais raciocínio demora e custa mais.', opcoes: ESFORCOS });
   const campoDePreco = (id, rotulo) => { const c = campoDeTexto({ id, rotulo, inputmode: 'decimal', maxlength: '12', oninput() { c.errar(''); precoDe = ''; } }); return c; };
@@ -208,7 +209,7 @@ export function telaLlm() {
     el('div', { class: 'idiomas idiomas--longos' }, vetor.elemento, precoDoVetor.elemento), paraVetores));
 
   function escreverModelo({ modelo: id, vetorModelo, precos: p, esforco: quanto = 'none' }) {
-    modelo.escrever(id); modelo.errar('');
+    digitando = false; modelo.escrever(id); modelo.errar('');
     escreverPreco(p, id);
     vetor.escrever(vetorModelo ?? ''); vetor.errar('');
     precoDoVetor.escrever(vetorModelo ? decimal(p.vetor) : ''); precoDoVetor.errar('');

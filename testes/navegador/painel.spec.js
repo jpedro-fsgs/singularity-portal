@@ -2,7 +2,7 @@
 import { CAIXA, json, provedorFalso } from '../../server/testes/apoio.js';
 import { original } from '../../src/app/catalogo.js';
 import { textos } from '../../src/app/i18n.js';
-import { abrir, chegar, comBorda, demorado, expect, percorrerFoco, pt, recarregar, semViolacoes, test as base } from './apoio.js';
+import { abrir, chegar, comBorda, demorado, expect, percorrerFoco, pt, quemJaVeio, recarregar, semViolacoes, test as base } from './apoio.js';
 
 const test = base.extend({
   /** A página, com o dono já dentro do painel. */
@@ -60,9 +60,12 @@ test('se a sessão acaba no meio, pede a senha e volta ao mesmo lugar, com o ras
 // ── visão geral ──────────────────────────────────────────────────────────
 test('a visão geral mostra como vai o site e leva aos objetos mais novos', async ({ dono: page, servidor }) => {
   for (const nome of ['melancia', 'carro']) { await servidor.criar(nome); servidor.relogio.t += 1000; }
+  for (const [codigo, visitas] of [['a', 2], ['b', 2], ['c', 4]]) quemJaVeio(servidor, visitas, { codigo }); // vieram 1, 1 e 3 vezes
+  const numero = (nome) => page.locator('.numero').filter({ has: page.locator('dt', { hasText: nome }) });
   await abrir(page, '/admin');
   await expect(page.getByText('Tudo em ordem')).toBeVisible();
-  await expect(page.locator('.numero').first()).toContainText('2 de 100');
+  await expect(numero('Visitantes')).toContainText('31 já voltou.');
+  await expect(numero('Em órbita')).toContainText('2 de 100');
   await page.getByRole('link', { name: 'carro' }).click();
   await expect(detalhe(page).getByRole('heading', { name: 'carro' })).toBeFocused();
 });
@@ -290,7 +293,7 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   servico.falha = () => new Promise((r) => { responder ??= () => { servico.falha = () => null; r(null); }; });
   await botao(page, 'Testar e usar').dblclick();
   await expect(botao(page, 'Testando…')).toBeVisible();
-  await expect(page.getByText('O LLM está desenhando uma melancia.')).toBeVisible();
+  await expect(page.locator('.recado', { hasText: 'O LLM está desenhando uma melancia.' })).toBeVisible();
   await expect(emUso(page)).toContainText('modo simulado'); // até o desenho chegar, nada muda
   responder();
   const dizendo = (hasText) => page.locator('.recado', { hasText }), recado = dizendo('Deu certo: “melancia”'); // por um instante há dois à vista: o de antes só some quando o novo chega
@@ -318,12 +321,14 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   expect(await page.content()).not.toContain(CHAVE);
 });
 
-test('escolher o LLM: a lista se filtra ao escrever, e o preço acompanha o modelo', async ({ dono: page, servidor }) => {
+test('escolher o LLM: a lista se filtra ao escrever, e o preço acompanha o modelo', async ({ dono: page, servidor, servico }) => {
   await abrir(page, '/admin#/llm');
   await doLlm(page, 'Chave de API').fill(CHAVE);
+  const nomes = page.getByRole('radio'), modelo = doLlm(page, 'Modelo'), { promise: escreveu, resolve: responder } = Promise.withResolvers();
+  servico.falha = () => escreveu; // a lista demora, e o dono já começa a escrever
   await botao(page, 'Buscar modelos').click();
-  const nomes = page.getByRole('radio'), modelo = doLlm(page, 'Modelo');
   await modelo.fill('sem');
+  responder(null);
   await expect(nomes.filter({ visible: true })).toHaveCount(1);
   await expect(doLlm(page, 'Entrada')).toHaveValue(''); // o preço de um modelo não serve para outro
   await page.keyboard.press('Enter'); // completa, em vez de testar um pedaço de nome

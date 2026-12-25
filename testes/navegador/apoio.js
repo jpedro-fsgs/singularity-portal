@@ -74,7 +74,8 @@ async function preparar(context, guardado, erros) {
   context.on('weberror', (e) => erros.push(e.error().message));
   context.on('console', (m) => {
     const daApi = /\/api\//.test(m.location().url); // 502 e falta de rede são casos testados, não defeitos
-    if ((m.type() === 'error' && !daApi) || /content.security.policy/i.test(m.text())) erros.push(m.text());
+    const interrompida = /download failed .*status=2152398850/.test(m.text()); // o Firefox reclama da fonte que ele mesmo parou de baixar ao recarregar a página
+    if ((m.type() === 'error' && !daApi && !interrompida) || /content.security.policy/i.test(m.text())) erros.push(m.text());
   });
 }
 
