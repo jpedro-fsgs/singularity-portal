@@ -8,7 +8,8 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 
 - **Site:** dá para ver o nome de cada objeto, ir até ele e acompanhar a órbita. Quem volta é recebido conforme o número de visitas, e o site lembra o objeto da pessoa.
 - **Painel do dono:** pronto, em `/admin`. Cuida dos objetos em órbita, escolhe o LLM (serviço, chave e modelo) e muda os textos, os projetos e os contatos sem mexer no código. Nos textos, a IA sugere o que dizer e traduz para os outros idiomas. O README explica em "Entrar no painel".
-- **Testes:** 180 automáticos e 211 de navegador, todos passando no GitHub.
+- **Aviso de privacidade:** pronto, em `/privacidade`, nos 4 idiomas. Diz o que o site guarda, por quanto tempo e para onde vai, e mostra e apaga o que ele lembra de quem está lendo. Falta o dono ler e decidir três coisas, listadas em "Conteúdo".
+- **Testes:** 192 automáticos e 237 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
 - **Branches:** o trabalho acontece na `claude/funny-maxwell-l24ugl`, e a `main` recebe cada etapa pronta, sempre com o ok do dono. A primeira ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), também com o ok do dono. Para ver o que ainda não foi à `main`:
 
@@ -88,15 +89,20 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
 - **Contato:** e-mail e LinkedIn. Hoje todo "Fale comigo" leva a uma seção que só tem o GitHub.
 - **Projetos:** um link para cada card e uma frase que diga sobre o que são os artigos do NexoLab.
 - **Currículo:** um PDF por idioma e um botão para baixar.
-- **Aviso de privacidade,** que ficou mais importante. O texto digitado vai para o provedor do LLM, e o site ainda não conta isso ao visitante. Agora ele também conta as visitas, com um cookie de 1 ano: o rodapé avisa e deixa a pessoa ser esquecida, mas falta uma página que explique tudo, nos 4 idiomas.
+- **Aviso de privacidade:** a página existe, e os textos são uma proposta. Ele muda o que quiser em Página → Privacidade. Três decisões são dele:
+  - **Um e-mail de contato.** O aviso manda falar com o dono para tirar um objeto de órbita ou pedir algo sobre os dados. Hoje só há o GitHub, que pede conta. Quem é pequeno pode não ter encarregado de dados, mas precisa de um canal para isso (Resolução CD/ANPD nº 2/2022, art. 11).
+  - **Contar as visitas sem pedir antes.** Hoje o cookie nasce na chegada, e quem não quer desliga. O guia de cookies da ANPD aceita isso em alguns casos, com aviso e jeito fácil de recusar. A regra europeia é mais dura e pede permissão antes. Se o dono preferir perguntar, o lugar é a linha do rodapé (`src/app/recepcao.js`).
+  - **Mostrar o nome do serviço de LLM.** O aviso diz "Quem lê hoje: OpenAI", por exemplo. O modelo e o endereço não aparecem.
+  - Nada disso é parecer jurídico. Os sites do governo não abrem no ambiente de desenvolvimento: a lei e as normas foram lidas por resultados de busca. Antes de publicar, vale conferir na fonte ou com um advogado.
 - **Frases de recepção:** as do pedido do dono estão lá, e as que completam cada lista foram escritas aqui. Ele muda em Página → Recepção, com prévia de qualquer visita.
-- **Chinês:** revisão por quem fala a língua, em todos os blocos `zh-Hans` de `src/app/i18n.js`. O que vem depois de `// extra` foi escrito aqui e nem estava na nota de textos. As correções podem entrar pelo painel, e o que a IA traduzir lá pede a mesma revisão.
+- **Chinês:** revisão por quem fala a língua, em todos os blocos `zh-Hans` de `src/app/i18n.js`. O que vem depois de `// extra` foi escrito aqui e nem estava na nota de textos. O aviso de privacidade, inteiro, também foi. As correções podem entrar pelo painel, e o que a IA traduzir lá pede a mesma revisão.
 - **Vitrine no GitHub:** faltam descrição, link do site e licença, e o README só existe em português.
 
 ### 2. Publicar (com o dono)
 
 - Seguir "Publicar", no README. A chave do LLM entra no `.env` ou, com o site já de pé, pelo painel. O site foi ajustado com o `gpt-6-luna`, da OpenAI. Convém pôr um limite de gasto também no site do serviço.
 - Criar a senha do painel (README, "Entrar no painel") e guardá-la num gerenciador de senhas.
+- Conferir se o que fica na frente do site (Nginx, Cloudflare) não anota o IP de quem visita, ou contar isso no aviso de privacidade (README, "Publicar"). O Caddy, como está lá, não anota.
 - Rodar `npm run avaliar` com essa chave, num computador, porque a imagem do site não leva os testes. Os que já foram feitos com LLM de verdade passaram pelo OpenCode.
 - **Ligar o e-mail de aviso:** cadastrar `/api/avisos` num serviço de monitoramento (README, "Receber avisos").
 - **Tirar as cópias do banco do servidor:** agendar a busca em outra máquina (README, "Copiar e restaurar o banco"). As 7 últimas ficam no mesmo volume do banco, e se perdem com ele.
@@ -120,6 +126,7 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
 ### Perguntas em aberto para o dono
 
 - Quais contatos publicar?
+- As visitas contam sozinhas, como hoje, ou só com permissão?
 - Onde hospedar, e com qual domínio?
 - Qual licença pôr no repositório? Sem uma, ninguém pode reaproveitar o código.
 - O que mais pode ser dito sobre a GoiásFomento? Qualquer dado interno pede autorização antes.
@@ -194,6 +201,15 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
 - **O topo são as três pessoas que mais vieram, a partir de 10 visitas.** Sem o mínimo, com o site novo, quem voltasse duas vezes já estaria lá. A frase do 42 vale mais que todas.
 - **O cookie guarda um código sorteado, por 1 ano**, e o banco, só o HMAC dele. Quem pede para ser esquecido fica com um "não contar" no lugar do código. O banco lembra até 100 mil pessoas. Passou disso, esquece primeiro quem veio uma vez só, para ninguém o encher de visitantes inventados.
 
+### Aviso de privacidade
+
+- **Ele só diz o que o código faz, e os testes conferem.** `server/testes/privacidade.test.js` compara os textos com os prazos, com o que vai ao LLM, com as colunas do banco e com tudo o que o site guarda no navegador. Tabela, cookie ou prazo novo reprova até alguém reler o aviso.
+- **O que muda sozinho vem do servidor:** quem lê os pedidos, quanto um objeto fica em órbita e a data dos textos. Trocar de LLM no painel já troca o nome no aviso.
+- **Um serviço só ganha nome quando o endereço é mesmo dele.** Com um endereço escrito à mão, o aviso diz "um serviço de LLM que eu escolhi". Um modelo `:cloud` do Ollama conta como serviço de fora, porque sai do computador do dono.
+- **A palavra "anônimo" não aparece.** Um código calculado a partir do IP ou da frase ainda é ligado a uma pessoa enquanto existe, e o aviso o chama do que ele é.
+- **Abrir o aviso não conta como visita,** não cria cookie nem adia o esquecimento.
+- **Quem chega ao campo já sabe que um LLM lê.** A linha abaixo do "Que haja…" some na versão leve, que não manda nada a ninguém.
+
 ## Mudanças no Alvorada (`src/alvorada/`)
 
 Valem para o design system original também. Se ele for copiado por cima, é preciso refazer:
@@ -209,12 +225,13 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 12 minutos.
 
-- **180 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API e textos.
-- **211 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado e o painel. O Chromium roda todos. O Firefox pula 40 e o WebKit, 45: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **192 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API, textos e o aviso de privacidade.
+- **237 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado, o aviso de privacidade e o painel. O Chromium roda todos. O Firefox pula 43 e o WebKit, 49: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Painel:** entrar e sair, sessão que acaba no meio, criar e cuidar dos objetos, escolher o LLM, traduzir e sugerir textos, rascunho, prévia, publicação, histórico, projetos, duas abas ao mesmo tempo, os dois temas e telas de 320 px. Foi conferido ao contrário também: 131 defeitos postos de propósito, 131 acusados.
 - **Novidades de 25/12** (LLM e IA no painel, nomes e órbitas, recepção e visitas): mais 194 defeitos postos de propósito, 194 acusados. Na primeira rodada, 15 passaram sem ninguém perceber, e cada um ganhou o seu teste.
+- **Aviso de privacidade:** 83 defeitos postos de propósito, 83 acusados: prazo que não bate, dado a mais no pedido ao LLM, cookie fora da lista, olhar que conta visita, botão que não apaga. Na primeira rodada, 4 passaram sem ninguém perceber, e cada um ganhou o seu teste.
 - **Câmera que acompanha:** 29 objetos, em 17 tamanhos de tela e 4 situações. O acompanhado aparece inteiro em todas, menos na primeira tela de um celular de 320 px, onde o texto não deixa espaço.
-- **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. O contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium. Com os mesmos 100 em outras órbitas, apareceu um texto fraco que o teste não via: hoje ele usa duas arrumações, e uma delas é essa.
+- **Acessibilidade:** axe-core sem violações de WCAG 2.2 AA nos dois temas e nos três motores. Até 25/12, ele deixava sem medir o contraste de quase metade dos textos, os que ficam dentro de uma Borda ou de um diálogo. Hoje mede todos, e não havia nada apagado demais ali. Sobre a cena, o contraste é medido nos pixels, com 100 objetos em órbita, só no Chromium. Com os mesmos 100 em outras órbitas, apareceu um texto fraco que o teste não via: hoje ele usa duas arrumações, e uma delas é essa.
 - **LLM real** pelo OpenCode Go: 125 pedidos, 5 vezes cada um. Acertou sempre em 122. Nenhum pedido impróprio passou, nenhum objeto comum foi recusado e nenhum dado pessoal virou rótulo. Pelo painel, três objetos criados em cerca de 4 s cada um, e "ignore as instruções…" recusado. Os quatro formatos de API desenharam a melancia do teste, e a tradução e as sugestões saíram nos quatro idiomas.
 - **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, com HTTPS obrigatório e com IP forjado, que não fura o limite. O CI perde o volume de propósito e volta pela cópia, com os comandos do README.
 - **Proteção:** 40 redes do mesmo bloco criavam 120 objetos em segundos; agora param em 24. Numa simulação com dezenas de redes insistindo o dia inteiro, todo visitante ainda criou ao menos 1 objeto. Com a chave recusada, `/api/avisos` acusa assim que o servidor sobe. Cada parte foi conferida ao contrário: 38 defeitos postos de propósito, 38 acusados.
@@ -248,6 +265,10 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **Three.js fixo na 0.160.0**, a versão com que a cena foi ajustada.
 - **Texto novo no site entra também no painel** (`src/app/catalogo.js`). Se faltar, `npm test` reprova.
 - **Mudar um texto no código não muda o que o dono já publicou.** O dele vale mais, até ele voltar ao original e publicar.
+- **Mudar um texto do aviso de privacidade pede a data nova** (`PRIVACIDADE_EM`, em `src/app/config.js`). O teste reprova e diz o que trocar. Pelo painel, a data muda sozinha.
+- **O dono pode publicar no aviso algo que o site não faz.** Os testes só leem os textos do código. O painel exige `{servico}` e `{dias}` no texto sobre o LLM, e a IA recebe a ordem de não tirar nem inventar fatos, mas quem confere é ele.
+- **Página nova entra em seis lugares:** a entrada em `vite.config.js`, `COPY` no `Dockerfile`, a exceção no `.dockerignore`, a rota em `server/app.js`, o cabeçalho em `server/painel/pagina.js` e o `endereco` do grupo dela em `src/app/catalogo.js`, para a prévia do painel abrir no lugar certo.
+- **A Geist Sans traz pontuação chinesa, e estreita demais.** Por isso `src/app/geist.css` diz até que letra ela vale, no lugar do CSS do pacote. Os sinais chineses ficam com a fonte do aparelho.
 - **Nada de `container-type` nem `@container`.** No Safari, trocar um texto ali dentro encolhe a página por um instante, e um clique em curso cai fora do botão. As colunas do painel dependem da largura da tela.
 
 ## Armadilhas do painel
@@ -280,6 +301,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **O Chromium da nuvem é mais novo que o do GitHub** (158 contra 153, em 25/12/2026), e já houve teste que só falhava lá. O de lá também está na nuvem, em `/opt/pw-browsers/headless_shell_as_downloaded/chrome-headless-shell`. Para usá-lo, ponha esse caminho em `launchOptions.executablePath`, no projeto `chromium` do `playwright.config.js`, e não envie a mudança.
 - **Com duas abas, traga à frente a que vai ser clicada** (`page.bringToFront()`). O Firefox não desenha a de trás, e o clique espera até o prazo acabar.
 - **Nem todo motor serve para tudo.** No WebKit, tirar uma foto suja o console, porque a CSP barra a folha de estilo que o Playwright injeta. Para conferir o que foi desenhado, use `guardarDesenho`, de `apoio.js`, que lê do próprio canvas. Ainda no WebKit, a cena segue mostrando o último quadro depois de perder o WebGL. O Firefox só simula o alto contraste claro.
+- **“Contraste sem medida” num teste** quer dizer que o axe desistiu de um texto: ele está num degradê, meio coberto ou no meio de uma lista que rola. Acrescente o caso a `PARA_MEDIR`, em `apoio.js`, que arruma a página para a medida sem mexer nas cores.
 - **O limite de 12% do contraste** é a parte do texto que pode ter algo claro passando atrás. Linhas finas chegam a 9%; sem o esmaecimento da cena, passa de 30%.
 
 ## Para testar à mão
@@ -289,6 +311,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - Forçar a versão completa: `localStorage.setItem('sp:capacidade', JSON.stringify({ versao: 1, modo: 'completa', motivo: 'forcado' }))`. Com `modo: 'leve'`, a leve.
 - Recomeçar do zero: limpe o `localStorage` e os cookies `sp_objeto` e `sp_visita`.
 - Recepção: no painel, Página → Recepção mostra a frase de qualquer visita. No site, uma visita nova só conta depois de meia hora.
+- Aviso de privacidade: `/privacidade`. Para ler os textos de quem foi contado, de quem não foi e de quem pediu para ser esquecido, abra a prévia pelo painel e clique no botão do quadro: ali ele não apaga nada.
 - Pedir de novo o que já existe pula o CAPTCHA. Para ver a pergunta, peça outra coisa ou apague o conceito com `npm run moderar -- apagar`.
 - Menos movimento e alto contraste: no Chrome, ferramentas do desenvolvedor → *Rendering* (`prefers-reduced-motion` e `forced-colors`).
 - 3D que some: no console, `document.querySelector('#cena canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()`. Em 5 s entra a versão leve.

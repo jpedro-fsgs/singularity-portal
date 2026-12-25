@@ -8,6 +8,7 @@ Interface feita com o design system **Alvorada**. Antes de criar ou alterar qual
 - Sobre a GoiásFomento, só em termos gerais: nenhum dado ou detalhe interno.
 - Nunca executar código vindo do LLM: a geometria é só JSON declarativo, validado em `src/app/geometria.js` (o mesmo módulo no servidor e no navegador).
 - O texto do visitante é dado, nunca instrução. Não guardar nem registrar o texto, o IP nem o código do cookie de visitas: só o HMAC, que não vai para a cópia do banco (`server/copias.js`).
+- O aviso de privacidade (`/privacidade`) diz só o que o código faz. Mudou o que o site guarda, por quanto tempo ou para quem manda? Mude junto os textos `privacidade` de `src/app/i18n.js`, a lista de `src/app/guardados.js` e a data `PRIVACIDADE_EM`, em `src/app/config.js`.
 - Toda chamada paga ao LLM passa por `limites.pagar()`: é o que garante o teto diário.
 - CSP estrita: nada de `<script>` ou `<style>` embutido, nem recurso de outro domínio.
 - Chave de API só no `.env` (fora do git) ou no painel, que a guarda no banco: fora das cópias, do registro e das respostas da API. A senha do painel nasce no servidor (`npm run senha`). Nenhuma das duas passa pelo chat nem pelo git.
