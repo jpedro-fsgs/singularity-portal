@@ -2,6 +2,7 @@
 // Sem mouse dá no mesmo: os botões do alto da tela vão de um objeto a outro e dizem o nome de cada um.
 const FOLGA = 8, FOLGA_DO_DEDO = 16; // px em volta do objeto em que ainda vale: o dedo é maior que a seta
 const ESCAPA = 80;   // px que o objeto pode se afastar do mouse parado sem perder o nome: ele não para de andar
+const LEITURA = 3000; // ms em que o nome fica, por mais longe que ele vá: com a câmera acompanhando um, os outros cruzam a tela depressa
 const SAIDA = 24;    // px que o mouse se afasta do objeto até perder o nome: cobre o vão entre os dois
 const TREMOR = 10;   // px que a mão mexe sem querer. Entre apertar e soltar, mais que isto não é clique
 const MARGEM = 8;    // px entre a mira, o nome e a beira da tela
@@ -12,7 +13,7 @@ export function criarAcompanhar({ cena, t, idioma }) {
   const pegar = (id) => document.getElementById(id);
   const area = pegar('conteudo'), controles = pegar('orbita'), ver = pegar('orbita-ver'), painel = pegar('orbita-painel'), proximo = pegar('orbita-proximo');
   const mira = pegar('mira'), moldura = pegar('mira-moldura'), etiqueta = pegar('mira-etiqueta'), dica = pegar('mira-dica');
-  let apontado = null, mouse = null, contato = null, aperto = null; // contato: onde o mouse esteve por último em cima do apontado, ou do nome dele
+  let apontado = null, mouse = null, contato = null, aperto = null; // contato: onde e quando o mouse esteve por último em cima do apontado, ou do nome dele
 
   const nomeDe = ({ id, rotulos, daSessao }) => `${rotulos ? rotulos[idioma] : t.orbita.solidos[id]}${daSessao ? ` · ${t.seuObjeto}` : ''}`;
   const corpo = (id) => cena().corpos().find((c) => c.id === id);
@@ -34,7 +35,7 @@ export function criarAcompanhar({ cena, t, idioma }) {
   function seguir() {
     if (!apontado) return;
     const lugar = cena().lugarDe(apontado);
-    if (!lugar || (distancia(lugar, mouse) > lugar.raio + ESCAPA && !noNome(mouse))) { apontar(null); return; }
+    if (!lugar || (distancia(lugar, mouse) > lugar.raio + ESCAPA && performance.now() > contato.quando + LEITURA && !noNome(mouse))) { apontar(null); return; }
     const [x, y, longe] = [lugar.x, lugar.y, lugar.raio + MARGEM].map(Math.round), { offsetWidth: largura, offsetHeight: altura } = etiqueta; // px inteiros: a mira é de linhas finas
     const sobra = innerWidth / 2 - largura / 2 - MARGEM; // o nome não sai da tela, mesmo com o objeto na beira
     const lado = Math.min(Math.max(x - innerWidth / 2, -sobra), sobra) + innerWidth / 2 - x;
@@ -63,7 +64,7 @@ export function criarAcompanhar({ cena, t, idioma }) {
     if (!daCena(ev)) { apontar(null); return; } // se o nome cobria um link, ele aparece
     const id = apontado && noNome(mouse) ? apontado : cena().achar(mouse.x, mouse.y, FOLGA);
     if (apontado && id !== apontado && segura(id)) return;
-    contato = mouse;
+    contato = { ...mouse, quando: performance.now() };
     apontar(id);
   });
   area.addEventListener('pointerleave', () => apontar(null));

@@ -107,13 +107,13 @@ test.describe('com menos movimento pedido ao aparelho', () => {
 test('o nome acompanha o objeto que anda, e some quando ele se afasta do mouse parado', async ({ page }) => {
   await comVizinhos(page);
   await chegar(page);
-  await apontarPara(page, 'melancia');
-  const lugar = () => page.locator('#mira-moldura').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y]; });
-  const antes = await lugar();
-  await page.locator('#movimento').evaluate((b) => b.click()); // sem tirar o mouse do lugar
-  await expect.poll(async () => { const [x, y] = await lugar(); return Math.hypot(x - antes[0], y - antes[1]); }).toBeGreaterThan(8);
+  const { x, y } = await apontarPara(page, 'melancia'), lado = await ladoDaMira(page);
+  expect(await deixarFugir(page, { x, y }, 30)).toBe(true);
   await expect(nome(page)).toHaveText('melancia');
-  await expect(mira(page)).toBeHidden({ timeout: 60_000 });
+  expect(await deixarFugir(page, { x, y }, Infinity)).toBe(false);
+  const agora = await procurar(page, 'melancia');
+  expect(agora, 'só o nome some: ela continua à vista').not.toBeNull();
+  expect(Math.hypot(agora.x - x, agora.y - y) - lado / 2, 'e não foi longe').toBeLessThan(100);
 });
 
 test('o objeto anda e a mão treme: quem leu o nome e clica vai até ele', async ({ page }) => {
@@ -143,6 +143,15 @@ test('o nome espera o mouse que vai até ele, e cai quando o mouse sai para o ou
   await page.mouse.move(x, y);
   await page.mouse.move(x - lado / 2 - 30, y, { steps: 20 });
   await expect(mira(page)).toBeHidden();
+});
+
+test('com a câmera acompanhando um, os outros passam depressa, e mesmo assim dá tempo de ler o nome', async ({ page }) => {
+  await cadaQuadroLeva(page, 16); // senão, numa máquina lenta os 3 s acabariam antes de ele chegar longe
+  await comVizinhos(page);
+  await chegar(page);
+  await botao(page, 'ver').click();
+  await expect(acompanhado(page)).toHaveText(chamado('relógio'));
+  expect(await deixarFugir(page, await apontarPara(page, 'cubo'), 90), 'o nome ainda está na tela').toBe(true); // chega lá em menos de 2 s
 });
 
 test('o vizinho que passa debaixo do mouse não rouba o clique', async ({ page }) => {
@@ -350,13 +359,7 @@ test.describe('com a cena andando', () => {
 
   test('numa máquina lenta, que mostra só os 40 mais novos, o acompanhado continua lá', async ({ page }) => {
     await page.setViewportSize({ width: 640, height: 360 });
-    await page.addInitScript(() => { // o site acha que cada quadro leva 30 ms, e o teste não demora mais por isso
-      const pedir = window.requestAnimationFrame;
-      let agora = 0;
-      performance.now = () => agora;
-      window.requestAnimationFrame = (f) => pedir(() => f(agora));
-      pedir(function quadro() { agora += 30; pedir(quadro); });
-    });
+    await cadaQuadroLeva(page, 30);
     await comVizinhos(page, Array.from({ length: 45 }, (_, i) => ({ ...VIZINHOS[0], id: `corpo${i}`, rotulos: { ...VIZINHOS[0].rotulos, pt: `objeto ${i}` }, criadoEm: i })));
     await chegar(page);
     await botao(page, 'ver').click();
@@ -460,15 +463,25 @@ test('quem volta com o Tab não para debaixo dos controles', async ({ page, brow
   }
 });
 
-/** Com o mouse parado em cima do objeto, deixa a cena andar até ele ficar `px` fora do alcance, e a para de novo. */
+/** O site acha que cada quadro leva esse tempo, em ms, seja a máquina rápida ou lenta. Antes de abrir a página. */
+const cadaQuadroLeva = (page, ms) => page.addInitScript((ms) => {
+  const pedir = window.requestAnimationFrame;
+  let agora = 0;
+  performance.now = () => agora;
+  window.requestAnimationFrame = (f) => pedir(() => f(agora));
+  pedir(function quadro() { agora += ms; pedir(quadro); });
+}, ms);
+
+/** Com o mouse parado em cima do objeto, deixa a cena andar até ele ficar `px` fora do alcance, e a para de novo. O nome ainda está na tela? */
 const deixarFugir = (page, { x, y }, px) => page.evaluate(({ x, y, px }) => new Promise((pronto) => {
-  const movimento = document.querySelector('#movimento'), moldura = document.querySelector('#mira-moldura');
+  const movimento = document.querySelector('#movimento'), mira = document.querySelector('#mira'), moldura = document.querySelector('#mira-moldura');
+  document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true })); // o mouse parou agora
   movimento.click(); // sem tirar o mouse do lugar
   requestAnimationFrame(function quadro() {
     const r = moldura.getBoundingClientRect();
-    if (Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) < r.width / 2 + px) return requestAnimationFrame(quadro);
+    if (!mira.hidden && Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) < r.width / 2 + px) return requestAnimationFrame(quadro);
     movimento.click();
-    pronto();
+    pronto(!mira.hidden);
   });
 }), { x, y, px });
 
