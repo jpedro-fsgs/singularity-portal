@@ -5,7 +5,7 @@ import { RASCUNHO } from '../app/conteudo.js';
 import { IDIOMAS, textos } from '../app/i18n.js';
 import { pedir } from './api.js';
 import { criarAssistente } from './assistente.js';
-import { FORMATOS, nomearLugar } from './fichas.js';
+import { FORMATOS, nomearLugar, quebraLinha } from './fichas.js';
 import { criarPartes } from './partes.js';
 import { agrupar, anunciar, cabecalho, campoDeTexto, carregando, discreto, mudancasNoTexto, naoCarregou, NOMES, ocupar, principal, quando, secundario, subtitulo } from './pecas.js';
 import { criarProjetos } from './projetos.js';
@@ -40,7 +40,7 @@ export function telaPagina(rota) {
 
   // ── um campo, nos 4 idiomas quando se traduz ──
   function criarCampo(campo) {
-    const { ler, escrever } = FORMATOS[campo.tipo] ?? FORMATOS.texto, longo = campo.itens || (campo.tipo === 'texto' && campo.max > 30);
+    const { ler, escrever } = FORMATOS[campo.tipo] ?? FORMATOS.texto, longo = quebraLinha(campo);
     const texto = TEXTOS.has(campo.id) ? textoDaPagina(rascunho, campo) : null; // e-mail e link, a IA não escreve
     const ajuda = texto && assistente.ajudar({ id: campo.id, achar: () => texto, focar: (idioma) => vivos.get(campo.traduz ? `${campo.id}.${idioma}` : campo.id).focar() });
     if (ajuda) vivos.set(`ajuda de ${campo.id}`, ajuda);

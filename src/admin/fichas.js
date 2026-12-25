@@ -13,6 +13,8 @@ export const FORMATOS = {
   frases: { escrever: (v) => [v].flat().join('\n'), ler: (t) => t.split('\n') },
   resumo: { escrever: (v) => (typeof v === 'string' ? v || 'vazio' : 'outra lista') },
 };
+/** O que é para ler quebra linha, na letra comum. O que é curto ou técnico cabe numa linha só, na letra de código. */
+export const quebraLinha = ({ tipo, itens, max }) => !!itens || (tipo === 'texto' && max > 30);
 export const OUTROS = { link: 'Link', slug: 'Pasta' };
 
 /** "2.titulo.en" → "Hermes: Título (inglês)" */
@@ -72,7 +74,7 @@ export function criarFichas(chave, { fixas = new Map(), novo, aoSair = () => {},
       } };
     });
     const grupos = daIA.map(({ campo: { nome, tipo, rotulo, ajuda: dica, max, itens }, estado, ajuda }) => agrupar({ id: `${id}-${nome}`, rotulo, ajuda: dica, aoLado: [estado, ajuda.sugerir] }, ajuda.painel,
-      el('div', { class: 'idiomas idiomas--longos' }, ...IDIOMAS.map((idioma) => ligar(`${nome}.${idioma}`, { rotulo: NOMES[idioma], lang: textos(idioma).htmlLang, max: itens ? 0 : max, longo: tipo !== 'etiquetas' && max > 100 },
+      el('div', { class: 'idiomas idiomas--longos' }, ...IDIOMAS.map((idioma) => ligar(`${nome}.${idioma}`, { rotulo: NOMES[idioma], lang: textos(idioma).htmlLang, max: itens ? 0 : max, longo: quebraLinha({ tipo, itens, max }) },
         () => FORMATOS[tipo].escrever(item[nome][idioma]), (t) => { item[nome][idioma] = FORMATOS[tipo].ler(t); })))));
     const visivel = el('input', { type: 'checkbox', checked: item.visivel, onchange() { item.visivel = visivel.checked; gravar(); } });
 
