@@ -16,7 +16,7 @@ function sorteio(id) {
 
 const MAX_OBJETOS = 100;
 const TAMANHO = 0.4;          // raio dos objetos dos visitantes
-const ATRAS_DO_TEXTO = 0.07;  // opacidade do que passa atrás do texto; é pouco porque, com cem objetos, vários se somam no mesmo lugar
+const ATRAS_DO_TEXTO = 0.05;  // opacidade do que passa atrás do texto; é pouco porque, com cem objetos, vários se somam no mesmo lugar
 const LUZ_ATRAS_DO_TEXTO = 0.25; // o quanto fica da luz da singularidade com o texto bem em cima dela
 const ALCANCE_DA_LUZ = 2;     // até onde, em volta da singularidade, a luz tira contraste do texto
 const GIRO = 0.35;            // rad/s dos objetos dos visitantes

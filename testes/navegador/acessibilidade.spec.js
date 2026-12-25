@@ -155,24 +155,25 @@ test.describe('alto contraste', () => {
 });
 
 // ── contraste sobre a cena: o axe não enxerga o que está atrás do texto ──
-const universoCheio = async () => {
+const universoCheio = async (serie) => {
   const llm = criarSimulado(), nomes = ['watermelon', 'car', 'house', 'tree', 'rocket', 'cup', 'chair', 'light', 'guitar', 'book', 'star', 'planet', 'heart', 'relogio', 'dragao', 'saudade'];
   const geometrias = await Promise.all(nomes.map(async (n) => geometriaDoLlm((await llm.gerar(n)).json)));
   // os ids são fixos porque decidem a órbita: a mesma cena em toda rodada
-  return Array.from({ length: 100 }, (_, i) => ({ id: `teste${i}x${(i * 7919).toString(36)}`, conceito: 'x', rotulos: { pt: 'x' }, geometria: geometrias[i % nomes.length], criadoEm: i }));
+  return Array.from({ length: 100 }, (_, i) => ({ id: `${serie}${i}x${(i * 7919).toString(36)}`, conceito: 'x', rotulos: { pt: 'x' }, geometria: geometrias[i % nomes.length], criadoEm: i }));
 };
 
 // onde a rolagem para: o alvo no meio da tela ou, com um número, o alto dele a essa parte da altura.
 // O título dos projetos para três vezes na chegada à nave, com o vidro ainda fechando: embaixo, no meio e na altura da luz da versão leve
 const PARADAS = [['#sistema', 0], ['#que-haja', 0], ['#propaganda'], ['#projetos-titulo', 0.72], ['#projetos-titulo', 0.5], ['#projetos-titulo', 0.35], ['#projetos'], ['#sobre'], ['#stack'], ['#contato'], ['#visitas']];
 
-for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 1280, 720], ['noite', 390, 844], ['dia', 390, 844], ['noite', 844, 390], ['dia', 844, 390], ['noite', 320, 568], ['dia', 320, 568]]) {
+// a série escolhe outras órbitas: na 'r1teste', há objetos bem atrás do ":~$" miúdo do stack e do contato
+for (const [tema, width, height, serie = 'teste'] of [['noite', 1280, 720], ['dia', 1280, 720], ['noite', 390, 844], ['dia', 390, 844, 'r1teste'], ['noite', 844, 390], ['dia', 844, 390], ['noite', 320, 568], ['dia', 320, 568]]) {
   for (const versao of ['completa', 'parada', 'leve']) { // parada: para quem pediu menos movimento, a câmera não segue a rolagem
     test.describe(`contraste, tema ${tema} em ${width}×${height}, versão ${versao}`, () => {
       test.skip(({ browserName }) => browserName !== 'chromium', 'mede pixels: um motor basta');
       test.use({ tema, modo: versao === 'leve' ? 'leve' : 'completa', reducedMotion: versao === 'parada' ? 'reduce' : 'no-preference', viewport: { width, height } });
       test('todo texto passa do mínimo com 100 objetos atrás', async ({ page, context, servidor }) => {
-        const universo = await universoCheio();
+        const universo = await universoCheio(serie);
         const { objeto } = await servidor.criar('uma melancia'); // não está entre os 100: a 1ª tela tem a frase mais comprida e o botão que o traz de volta
         await context.addCookies([quemJaVeio(servidor, 42, { conceito: objeto.conceito })]);
         servidor.painel.orbitas.agir(objeto.conceito, 'tirar');
