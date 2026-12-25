@@ -80,12 +80,30 @@ async function preparar(context, guardado, erros) {
 }
 
 const REGRAS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+/**
+ * O axe desiste de medir o contraste do texto que esteja num degradê (as linhas da Borda são), num diálogo por cima da página ou meio coberto, pelo que
+ * fica preso no pé da tela ou pela beira de uma lista que rola. Nada disso muda as cores. Para medir, as linhas somem, tudo se estica e o diálogo fica só.
+ */
+const PARA_MEDIR = `
+  .alv-borda { background-image: none !important; }
+  .barra, .publicacao { position: static !important; flex-wrap: wrap; height: auto !important; }
+  .detalhe, .partes, .modelos__lista { max-height: none !important; }
+  body:has(dialog:modal) { visibility: hidden !important; }
+  dialog:modal { visibility: visible !important; }`;
+const comEstilo = (page, css) => page.evaluate((css) => { const folha = new CSSStyleSheet(); folha.replaceSync(css); document.adoptedStyleSheets = [folha]; }, css);
+
 /** As regras automáticas de acessibilidade (axe). `onde` aparece na mensagem de erro. */
 export async function semViolacoes(page, onde) {
   // "region" é boa prática, não WCAG: a cena é o fundo da página e fica fora do <main>
-  const { violations } = await new AxeBuilder({ page }).withTags(REGRAS).disableRules(['region']).analyze();
-  const resumo = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-  expect(resumo, onde).toEqual([]);
+  const tudo = await new AxeBuilder({ page }).withTags(REGRAS).disableRules(['region', 'color-contrast']).analyze();
+  await comEstilo(page, PARA_MEDIR);
+  const cores = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+  await comEstilo(page, '');
+  const semMedida = cores.incomplete.flatMap(({ nodes }) => nodes).filter(({ any: [{ data }] }) => data.messageKey !== 'nonBmp'); // seta, ele nunca mede
+  expect([
+    ...[...tudo.violations, ...cores.violations].map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+    ...semMedida.map(({ target, any: [{ data }] }) => `contraste sem medida (${data.messageKey}): ${target.join(' ')}`),
+  ], onde).toEqual([]);
 }
 
 /**
