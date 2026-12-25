@@ -58,6 +58,18 @@ const T = {
     carregando: 'Carregando…',
     sem3d: 'O 3D não abriu desta vez. Recarregue a página para tentar de novo.',
     emOrbita: 'em órbita',
+    trazerDeVolta: 'trazer de volta',
+    recepcao: { // {n}: quantas visitas. {objeto}: o que a pessoa criou
+      primeira: ['Primeira vez aqui? Bem-vindo.', 'Último acesso: nunca. Bem-vindo à singularidade.', 'Primeira aproximação. A gravidade faz o resto.'],
+      volta: ['De volta mais uma vez?', 'A gravidade funcionou: você voltou.', 'O que você criou continua em órbita: {objeto}.', 'Visita número {n}. Sim, estou contando.'],
+      muitas: ['{n} visitas. Isso já é uma órbita.', 'Você de novo. Já dá para calcular o seu período orbital.', 'Em órbita: {objeto} e você.', 'Visita {n}. O horizonte de eventos ficou para trás faz tempo.'],
+      quarentaEDois: ['42. A resposta para a vida, o universo e tudo mais, e o número de vezes que você visitou a singularidade.'],
+      topo: ['Se tornará Um com a singularidade.', 'Só a singularidade passa mais tempo aqui do que você.'],
+    },
+    visitas: {
+      conta: 'Este site conta suas visitas e lembra o que você criou, com um cookie que não diz quem você é.', esquecer: 'esquecer minhas visitas',
+      naoConta: 'Este site não conta suas visitas, como você pediu.', contar: 'voltar a contar',
+    },
     orbita: {
       rotulo: 'Objetos em órbita', ver: 'ver o que está em órbita', dica: 'clique para acompanhar', acompanhando: 'acompanhando', anterior: 'anterior', proximo: 'próximo', soltar: 'soltar',
       solidos: { icosaedro: 'icosaedro', octaedro: 'octaedro', tetraedro: 'tetraedro', dodecaedro: 'dodecaedro', cubo: 'cubo' },
@@ -118,6 +130,18 @@ const T = {
     carregando: 'Loading…',
     sem3d: 'The 3D didn\'t open this time. Reload the page to try again.',
     emOrbita: 'in orbit',
+    trazerDeVolta: 'bring back',
+    recepcao: { // {n}: quantas visitas. {objeto}: o que a pessoa criou
+      primeira: ['First time here? Welcome.', 'Last login: never. Welcome to the singularity.', 'First approach. Gravity does the rest.'],
+      volta: ['Back once again?', 'Gravity worked: you came back.', 'What you created is still in orbit: {objeto}.', 'Visit number {n}. Yes, I\'m counting.'],
+      muitas: ['{n} visits. That\'s an orbit by now.', 'You again. I can work out your orbital period by now.', 'In orbit: {objeto} and you.', 'Visit {n}. You crossed the event horizon a while ago.'],
+      quarentaEDois: ['42. The answer to life, the universe and everything, and the number of times you\'ve visited the singularity.'],
+      topo: ['You will become One with the singularity.', 'Only the singularity spends more time here than you do.'],
+    },
+    visitas: {
+      conta: 'This site counts your visits and remembers what you created, with a cookie that doesn\'t say who you are.', esquecer: 'forget my visits',
+      naoConta: 'This site doesn\'t count your visits, as you asked.', contar: 'count me again',
+    },
     orbita: {
       rotulo: 'Objects in orbit', ver: 'see what\'s in orbit', dica: 'click to follow', acompanhando: 'following', anterior: 'previous', proximo: 'next', soltar: 'let go',
       solidos: { icosaedro: 'icosahedron', octaedro: 'octahedron', tetraedro: 'tetrahedron', dodecaedro: 'dodecahedron', cubo: 'cube' },
@@ -178,6 +202,18 @@ const T = {
     carregando: 'Cargando…',
     sem3d: 'El 3D no se abrió esta vez. Recarga la página para intentarlo de nuevo.',
     emOrbita: 'en órbita',
+    trazerDeVolta: 'traer de vuelta',
+    recepcao: { // {n}: quantas visitas. {objeto}: o que a pessoa criou
+      primeira: ['¿Primera vez aquí? Te doy la bienvenida.', 'Último acceso: nunca. Te doy la bienvenida a la singularidad.', 'Primera aproximación. La gravedad hace el resto.'],
+      volta: ['¿De vuelta otra vez?', 'La gravedad funcionó: volviste.', 'Lo que creaste sigue en órbita: {objeto}.', 'Visita número {n}. Sí, las estoy contando.'],
+      muitas: ['{n} visitas. Eso ya es una órbita.', 'Tú otra vez. Ya puedo calcular tu período orbital.', 'En órbita: {objeto} y tú.', 'Visita {n}. Hace rato que cruzaste el horizonte de eventos.'],
+      quarentaEDois: ['42. La respuesta a la vida, el universo y todo lo demás, y el número de veces que has visitado la singularidad.'],
+      topo: ['Serás Uno con la singularidad.', 'Solo la singularidad pasa más tiempo aquí que tú.'],
+    },
+    visitas: {
+      conta: 'Este sitio cuenta tus visitas y recuerda lo que creaste, con una cookie que no dice quién eres.', esquecer: 'olvidar mis visitas',
+      naoConta: 'Este sitio no cuenta tus visitas, como pediste.', contar: 'volver a contarlas',
+    },
     orbita: {
       rotulo: 'Objetos en órbita', ver: 'ver qué hay en órbita', dica: 'haz clic para seguirlo', acompanhando: 'siguiendo', anterior: 'anterior', proximo: 'siguiente', soltar: 'soltar',
       solidos: { icosaedro: 'icosaedro', octaedro: 'octaedro', tetraedro: 'tetraedro', dodecaedro: 'dodecaedro', cubo: 'cubo' },
@@ -238,6 +274,18 @@ const T = {
     carregando: '加载中…',
     sem3d: '这次没能打开 3D。请刷新页面再试一次。',
     emOrbita: '在轨道上',
+    trazerDeVolta: '带回轨道',
+    recepcao: { // {n}: quantas visitas. {objeto}: o que a pessoa criou
+      primeira: ['第一次来？欢迎。', '上次登录：从未。欢迎来到奇点。', '首次接近。剩下的交给引力。'],
+      volta: ['又回来了？', '引力起作用了：你回来了。', '你创造的东西还在轨道上：{objeto}。', '第 {n} 次造访。没错，我在数。'],
+      muitas: ['{n} 次造访。这已经算一条轨道了。', '又是你。我都能算出你的轨道周期了。', '在轨道上的有：{objeto}，还有你。', '第 {n} 次造访。你早就越过事件视界了。'],
+      quarentaEDois: ['42。生命、宇宙以及一切的答案，也是你造访奇点的次数。'],
+      topo: ['你将与奇点合而为一。', '只有奇点在这里待得比你更久。'],
+    },
+    visitas: {
+      conta: '本站用一个 cookie 记录你来过几次、创造了什么，它不会透露你是谁。', esquecer: '忘掉我的造访记录',
+      naoConta: '按你的要求，本站不记录你的造访。', contar: '重新开始计数',
+    },
     orbita: {
       rotulo: '轨道上的物体', ver: '看看轨道上有什么', dica: '点击跟随', acompanhando: '正在跟随', anterior: '上一个', proximo: '下一个', soltar: '放开',
       solidos: { icosaedro: '二十面体', octaedro: '八面体', tetraedro: '四面体', dodecaedro: '十二面体', cubo: '立方体' },

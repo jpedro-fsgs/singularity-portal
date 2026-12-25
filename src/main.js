@@ -11,6 +11,7 @@ import { glitch } from './app/glitch.js';
 import { LIMIARES, decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
 import { api } from './app/api.js';
 import { lerSessao, gravarSessao, limparSessao } from './app/sessao.js';
+import { receber } from './app/recepcao.js';
 import { abrirCaptcha } from './app/captcha.js';
 import { criarLeve } from './app/leve.js';
 import { criarAcompanhar } from './app/acompanhar.js';
@@ -21,9 +22,11 @@ const idioma = detectarIdioma();
 // ── conteúdo: o do código, com o que o dono publicou por cima ────────────
 let mudancas = mudancasNoAr();
 if (import.meta.env.DEV) mudancas = await fetch('/api/mudancas').then((r) => r.json()).catch(() => ({})); // o Vite não põe no HTML
-if (new URLSearchParams(location.search).has('previa')) { // o dono confere antes de publicar (ver src/admin/)
+const endereco = new URLSearchParams(location.search);
+const previa = endereco.has('previa') ? { visitas: Math.max(1, parseInt(endereco.get('visita'), 10) || 1), topo: endereco.has('topo') } : null;
+if (previa) { // o dono confere antes de publicar (ver src/admin/), como se fosse a visita de número tal
   mudancas = { ...mudancas, ...mudancasDoRascunho() };
-  import('./admin/previa.js').then((m) => m.avisar(idioma));
+  import('./admin/previa.js').then((m) => m.avisar(idioma, previa));
 }
 const { t, contato, projetos } = montarConteudo(mudancas, idioma);
 if (mudancas['pagina.titulo']) document.title = mudancas['pagina.titulo'];
@@ -179,10 +182,14 @@ function falhou() { ocupado(false); erro(t.erroFalha); entrada.focus({ preventSc
 entrada.addEventListener('input', () => { if (campo.classList.contains('alv-campo--erro')) erro(null); });
 $('#dispensar').addEventListener('click', () => mostrarPropaganda('dismiss'));
 
-// status "em órbita · melancia" na 1ª tela
-function statusSessao(rotulo) {
-  $('#status-sessao').hidden = !rotulo;
-  $('#status-texto').textContent = rotulo ? `${t.emOrbita} · ${rotulo}` : '';
+// na 1ª tela, o objeto da pessoa: "em órbita · melancia" leva a câmera até ele (ver acompanhar.js); "trazer de volta · melancia", quando ele saiu
+const botaoSessao = $('#status-sessao'), avisoDoSistema = $('#sistema-aviso');
+let foraDeOrbita = false;
+function statusSessao(rotulo, { fora = false } = {}) {
+  foraDeOrbita = fora;
+  botaoSessao.hidden = !rotulo;
+  $('#status-ponto').hidden = fora;
+  $('#status-texto').textContent = rotulo ? `${fora ? t.trazerDeVolta : t.emOrbita} · ${rotulo}` : '';
 }
 
 // ── modos: completa ou leve ──────────────────────────────────────────────
@@ -199,7 +206,7 @@ function entrarModoLeve(motivo) {
   aplicarMovimento();
   const falhou3d = motivo === 'sem-3d'; // tentar de novo agora daria no mesmo
   botaoCarregar.hidden = falhou3d;
-  $('#sem-3d').textContent = falhou3d ? t.sem3d : '';
+  avisoDoSistema.textContent = falhou3d ? t.sem3d : '';
   statusSessao(null);
   console.info('[singularity] versão leve:', motivo);
 }
@@ -259,6 +266,7 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
 }
 
 // ── universo e sessão ────────────────────────────────────────────────────
+const lembrado = receber({ t, idioma, simulada: previa, aoEsquecer: esquecerObjeto }); // o que a pessoa criou, como o servidor lembra
 let materializados = 0;
 
 async function sincronizarUniverso({ inicial = false } = {}) {
@@ -266,26 +274,34 @@ async function sincronizarUniverso({ inicial = false } = {}) {
   const antes = materializados;
   let lista;
   try { lista = await api.universo(); } catch { return; }
+  const criou = inicial ? await lembrado : null; // depois da primeira vez, quem sabe é o cookie da sessão
   if (!cena || antes !== materializados) return; // lista pedida antes do objeto novo: apagaria o que acabou de surgir
   const vivos = new Map(lista.map((o) => [o.id, o]));
   cena.ids().forEach((id) => { if (!vivos.has(id)) cena.removerObjeto(id); });
   lista.forEach((o) => cena.adicionarObjeto(o, { surgir: !inicial }));
 
-  const sessao = lerSessao();
-  if (vivos.has(sessao)) {
-    cena.marcarSessao(sessao);
-    if (inicial) { cena.focar(sessao); mostrarPropaganda('criado', { focar: false }); }
-    statusSessao(vivos.get(sessao).rotulos[idioma]);
-  } else if (sessao) {
-    // objeto da sessão destruído: o campo reaparece. A câmera, se estava nele, voltou sozinha à visão aberta
-    limparSessao();
-    statusSessao(null);
-    if (form.hidden) mostrarCampo();
+  const sessao = lerSessao(), meu = [sessao, criou?.id].find((id) => vivos.has(id));
+  if (meu) {
+    if (meu !== sessao) gravarSessao(meu);
+    cena.marcarSessao(meu);
+    if (inicial) { cena.focar(meu); mostrarPropaganda('criado', { focar: false }); }
+    statusSessao(vivos.get(meu).rotulos[idioma]);
+    return;
   }
+  if (sessao) esquecerObjeto(); // destruído
+  if (criou) statusSessao(criou.rotulos[idioma], { fora: true });
+}
+/** O site não sabe mais qual é o objeto da pessoa, e o campo reaparece. Se ele ainda está em órbita, continua lá, como o de qualquer um. */
+function esquecerObjeto() {
+  if (cena?.foco && cena.foco === lerSessao()) cena.focar(null);
+  cena?.marcarSessao(null);
+  limparSessao();
+  statusSessao(null);
+  if (form.hidden) mostrarCampo();
 }
 setInterval(() => { if (!document.hidden) sincronizarUniverso(); }, 60_000);
 
-function materializar(objeto, caso) {
+function materializar(objeto, caso, opcoes) {
   materializados++;
   if (cena) {
     cena.adicionarObjeto(objeto, { sessao: true, surgir: true });
@@ -294,8 +310,20 @@ function materializar(objeto, caso) {
   }
   gravarSessao(objeto.id);
   statusSessao(objeto.rotulos[idioma]);
-  mostrarPropaganda(caso);
+  mostrarPropaganda(caso, opcoes);
 }
+
+botaoSessao.addEventListener('click', async () => {
+  if (!foraDeOrbita || botaoSessao.getAttribute('aria-busy') === 'true') return;
+  botaoSessao.setAttribute('aria-busy', 'true');
+  avisoDoSistema.textContent = '';
+  try {
+    const r = await api.trazerDeVolta();
+    if (r.objeto) materializar(r.objeto, 'criado', { focar: false }); // quem clicou está na 1ª tela: a página não sai dali
+    else avisoDoSistema.textContent = t.propaganda[r.status];
+  } catch { avisoDoSistema.textContent = t.erroFalha; }
+  botaoSessao.removeAttribute('aria-busy');
+});
 
 // ── "Que haja…" ──────────────────────────────────────────────────────────
 form.addEventListener('submit', async (ev) => {

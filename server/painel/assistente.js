@@ -39,7 +39,8 @@ Reply with one JSON object {"options":[{"lines":[…]},{"lines":[…]},{"lines":
 
 - "request" comes first. Without one, look for better ways to say the same thing.
 - Labels are notes to the owner, and visitors never see them: a text never starts with its label, nor quotes one.
-- "lines": one, when "kind" is "text". From 1 to "maxLines" when it is "paragraphs" or "tags", one paragraph or tag in each.
+- "lines": one, when "kind" is "text". From 1 to "maxLines" when it is "paragraphs", "tags" or "greetings", one of them in each.
+- "greetings" welcome whoever arrives, and the page shows only one of them at each visit, right above "Oi, sou João Pedro.": each one stands on its own. In them, {n} becomes how many times the person has been here, and {objeto}, the name of what they created, like "melancia". Nothing else goes in braces, and at least one greeting has no {objeto}.
 - Each line has at most "max" characters, and shorter is better. A button stays as short as a button, and a title stays a title. Same capitalisation as "current".
 - The voice is ${VOZ}. Write "você" to the visitor. The site speaks as its owner: what he calls "meu" in "request" is "meu" in the text too.
 - Only say what you were told. Never make up a number, a date, a client, a technology or a result. About his work at a company, stay in general terms.
@@ -51,7 +52,7 @@ const objeto = (properties) => ({ type: 'object', additionalProperties: false, r
 const ESQUEMA_TRADUZIR = objeto({ texts: { type: 'array', items: objeto({ id: { type: 'integer' }, lines: linhas }) } });
 const ESQUEMA_SUGERIR = objeto({ options: { type: 'array', items: objeto({ lines: linhas }) } });
 
-const TIPOS = { texto: 'text', paragrafos: 'paragraphs', etiquetas: 'tags' };
+const TIPOS = { texto: 'text', paragrafos: 'paragraphs', etiquetas: 'tags', frases: 'greetings' };
 // Textos que mostram o vocabulário do site a quem traduz, e o jeito de escrever a quem sugere
 const REFERENCIA = ['campo', 'emOrbita', 'tagline', 'secoes.projetos', 'secoes.sobre', 'erroFalha', 'propaganda.dismiss'];
 const JEITO = ['captchaTitulo', 'captcha.1.comentario', 'propaganda.gibberish', 'propaganda.meta', 'erroVazio', 'erroFalha'];
@@ -164,7 +165,7 @@ export function criarAssistente({ llm, limites, pagina }) {
           const lidas = valor && [valor].flat(), chave = JSON.stringify(lidas);
           if (lidas && chave !== igualAoAtual) opcoes.set(chave, lidas);
         }
-        dados.problem = `Your previous options were over ${campo.max} characters, or the same as "current".`;
+        dados.problem = `Your previous options were over ${campo.max} characters, the same as "current", or wrong in what they had in braces.`;
       }
       return opcoes.size ? { opcoes: [...opcoes.values()].slice(0, 3), custo } : { erro: 'llm', porque: 'incompleto', dito: '' };
     },

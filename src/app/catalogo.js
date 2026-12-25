@@ -9,6 +9,8 @@ import { IDIOMAS, textos } from './i18n.js';
 const texto = (id, rotulo, max, ajuda) => ({ id, tipo: 'texto', rotulo, max, ajuda, traduz: true });
 /** Várias linhas nos 4 idiomas: parágrafos ou etiquetas. `max` vale para cada uma. */
 const lista = (id, tipo, rotulo, max, itens, ajuda) => ({ id, tipo, rotulo, max, itens, ajuda, traduz: true });
+/** Frases que se revezam na mesma linha da página. */
+const frases = (id, rotulo, ajuda) => lista(id, 'frases', rotulo, 160, 12, ajuda);
 /** O mesmo em qualquer idioma. */
 const unico = (id, tipo, rotulo, max, ajuda) => ({ id, tipo, rotulo, max, ajuda, traduz: false });
 
@@ -54,6 +56,24 @@ export const GRUPOS = [
       texto('carregarMesmoAssim', 'Botão que insiste no 3D', 40, 'Se mudar, mude também a resposta “economia de dados”, que cita este nome.'),
       texto('carregando', 'O mesmo botão, carregando', 40),
       texto('sem3d', 'Aviso de que não abriu', 160),
+    ] },
+  ] },
+  { id: 'recepcao', titulo: 'Recepção', secoes: [
+    { titulo: 'Ao chegar', ajuda: 'A primeira linha do site. Escreva uma frase por linha: a cada visita, a pessoa lê a seguinte. {n} vira o número de visitas dela, e {objeto}, o que ela criou. A frase com {objeto} só aparece para quem tem um em órbita.', campos: [
+      frases('recepcao.primeira', 'Na primeira visita', 'Uma delas, por sorteio.'),
+      frases('recepcao.volta', 'Da segunda à nona'),
+      frases('recepcao.muitas', 'Da décima em diante'),
+      frases('recepcao.quarentaEDois', 'Na visita 42'),
+      frases('recepcao.topo', 'Para os três que mais vieram', 'A partir da décima visita.'),
+    ] },
+    { titulo: 'Quando o objeto da pessoa sai de órbita', campos: [
+      texto('trazerDeVolta', 'Botão que o traz de volta', 30, 'O nome dele vem depois: “trazer de volta · melancia”.'),
+    ] },
+    { titulo: 'No rodapé', ajuda: 'O site conta as visitas com um cookie. Quem não quiser pode pedir para ser esquecido.', campos: [
+      texto('visitas.conta', 'Aviso', 160),
+      texto('visitas.esquecer', 'Botão de ser esquecido', 40),
+      texto('visitas.naoConta', 'Aviso, para quem pediu', 160),
+      texto('visitas.contar', 'Botão de voltar a ser contado', 40),
     ] },
   ] },
   { id: 'orbita', titulo: 'Órbitas', secoes: [
@@ -198,6 +218,14 @@ function lerLista(bruto, max, itens, nome) {
   return longo ? falha(`“${[...longo].slice(0, 24).join('')}…” não cabe: use até ${max} letras.`) : { valor };
 }
 
+const MARCAS = ['{n}', '{objeto}']; // o que o site troca (ver recepcao.js)
+function lerFrases(bruto, max, itens) {
+  const lido = lerLista(bruto, max, itens, 'frases'), errada = lido.valor?.join(' ').match(/\{[^}]*\}?|\}/g)?.find((m) => !MARCAS.includes(m));
+  if (lido.erros) return lido;
+  if (errada) return falha(`Entre chaves, só {n} e {objeto}: confira “${errada}”.`);
+  return lido.valor.some((frase) => !frase.includes('{objeto}')) ? lido : falha('Escreva ao menos uma sem {objeto}: nem todos têm um em órbita.');
+}
+
 function lerEmail(bruto, max) {
   const t = umaLinha(bruto).replace(/^mailto:/i, '');
   if (!t) return { valor: '' };
@@ -238,6 +266,7 @@ export function lerCampo(campo, bruto) {
     case 'texto': return lerTexto(bruto, campo.max);
     case 'paragrafos': return lerLista(bruto, campo.max, campo.itens, 'parágrafos');
     case 'etiquetas': return lerLista(bruto, campo.max, campo.itens, 'etiquetas');
+    case 'frases': return lerFrases(bruto, campo.max, campo.itens);
     case 'email': return lerEmail(bruto, campo.max);
     case 'link': return lerLink(bruto, campo.max, DOMINIOS[campo.id]);
     case 'projetos': return lerProjetos(bruto);

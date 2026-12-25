@@ -119,10 +119,17 @@ test('parágrafos e etiquetas são sugeridos inteiros, e o projeto escondido nã
   assert.ok(!perguntas[0].dados.facts.some((f) => f.includes(projetos[0].descricao.pt)));
 });
 
+test('das frases de recepção, só passam as que a página sabe mostrar', async () => {
+  const { sugerir, perguntas } = await subir(() => opcoes(['Visita {n}.', 'Em órbita: {objeto}.'], ['Oi, {nome}.'], ['Em órbita: {objeto}.'], ['Outra.']));
+  const [, r] = await sugerir({ campo: 'recepcao.volta', linhas: ['De volta?'] });
+  assert.deepEqual(r.opcoes, [['Visita {n}.', 'Em órbita: {objeto}.'], ['Outra.']]);
+  assert.deepEqual([perguntas[0].dados.kind, perguntas[0].dados.maxLines], ['greetings', 12]);
+});
+
 test('sobrando menos de duas sugestões, pede de novo uma vez, dizendo o que houve', async () => {
   const { sugerir, perguntas } = await subir((_, vez) => (vez === 1 ? opcoes('Agora.', 'x'.repeat(161), 'Boa') : opcoes('Boa', 'Outra')));
   assert.deepEqual((await sugerir())[1].opcoes, [['Boa'], ['Outra']]);
-  assert.match(perguntas[1].dados.problem, /over 160 characters, or the same as "current"/);
+  assert.match(perguntas[1].dados.problem, /over 160 characters, the same as "current", or wrong/);
   const teimoso = await subir(() => opcoes('Agora.'));
   assert.deepEqual([await teimoso.sugerir(), teimoso.perguntas.length], [[502, { erro: 'llm', porque: 'incompleto', dito: '' }], 2]);
   const cansou = await subir((_, vez) => (vez === 1 ? opcoes('Boa') : recusar(500)()));

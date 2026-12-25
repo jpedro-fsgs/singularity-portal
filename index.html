@@ -45,15 +45,16 @@
   <!-- 1ª tela: o sistema -->
   <section class="tela tela--sistema" id="sistema" aria-labelledby="saudacao">
     <div class="sistema__texto" data-zona>
+      <p class="alv-body-mono recepcao" id="recepcao"></p>
       <div class="alv-prompt"><span class="alv-prompt__usuario">jp@singularidade</span> :~$ <span class="alv-prompt__comando">whoami</span></div>
       <h1 class="alv-display-xl saudacao" id="saudacao">
         <span class="alv-sr-only" data-i18n="saudacaoCompleta"></span>
         <span aria-hidden="true"><span class="saudacao__glitch" id="saudacao-glitch"></span> <span class="saudacao__nome">João Pedro<span class="alv-ponto" data-i18n="ponto"></span></span></span>
       </h1>
       <p class="alv-body-mono sistema__tagline" data-i18n="tagline"></p>
-      <button class="alv-btn alv-btn--texto sessao" id="status-sessao" type="button" hidden><span class="alv-status__ponto" aria-hidden="true"></span><span id="status-texto"></span></button>
+      <button class="alv-btn alv-btn--texto sessao" id="status-sessao" type="button" hidden><span class="alv-status__ponto" id="status-ponto" aria-hidden="true"></span><span id="status-texto"></span></button>
       <button class="alv-btn alv-btn--texto carregar" id="carregar" type="button" hidden data-i18n="carregarMesmoAssim"></button>
-      <p class="alv-meta sem-3d" id="sem-3d" role="status"></p>
+      <p class="alv-meta sistema__aviso" id="sistema-aviso" role="status"></p>
     </div>
     <a class="sistema__rolar alv-meta" href="#que-haja" data-zona><span data-i18n="rolar"></span> ↓</a>
   </section>
@@ -118,6 +119,10 @@
       <img class="logo-noite" src="/src/alvorada/assets/logos/jp-escuro.svg" alt="" height="20">
       <img class="logo-dia" src="/src/alvorada/assets/logos/jp-claro.svg" alt="" height="20">
       <span>joão pedro gonçalves<span class="alv-ponto">.</span></span>
+      <div class="rodape__visitas" id="visitas" hidden>
+        <p id="visitas-aviso"></p>
+        <button class="alv-btn alv-btn--texto" id="visitas-botao" type="button"></button>
+      </div>
     </footer>
   </div>
 </main>

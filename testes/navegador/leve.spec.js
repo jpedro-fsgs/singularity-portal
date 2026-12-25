@@ -60,11 +60,11 @@ for (const [quem, motivo, userAgent, caso] of [
 ]) {
   test.describe(quem, () => {
     test.use({ modo: 'leve', motivo, userAgent });
-    test(`"Que haja…" ${quem} responde só com a propaganda dele e não chama a API`, async ({ page, servidor }) => {
+    test(`"Que haja…" ${quem} responde só com a propaganda dele, sem mandar nada`, async ({ page, servidor }) => {
       await chegar(page);
       await desejar(page, 'uma melancia');
       await expect(page.locator('#propaganda-texto')).toHaveText(pt.propaganda[caso]);
-      expect(servidor.recebidos.filter((p) => p.startsWith('/api/'))).toEqual([]);
+      expect(servidor.recebidos.filter((p) => p.startsWith('/api/')), 'só a que conta a visita').toEqual(['/api/visita']);
     });
   });
 }
@@ -221,7 +221,7 @@ async function leveSem3d(page) {
   await modoLeve(page);
   await expect(page.locator('.leve__video')).toBeVisible();
   await expect(page.locator('#cena canvas')).toHaveCount(0);
-  await expect(page.locator('#sem-3d')).toHaveText(pt.sem3d);
+  await expect(page.locator('#sistema-aviso')).toHaveText(pt.sem3d);
   await expect(page.locator('#carregar')).toBeHidden();
 }
 
@@ -249,7 +249,7 @@ for (const motivo of ['forcado', 'medido-60fps']) {
       await page.addInitScript(() => { window.__temWebGL = true; });
       await recarregar(page);
       await expect(page.locator('#cena canvas')).toBeVisible();
-      await expect(page.locator('#sem-3d')).toBeHidden();
+      await expect(page.locator('#sistema-aviso')).toBeHidden();
       erros.length = 0;
     });
   });

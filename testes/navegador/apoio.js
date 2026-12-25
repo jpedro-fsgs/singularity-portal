@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { criarApp } from '../../server/app.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
-import { CAIXA, montar, servicoFalso } from '../../server/testes/apoio.js';
+import { CAIXA, HORA, montar, servicoFalso } from '../../server/testes/apoio.js';
 import { TIPOS_CAPTCHA, textos } from '../../src/app/i18n.js';
 
 export { expect };
@@ -148,6 +148,18 @@ const ladosComLinha = (page, foto) => page.evaluate(async (src) => {
     linha(h, (i, d) => difere(d, i, dentro, i)), linha(h, (i, d) => difere(w - 1 - d, i, w - 1 - dentro, i)),
   ].filter(Boolean).length;
 }, `data:image/png;base64,${foto.toString('base64')}`);
+
+// ── quem volta ───────────────────────────────────────────────────────────
+/** O cookie de alguém que já veio ao site: a próxima vez que abrir a página será a visita de número `visitas`. `conceito`: o último objeto que criou. */
+export function quemJaVeio({ banco, limites, relogio }, visitas, { codigo = 'alguem', conceito } = {}) {
+  const id = limites.anonimo(codigo), antes = relogio.t - HORA;
+  banco.chegar(id, antes);
+  for (let i = 2; i < visitas; i++) banco.visitar(id, { agora: antes, saiuAte: antes });
+  if (conceito) banco.criou(id, conceito);
+  return { name: 'sp_visita', value: codigo, domain: '127.0.0.1', path: '/api' };
+}
+/** O que o site guardou no navegador: { nome: valor }. */
+export const cookies = async (context) => Object.fromEntries((await context.cookies()).map((c) => [c.name, c.value]));
 
 // ── gestos ───────────────────────────────────────────────────────────────
 /**

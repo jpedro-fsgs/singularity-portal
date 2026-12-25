@@ -49,7 +49,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 .avisos { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .avisos li { padding: var(--space-3) var(--space-4); border-left: 2px solid var(--sinal); background-color: var(--superficie-baixa); color: var(--texto-2); }
 .avisos strong { font-weight: 600; color: var(--texto); }
-.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--space-4); margin: 0; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-4); margin: 0; }
 .numero { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); background-color: var(--superficie); }
 .numero dt { color: var(--texto-3); }
 .numero dd { margin: 0; }

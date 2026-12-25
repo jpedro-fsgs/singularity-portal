@@ -10,6 +10,7 @@ export const FORMATOS = {
   texto: { escrever: (v) => String(v), ler: (t) => t },
   paragrafos: { escrever: (v) => [v].flat().join('\n\n'), ler: (t) => t.split(/\n\s*\n/) },
   etiquetas: { escrever: (v) => [v].flat().join(', '), ler: (t) => t.split(/[,，、\n]/).map((e) => e.trim()) },
+  frases: { escrever: (v) => [v].flat().join('\n'), ler: (t) => t.split('\n') },
   resumo: { escrever: (v) => (typeof v === 'string' ? v || 'vazio' : 'outra lista') },
 };
 const OUTROS = { link: 'Link', slug: 'Pasta' };

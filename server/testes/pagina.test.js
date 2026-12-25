@@ -65,6 +65,9 @@ test('cada campo é limpo e conferido', () => {
   errado('stack.pt', Array.from({ length: 21 }, (_, i) => `t${i}`), /até 20 etiquetas: tire 1/);
   errado('sobre.pt', ['x'.repeat(401)], /“x{24}…” não cabe/);
   errado('sobre.pt', 'texto solto', /Falta escrever/);
+  certo('recepcao.volta.pt', [' Voltou:  {objeto}. ', '', 'Visita {n}.', 'Visita {n}.'], ['Voltou: {objeto}.', 'Visita {n}.']);
+  errado('recepcao.volta.pt', ['Voltou: {objeto}.'], /ao menos uma sem \{objeto\}/);
+  for (const f of ['{N} visitas', 'Oi, {nome}', 'Oi, {', 'Oi}', '{{n}}']) errado('recepcao.volta.pt', [f], /só \{n\} e \{objeto\}/);
   errado('nada.pt', 'x', /não existe/);
   errado('graos.pt', 'x', /não existe/);
 

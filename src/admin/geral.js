@@ -33,7 +33,8 @@ const sobreOLlm = ({ origem, provar, provadoEm }) => {
   return `${DE_ONDE[origem]} ${teste}`;
 };
 
-const verNumeros = ({ orbitas: o, gasto, llm, copiadoEm, pagina }) => el('dl', { class: 'numeros' },
+const verNumeros = ({ orbitas: o, visitantes: v, gasto, llm, copiadoEm, pagina }) => el('dl', { class: 'numeros' },
+  numero('Visitantes', v.todos.toLocaleString('pt-BR'), `${v.voltaram.toLocaleString('pt-BR')} já ${v.voltaram === 1 ? 'voltou' : 'voltaram'}. Cada navegador conta como um. Quem pede para ser esquecido sai da conta.`),
   numero('Em órbita', `${o.orbita} de ${o.maximo}`, `Fixados: ${o.fixado}. Fora de órbita: ${o.guardado} guardados e ${o.bloqueado} bloqueados.`),
   numero('Gasto de hoje', dolares(gasto.hoje), `De ${dolares(gasto.liberado)} liberados até agora. O teto do dia é ${dolares(gasto.teto)} e recomeça às ${viradaDoDia()}.`),
   numero('LLM', llm.nome, sobreOLlm(llm), ' ', el('a', { href: '#/llm', text: llm.origem === 'nenhum' ? 'Escolher →' : 'Trocar →' })),

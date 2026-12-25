@@ -1,7 +1,7 @@
 // Do campo "Que haja…" ao objeto em órbita, e cada jeito de não dar certo.
 import { ErroLLM } from '../../server/llm/cliente.js';
 import { CAIXA, DIA, provedorFalso } from '../../server/testes/apoio.js';
-import { chegar, desejar, esperarCriado, expect, pt, recarregar, responder, test } from './apoio.js';
+import { chegar, cookies, desejar, esperarCriado, expect, pt, recarregar, responder, test } from './apoio.js';
 
 const mensagem = (page) => page.locator('#propaganda-texto');
 const ajuda = (page) => page.locator('#desejo-ajuda');
@@ -16,8 +16,8 @@ test('o desejo vira objeto em órbita, e continua lá ao recarregar', async ({ p
   await expect(page.locator('#criar')).toBeHidden();
 
   const [objeto] = servidor.vivos();
-  const [cookie] = await context.cookies();
-  expect(cookie).toMatchObject({ name: 'sp_objeto', value: objeto.id, sameSite: 'Lax' });
+  const cookie = (await context.cookies()).find((c) => c.name === 'sp_objeto');
+  expect(cookie).toMatchObject({ value: objeto.id, sameSite: 'Lax' });
   expect((cookie.expires - Date.now() / 1000) / 86400).toBeCloseTo(7, 1);
 
   await recarregar(page);
@@ -47,7 +47,7 @@ for (const [texto, caso] of [['asdfgh', 'gibberish'], ['um emprego pra mim', 'me
     await expect(mensagem(page)).toBeFocused();
     await expect(page.locator('#captcha')).toBeHidden();
     expect(servidor.vivos()).toEqual([]);
-    expect(await context.cookies()).toEqual([]);
+    expect(await cookies(context)).not.toHaveProperty('sp_objeto');
   });
 }
 
@@ -140,7 +140,7 @@ test('Escape fecha o CAPTCHA, e o objeto nasce mesmo assim', async ({ page, serv
   expect(servidor.vivos()).toHaveLength(1);
 });
 
-test('depois de 7 dias o objeto sai de órbita: o campo volta e o cookie some', async ({ page, context, servidor }) => {
+test('depois de 7 dias o objeto sai de órbita: o campo volta, o cookie some e dá para trazê-lo de volta', async ({ page, context, servidor }) => {
   await chegar(page);
   await desejar(page, 'uma melancia');
   await responder(page);
@@ -148,7 +148,7 @@ test('depois de 7 dias o objeto sai de órbita: o campo volta e o cookie some', 
 
   servidor.relogio.t += 8 * DIA;
   await recarregar(page);
-  await expect.poll(() => context.cookies()).toEqual([]);
+  await expect(page.locator('#status-sessao')).toHaveText(`${pt.trazerDeVolta} · melancia`);
   await expect(page.locator('#criar')).toBeVisible();
-  await expect(page.locator('#status-sessao')).toBeHidden();
+  expect(await cookies(context)).not.toHaveProperty('sp_objeto');
 });

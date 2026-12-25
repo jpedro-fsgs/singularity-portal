@@ -55,6 +55,8 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 /* 1ª tela */
 .tela--sistema { position: relative; justify-content: flex-end; }
 .sistema__texto { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); max-width: 900px; }
+.recepcao { max-width: 62ch; color: var(--texto); text-wrap: pretty; }
+.recepcao:empty { display: none; }
 .saudacao { text-wrap: balance; }
 .saudacao__glitch { position: relative; display: inline-block; }
 .saudacao__glitch.glitchando { visibility: hidden; text-shadow: 2px 0 0 var(--acento), -2px 0 0 var(--sinal); }
@@ -66,9 +68,8 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .sistema__rolar:hover { color: var(--texto); }
 .carregar, .sessao { padding-left: 0; }
 .sessao { font-size: 14px; }
-.carregar[aria-busy="true"] { cursor: progress; }
-.sem-3d { color: var(--texto-2); }
-.sem-3d:empty { position: absolute; } /* sem ocupar lugar, mas presente: o leitor de tela só anuncia o que muda num elemento que já existia */
+.sistema__aviso { color: var(--texto-2); }
+.sistema__aviso:empty { position: absolute; } /* sem ocupar lugar, mas presente: o leitor de tela só anuncia o que muda num elemento que já existia */
 
 /* 2ª tela */
 .tela--criar { align-items: flex-start; }
@@ -80,7 +81,7 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .criar__moldura { flex: 1; min-width: 0; }
 .criar__entrada { height: 100%; padding: var(--space-4); }
 .criar__botao { height: 100%; white-space: nowrap; }
-.criar__botao[aria-busy="true"] { cursor: progress; }
+button[aria-busy="true"] { cursor: progress; }
 .criar__dispensar { padding-left: 0; color: var(--texto-3); }
 .criar__dispensar:hover { color: var(--acento); }
 
@@ -100,7 +101,10 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .sobre__assinatura img { width: 240px; height: auto; }
 .contato__texto { color: var(--texto-2); max-width: 52ch; }
 .contato__links { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-top: var(--space-2); }
-.rodape { display: flex; align-items: center; gap: var(--space-3); color: var(--texto-3); padding-top: var(--space-5); border-top: 1px solid var(--linha); }
+.rodape { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); color: var(--texto-3); padding-top: var(--space-5); border-top: 1px solid var(--linha); }
+.rodape__visitas { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+.rodape__visitas[hidden] { display: none; }
+.rodape__visitas .alv-btn { padding-inline: 0; font-size: inherit; }
 
 /* ── barra: com os dois controles, falta espaço antes do celular. A localização some e a barra rola ── */
 @media (max-width: 1060px) {
