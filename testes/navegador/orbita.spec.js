@@ -116,6 +116,64 @@ test('o nome acompanha o objeto que anda, e some quando ele se afasta do mouse p
   await expect(mira(page)).toBeHidden({ timeout: 60_000 });
 });
 
+test('o objeto anda e a mão treme: quem leu o nome e clica vai até ele', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  const { x, y } = await apontarPara(page, 'melancia');
+  await deixarFugir(page, { x, y }, 30);
+  await page.mouse.move(x + 3, y + 2);
+  await expect(mira(page)).toBeVisible();
+  const moldura = await page.locator('#mira-moldura').boundingBox();
+  expect(await semPerderONome(page, moldura.x + moldura.width / 2, moldura.y + moldura.height / 2), 'ao ir atrás dele').toBe(true);
+  await page.mouse.move(x, y);
+  await expect(mira(page), 'ao se afastar de uma vez').toBeHidden();
+
+  await apontarPara(page, 'melancia');
+  const agora = { x: moldura.x + moldura.width / 2, y: moldura.y + moldura.height / 2 };
+  await deixarFugir(page, agora, 30);
+  await page.mouse.click(agora.x + 3, agora.y + 2);
+  await expect(acompanhado(page)).toHaveText(chamado('melancia'));
+});
+
+test('o nome espera o mouse que vai até ele, e cai quando o mouse sai para o outro lado', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  const { x, y } = await apontarPara(page, 'melancia'), lado = await ladoDaMira(page), etiqueta = await mira(page).boundingBox();
+  expect(await semPerderONome(page, x, etiqueta.y + etiqueta.height / 2), 'no vão entre o objeto e o nome').toBe(true);
+  await page.mouse.move(x, y);
+  await page.mouse.move(x - lado / 2 - 30, y, { steps: 20 });
+  await expect(mira(page)).toBeHidden();
+});
+
+test('o vizinho que passa debaixo do mouse não rouba o clique', async ({ page }) => {
+  const [farol, melancia] = VIZINHOS;
+  await comVizinhos(page, [{ ...farol, id: 'corpo92' }, { ...melancia, id: 'corpo438' }]); // estes dois se encostam
+  await chegar(page);
+  const a = await procurar(page, 'farol'), b = await procurar(page, 'melancia'), longe = Math.hypot(b.x - a.x, b.y - a.y);
+  const daFronteira = (px) => [(a.x + b.x) / 2 + (b.x - a.x) * px / longe, (a.y + b.y) / 2 + (b.y - a.y) * px / longe]; // antes dela, o farol está mais perto; depois, a melancia
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.move(...daFronteira(-2));
+  await page.mouse.move(...daFronteira(4));
+  await expect(nome(page), 'foi só um tremor').toHaveText('farol');
+  await page.mouse.move(...daFronteira(12));
+  await expect(nome(page), 'agora a pessoa foi até ela').toHaveText('melancia');
+  await page.mouse.move(...daFronteira(3));
+  await page.mouse.click(...daFronteira(-4));
+  await expect(acompanhado(page)).toHaveText(chamado('melancia'));
+});
+
+test('se o nome cobre um link, ele sai da frente quando o mouse chega lá', async ({ page }) => {
+  await comVizinhos(page, [{ ...VIZINHOS[0], id: 'corpo202' }]); // logo acima do "role para criar"
+  await chegar(page);
+  await apontarPara(page, 'farol');
+  const link = await page.locator('.sistema__rolar').boundingBox(), etiqueta = await mira(page).boundingBox(), x = link.x + link.width / 2, y = link.y + link.height / 2;
+  expect(x > etiqueta.x && x < etiqueta.x + etiqueta.width && y > etiqueta.y && y < etiqueta.y + etiqueta.height, 'o nome cobre o link').toBe(true);
+  await page.mouse.move(x, etiqueta.y + 6);
+  await expect(mira(page), 'ainda não chegou ao link').toBeVisible();
+  await page.mouse.move(x, y);
+  await expect(mira(page)).toBeHidden();
+});
+
 test('quem arrasta para selecionar um texto não vai parar num objeto', async ({ page }) => {
   await comVizinhos(page);
   await chegar(page);
@@ -401,6 +459,29 @@ test('quem volta com o Tab não para debaixo dos controles', async ({ page, brow
     expect(coberto).toMatch(/false$/);
   }
 });
+
+/** Com o mouse parado em cima do objeto, deixa a cena andar até ele ficar `px` fora do alcance, e a para de novo. */
+const deixarFugir = (page, { x, y }, px) => page.evaluate(({ x, y, px }) => new Promise((pronto) => {
+  const movimento = document.querySelector('#movimento'), moldura = document.querySelector('#mira-moldura');
+  movimento.click(); // sem tirar o mouse do lugar
+  requestAnimationFrame(function quadro() {
+    const r = moldura.getBoundingClientRect();
+    if (Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) < r.width / 2 + px) return requestAnimationFrame(quadro);
+    movimento.click();
+    pronto();
+  });
+}), { x, y, px });
+
+/** Leva o mouse até ali devagar. O nome ficou na tela o caminho todo? */
+async function semPerderONome(page, x, y) {
+  await page.evaluate(() => {
+    const mira = document.querySelector('#mira');
+    window.sumiu = mira.hidden;
+    new MutationObserver(() => { window.sumiu ||= mira.hidden; }).observe(mira, { attributeFilter: ['hidden'] });
+  });
+  await page.mouse.move(x, y, { steps: 20 });
+  return page.evaluate(() => !window.sumiu);
+}
 
 /** Deixa a cena andar esse tempo, contado por ela: num quadro demorado, ela não anda mais que 0,1 s. */
 const andar = (page, segundos) => page.evaluate((falta) => new Promise((pronto) => {
