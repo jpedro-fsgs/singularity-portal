@@ -20,6 +20,8 @@ const GESTOS = {
   checkbox: escolherOpcao, sonho: escolherOpcao, quarto: escolherOpcao, berkeley: escolherOpcao,
   morcego: (captcha) => captcha.locator('textarea').fill('escuro e com eco'),
   async sorites(captcha, page) {
+    // a janela sobe 8 px ao aparecer, metade da altura da barra. O clique do Playwright espera ela parar; o arraste, não
+    await captcha.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
     const barra = captcha.locator('input[type=range]'), { x, y, width, height } = await barra.boundingBox();
     await page.mouse.move(x + width - 4, y + height / 2);
     await page.mouse.down();

@@ -74,7 +74,8 @@ async function preparar(context, guardado, erros) {
   context.on('weberror', (e) => erros.push(e.error().message));
   context.on('console', (m) => {
     const daApi = /\/api\//.test(m.location().url); // 502 e falta de rede são casos testados, não defeitos
-    const interrompida = /download failed .*status=2152398850/.test(m.text()); // o Firefox reclama da fonte que ele mesmo parou de baixar ao recarregar a página
+    // quem sai da página larga pedidos pela metade: o Firefox reclama da fonte, e o WebKit, da API, às vezes sem dizer de que endereço
+    const interrompida = /download failed .*status=2152398850|\/api\/\S+ due to access control checks/.test(m.text());
     if ((m.type() === 'error' && !daApi && !interrompida) || /content.security.policy/i.test(m.text())) erros.push(m.text());
   });
 }
