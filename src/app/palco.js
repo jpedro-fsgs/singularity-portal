@@ -57,11 +57,18 @@ export function criarPalco({ acaso = Math.random } = {}) {
   for (const s of SOLIDOS) anel(s.raio, s.papelDoAnel, s.inclinacao);
 
   // ── poeira: 80% neutra, o resto acento, ~4% sinal ──
+  // No celular e na nave a câmera fica no meio dela: sem um teto, em px, o grão rente à lente viraria um quadrado cinza na tela
+  const GRAO = 0.06, TETO_DO_GRAO = 3;
+  function graoMat(papel) {
+    const m = new THREE.PointsMaterial({ size: GRAO, transparent: true, opacity: 0.8 });
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', `gl_PointSize = min( gl_PointSize, size * ${(TETO_DO_GRAO / GRAO).toFixed(1)} );\n$&`); };
+    return mat(papel, m);
+  }
   for (const [n, papel] of [[600, 'texto3'], [120, 'acento'], [30, 'sinal']]) {
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const r = 14 + acaso() * 26, t = acaso() * Math.PI * 2, p = Math.acos(2 * acaso() - 1); pos.set([r * Math.sin(p) * Math.cos(t), r * Math.cos(p), r * Math.sin(p) * Math.sin(t)], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    sistema.add(new THREE.Points(g, mat(papel, new THREE.PointsMaterial({ size: 0.06, transparent: true, opacity: 0.8 }))));
+    sistema.add(new THREE.Points(g, graoMat(papel)));
   }
 
   /** Põe um sólido em órbita: o pivô gira em volta da singularidade, o sólido gira em torno de si. */

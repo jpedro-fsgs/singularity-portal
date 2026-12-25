@@ -1,6 +1,6 @@
 // Idiomas, tamanhos de tela, rolagem e movimento.
 import { textos } from '../../src/app/i18n.js';
-import { abrir, chegar, demorado, desejar, esperarCriado, expect, pt, responder, test } from './apoio.js';
+import { abrir, acomodar, chegar, demorado, desejar, esperarCriado, expect, pt, responder, test } from './apoio.js';
 
 const rolaDeLado = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 const irPara = (page, alvo) => page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
@@ -75,6 +75,40 @@ test('a cena vai do topo da tela até a barra, mesmo depois de rolar', async ({ 
     const sobra = await page.evaluate(() => { const c = document.querySelector('#cena canvas').getBoundingClientRect(), b = document.querySelector('#barra').getBoundingClientRect(); return [c.left, c.top, innerWidth - c.right, Math.round(b.top - c.bottom)]; });
     expect(sobra, alvo).toEqual([0, 0, 0, 0]);
   }
+});
+
+test('um grão de poeira rente à câmera não vira um quadrado na tela', async ({ page }) => {
+  await page.addInitScript(() => { // a poeira é sorteada: aqui, a neutra vai toda para meio passo da câmera, um pouco à esquerda
+    const gl = WebGL2RenderingContext.prototype, original = gl.bufferData;
+    gl.bufferData = function (alvo, dados, uso) {
+      if (dados instanceof Float32Array && dados.length === 600 * 3) { for (let i = 0; i < dados.length; i += 3) dados.set([-0.18, 2.51, 13.51], i); window.__poeira = true; }
+      return original.call(this, alvo, dados, uso);
+    };
+  });
+  await chegar(page);
+  await acomodar(page);
+  expect(await page.evaluate(() => {
+    const folha = new CSSStyleSheet();
+    folha.replaceSync('main, #barra { visibility: hidden !important; }');
+    document.adoptedStyleSheets = [folha];
+    return window.__poeira;
+  })).toBe(true);
+  const area = await page.evaluate(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const tela = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true });
+    tela.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--texto-3').trim();
+    tela.fillRect(0, 0, 1, 1);
+    const cor = tela.getImageData(0, 0, 1, 1).data;
+    tela.drawImage(img, 0, 0);
+    const { data } = tela.getImageData(0, 0, img.width, img.height);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if ([0, 1, 2].every((c) => Math.abs(data[i + c] - cor[c]) < 8)) n++;
+    return n;
+  }, `data:image/png;base64,${(await page.screenshot()).toString('base64')}`);
+  expect(area).toBeGreaterThan(0); // o grão está lá
+  expect(area).toBeLessThanOrEqual(16); // com 3 px de lado. Sem o teto, seriam 40
 });
 
 // ── rolagem depois de criar ──────────────────────────────────────────────
