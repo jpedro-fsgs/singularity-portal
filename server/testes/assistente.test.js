@@ -113,23 +113,33 @@ test('parágrafos e etiquetas são sugeridos inteiros, e o projeto escondido nã
   const projetos = original('projetos');
   projetos[0] = { ...projetos[0], visivel: false };
   painel.pagina.publicar({ base: 0, mudancas: { projetos } });
-  const [, r] = await sugerir({ campo: 'stack', linhas: ['Python'] });
+  const [, r] = await sugerir({ campo: 'stack', linhas: ['Python'], pedido: 'mais' });
   assert.deepEqual([r.opcoes[0], r.opcoes[1].length], [['Um', 'Dois'], 20]);
   assert.deepEqual([perguntas[0].dados.kind, perguntas[0].dados.maxLines], ['tags', 20]);
+  assert.deepEqual((await sugerir({ campo: 'stack', linhas: ['A', 'B', 'C'] }))[1].opcoes.map((o) => o.length), [2, 3], 'sem pedido, não passa de quantas já há');
   assert.ok(!perguntas[0].dados.facts.some((f) => f.includes(projetos[0].descricao.pt)));
 });
 
 test('das frases de recepção, só passam as que a página sabe mostrar', async () => {
-  const { sugerir, perguntas } = await subir(() => opcoes(['Visita {n}.', 'Em órbita: {objeto}.'], ['Oi, {nome}.'], ['Em órbita: {objeto}.'], ['Outra.']));
-  const [, r] = await sugerir({ campo: 'recepcao.volta', linhas: ['De volta?'] });
+  const { sugerir, perguntas } = await subir(() => opcoes(['Visita {n}.', 'Em órbita: {objeto}.'], ['Oi, {nome}.'], ['Em órbita: {objeto}.'], ['Outra.', 'E o seu {objeto}?']));
+  const [, r] = await sugerir({ campo: 'recepcao.volta', linhas: [] });
   assert.deepEqual(r.opcoes, [['Visita {n}.', 'Em órbita: {objeto}.'], ['Outra.']]);
-  assert.deepEqual([perguntas[0].dados.kind, perguntas[0].dados.maxLines], ['greetings', 12]);
+  const { dados } = perguntas[0];
+  assert.deepEqual([dados.kind, dados.maxLines, dados.reader], ['greetings', 3, 'Someone who came back, on any visit from the 2nd to the 9th.']);
+});
+
+test('antes de {objeto} não passa nada que mude com o nome dele: "seu {objeto}" viraria "seu melancia"', async () => {
+  const errado = ['Seu {objeto} gira.', 'Um {objeto}!', 'Olhe a {objeto}.', 'Nesse {objeto} há luz.', 'A volta dos {objeto}.', 'Gravidade? Pela {objeto}.', 'E às {objeto}?', 'Minha {objeto}.'];
+  const certo = ['Em órbita: {objeto} e você.', 'E {objeto}, gira?', 'Lá está {objeto}.', 'Você criou {objeto}.', 'Você já viu {objeto}.', 'Eu e {objeto}.', '{objeto} gira.'];
+  const { sugerir, perguntas } = await subir((_, vez) => (vez === 1 ? opcoes(errado) : opcoes([...errado, 'Oi.', ...certo], ['Oi.', 'Tchau.'])));
+  assert.deepEqual((await sugerir({ campo: 'recepcao.muitas', pedido: 'fale do objeto' }))[1].opcoes, [['Oi.', ...certo], ['Oi.', 'Tchau.']]);
+  assert.deepEqual(perguntas[1].dados.rejected, [{ lines: errado, why: 'An article or a possessive before {objeto}.' }]);
 });
 
 test('sobrando menos de duas sugestões, pede de novo uma vez, dizendo o que houve', async () => {
   const { sugerir, perguntas } = await subir((_, vez) => (vez === 1 ? opcoes('Agora.', 'x'.repeat(161), 'Boa') : opcoes('Boa', 'Outra')));
   assert.deepEqual((await sugerir())[1].opcoes, [['Boa'], ['Outra']]);
-  assert.match(perguntas[1].dados.problem, /over 160 characters, the same as "current", or wrong/);
+  assert.deepEqual([perguntas[0].dados.rejected, perguntas[1].dados.rejected], [undefined, [{ lines: ['Agora.'], why: 'It is the same as "current".' }, { lines: ['x'.repeat(161)], why: 'Não cabe: tire 1 letra.' }]]);
   const teimoso = await subir(() => opcoes('Agora.'));
   assert.deepEqual([await teimoso.sugerir(), teimoso.perguntas.length], [[502, { erro: 'llm', porque: 'incompleto', dito: '' }], 2]);
   const cansou = await subir((_, vez) => (vez === 1 ? opcoes('Boa') : recusar(500)()));
