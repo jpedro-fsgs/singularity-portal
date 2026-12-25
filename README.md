@@ -2,9 +2,9 @@
 
 ![A singularidade carmesim com objetos em órbita e a assinatura joão pedro gonçalves](public/og/singularity-portal.jpg)
 
-Portfólio de **joão pedro gonçalves.**: um sistema 3D com uma singularidade carmesim no centro e sólidos em wireframe em órbita. O visitante completa a frase **"Que haja…"**, responde a um CAPTCHA existencial (que é o loading disfarçado) e o objeto pedido, gerado por um LLM, entra em órbita. A identidade visual é o design system **Alvorada** (`src/alvorada/`).
+Portfólio de **joão pedro gonçalves.**: um sistema 3D com uma singularidade carmesim no centro e sólidos em wireframe em órbita. O visitante completa a frase **"Que haja…"**, responde a um CAPTCHA existencial (que é o loading disfarçado) e o objeto pedido, gerado por um LLM, entra em órbita. Dá para ver o nome de cada objeto, ir até ele e acompanhar a órbita. Quem volta é recebido conforme o número de visitas, e o site lembra o que a pessoa criou. A identidade visual é o design system **Alvorada** (`src/alvorada/`).
 
-Um processo só: Fastify serve a API e o site na mesma porta, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo. O dono cuida dos objetos e dos textos em `/admin`, sem mexer no código.
+Um processo só: Fastify serve a API e o site na mesma porta, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo. O dono cuida dos objetos, dos textos e do LLM em `/admin`, sem mexer no código.
 
 **Situação:** pronto e testado, ainda fora do ar. O que falta, as decisões e as armadilhas estão no [HANDOFF.md](HANDOFF.md). O [relatório](relatorio/README.md) detalha as lacunas e as ideias de novas funcionalidades.
 
@@ -20,7 +20,10 @@ npm run dev
 
 Abre em http://localhost:5173, e a API reinicia ao salvar. O painel fica em http://localhost:5173/admin. Sem chave, a API usa o **provedor simulado**: respostas prontas e de graça, com banco, cache, limites e validação de verdade.
 
-Para usar um LLM, copie o exemplo e preencha `LLM_API_KEY`:
+Para usar um LLM de verdade, há dois caminhos:
+
+- **Pelo painel:** crie a senha com `npm run senha`, entre em `/admin` e abra "llm". Ver "Escolher o LLM", mais abaixo.
+- **Pelo `.env`:** copie o exemplo e preencha `LLM_API_KEY`.
 
 ```bash
 cp .env.example .env
@@ -38,9 +41,9 @@ cp .env.example .env
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | servidor, limites, avisos, cópia do banco, painel, geometria e textos, em 3 segundos |
+| `npm test` | servidor, limites, visitas, LLM, avisos, cópia do banco, painel, geometria e textos, em 5 segundos |
 | `npm run test:navegador` | monta o site e usa cada parte como um visitante, e o painel como o dono, no Chromium, no Firefox e no WebKit (o motor do Safari) |
-| `npm run avaliar` | faz 125 pedidos ao LLM do `.env` e diz o que piorou. Custa cerca de US$ 0,02, que contam no teto do dia |
+| `npm run avaliar` | faz 125 pedidos ao LLM em uso, o do painel ou o do `.env`, e diz o que piorou. Custa cerca de US$ 0,02, que contam no teto do dia |
 
 Os testes de navegador usam os navegadores do Playwright, que se instalam uma vez só:
 
@@ -67,7 +70,7 @@ A lista de pedidos tem palavrões e símbolos de ódio porque são eles que o si
 
 ## Publicar
 
-No `.env`: `LLM_API_KEY`, `URL_DO_SITE` (o endereço público, para as prévias de link) e, atrás de um proxy, `CONFIAR_PROXY=loopback,uniquelocal`. Depois:
+No `.env`: `URL_DO_SITE` (o endereço público, para as prévias de link) e, atrás de um proxy, `CONFIAR_PROXY=loopback,uniquelocal`. A chave do LLM vai ali, em `LLM_API_KEY`, ou depois, pelo painel. Até lá o site abre, mas ninguém cria nada. Depois:
 
 ```bash
 docker compose up -d --build
@@ -88,7 +91,7 @@ exemplo.com {
 
 ### Entrar no painel
 
-Em `/admin` dá para ver como o site está, cuidar dos objetos em órbita e mudar os textos, os projetos e os contatos. A senha nasce no servidor, que a mostra uma vez só:
+Em `/admin` dá para ver como o site está, cuidar dos objetos em órbita, escolher o LLM e mudar os textos, os projetos e os contatos. A senha nasce no servidor, que a mostra uma vez só:
 
 ```bash
 docker compose exec portal node server/senha.js
@@ -97,16 +100,32 @@ docker compose exec portal node server/senha.js
 Perdeu a senha? Rode de novo: sai outra, e a antiga deixa de valer, junto com as sessões abertas. Fora do Docker, o comando é `npm run senha`.
 
 - **Órbitas:** criar, fixar (o objeto fica sem prazo; cabe até metade da órbita), tirar, bloquear, trocar os nomes e apagar. Vale na hora, e um clique desfaz a última mudança de cada objeto.
+- **LLM:** o serviço, a chave e o modelo que desenham os objetos. Ver "Escolher o LLM", logo abaixo.
 - **Página:** o que você escreve é rascunho, guardado no seu navegador, até clicar em "Publicar". "Ver prévia" abre o site com o rascunho, que só você vê. O histórico guarda as 50 últimas versões, e qualquer uma volta para o rascunho.
+- **Traduzir:** mudou o português? Um clique traduz para os outros três idiomas o que ficou para trás. O que você escreveu à mão não é tocado, e o que veio da IA fica marcado até alguém mexer.
+- **Sugerir:** ao lado de cada texto, a IA propõe três jeitos de dizer, a partir do que você pedir. O escolhido entra no rascunho já traduzido.
+- **Recepção** (em Página): as frases que recebem quem chega, uma lista para cada caso. `{n}` vira o número de visitas e `{objeto}`, o nome do que a pessoa criou. A prévia mostra a frase de qualquer visita.
 - **O banco guarda só o que você mudou.** Os originais continuam no código, e um texto em que ninguém mexeu acompanha as versões novas dele.
-- **Chinês, inglês e espanhol não se traduzem sozinhos:** o painel avisa quando uma mudança ficou só em alguns idiomas.
 
-### Provedor do LLM
+### Escolher o LLM
 
-- **`openai`** é o de produção. O padrão é `gpt-6-luna` para texto e `text-embedding-3-small` para juntar sinônimos.
+No painel, em "llm":
+
+1. Escolha o serviço e cole a chave. Prontos: OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Ollama e LM Studio.
+2. "Buscar modelos" traz a lista do serviço, com o preço quando ele é conhecido.
+3. "Testar e usar" pede um desenho de verdade. **O site só troca de LLM se o desenho sair.** Se não sair, a tela diz o motivo, e o de antes continua.
+
+**Outro serviço** aceita qualquer um que fale a API da OpenAI (a de sempre, Chat Completions, ou a Responses), a da Anthropic ou a do Gemini: escolha "Outro" e escreva o endereço, que costuma terminar em `/v1`. Fora da rede local, só com HTTPS. Para um LLM no mesmo computador, com o site no Docker, o endereço é `http://host.docker.internal:porta/v1`.
+
+- **A chave fica só no servidor,** no banco. Ela não volta para o navegador (a tela mostra as 4 últimas letras), não vai para as cópias nem para o registro, e só é mandada ao servidor para o qual você a deu.
+- **O preço importa:** é com ele que o site soma o gasto e respeita o teto do dia. Confira o que a tela sugere.
+- **O modelo de embeddings,** opcional, junta sinônimos: com ele, "bicicleta" e "bike" viram o mesmo objeto. A Anthropic não tem um.
+- **O que o painel escolhe vale mais que o `.env`.** "Voltar ao .env" desfaz a escolha e apaga a chave do banco.
+
+No `.env`, o serviço vai em `PROVEDOR`. O padrão é `openai`, com o `gpt-6-luna` para texto e o `text-embedding-3-small` para juntar sinônimos. O servidor sabe o preço dos modelos mais usados; com outro, pede `PRECO_ENTRADA` e `PRECO_SAIDA` e só sobe com eles.
+
+- Medido em dezembro de 2026 com o `gpt-6-luna`: cerca de 1 s para entender o pedido, 3 s para gerar e US$ 0,0004 por objeto novo. O teto de US$ 2 por dia dá uns 5 mil objetos.
 - **`opencode-go`** serve para desenvolver. Os [termos do OpenCode](https://opencode.ai/legal/terms-of-service) limitam o serviço ao uso interno, então ele não deve atender um site público.
-- Medido em dezembro de 2026: cerca de 1 s para entender o pedido, 3 s para gerar e US$ 0,0004 por objeto novo. O teto de US$ 2 por dia dá uns 5 mil objetos.
-- Outro modelo exige `PRECO_ENTRADA` e `PRECO_SAIDA`: sem preço não existe teto, e o servidor se recusa a subir.
 
 Todas as variáveis estão explicadas em `.env.example`.
 
@@ -116,7 +135,7 @@ Todas as variáveis estão explicadas em `.env.example`.
 
 | Aviso | O que houve | O que fazer |
 |---|---|---|
-| `llm` | o LLM não passou na última prova | conferir a chave e o saldo no provedor; o motivo está em `docker compose logs` |
+| `llm` | o LLM não passou na última prova, ou ainda não há um | testar no painel, em "llm", que diz o motivo |
 | `teto` | acabou o que o teto do dia já liberou | esperar, ou aumentar `TETO_DIARIO_USD` |
 | `copia` | a cópia do banco falhou | conferir o espaço em disco |
 | `erro` | um visitante encontrou um defeito do servidor | ver `docker compose logs` |
@@ -143,7 +162,7 @@ Para aceitar ou recusar um assunto inteiro, mude a tabela `ASSUNTOS` em `server/
 
 ### Copiar e restaurar o banco
 
-O banco guarda os objetos, **a lista de bloqueios**, **o que você publicou na página**, os limites e o gasto do dia. O servidor faz uma cópia por dia, com o site no ar, confere se ela abre e guarda as 7 últimas em `dados/copias/`. Nela não vai nada sobre visitantes, nem a senha do painel.
+O banco guarda os objetos, **a lista de bloqueios**, **o que você publicou na página**, o LLM escolhido no painel, as visitas, os limites e o gasto do dia. O servidor faz uma cópia por dia, com o site no ar, confere se ela abre e guarda as 7 últimas em `dados/copias/`. Nela não vai nada sobre visitantes, nem a senha do painel, nem o LLM com a chave dele.
 
 Essas cópias moram no mesmo volume do banco: se ele se perder, elas vão junto. Traga-as para fora:
 
@@ -172,7 +191,7 @@ docker compose stop && \
   docker compose up -d
 ```
 
-- **Depois de restaurar, crie a senha do painel de novo** ("Entrar no painel", acima).
+- **Depois de restaurar, crie a senha do painel de novo** ("Entrar no painel", acima) e, se o LLM veio de lá, escolha-o de novo. As visitas recomeçam do zero.
 - **Não copie o `portal.db` direto com o servidor no ar.** Os dados recentes ficam em outro arquivo, o `portal.db-wal`, e a cópia sai incompleta.
 - **Não restaure com `docker compose cp`.** O arquivo volta pertencendo ao root: o site abre, mas ninguém consegue criar nada.
 
@@ -186,7 +205,9 @@ src/app/
   i18n.js               textos pt · en · es · zh-Hans (detecção pelo navegador; ?lang=xx força)
   palco.js              o visual da cena: singularidade, anéis, poeira, cores do tema
   cena.js               a cena do site: objetos dos visitantes, câmera, enquadramento, medição e degraus
-  leve.js               versão leve: o vídeo em loop
+  acompanhar.js         o nome do objeto apontado, e os botões que levam a câmera de um a outro
+  recepcao.js           a frase para quem chega, conforme as visitas, e o aviso no rodapé
+  leve.js               versão leve: o vídeo em loop, que se afasta do texto
   geometria.js          valida o JSON declarativo (no servidor e no navegador) e monta as linhas
   captcha.js            as 10 perguntas do CAPTCHA e a animação de espera
   capacidade.js         teste de capacidade em 3 camadas e limiares
@@ -199,8 +220,9 @@ src/app/
   base.js · moldura.css · tema.js · dom.js   o que o site e o painel dividem: fontes, barra, tema, elementos
 src/admin/              o painel (só em português), que o site não carrega
   main.js · api.js      entrada, telas por endereço · cliente de /api/admin
-  geral.js · orbitas.js · pagina.js · projetos.js   as telas
+  geral.js · orbitas.js · llm.js · pagina.js · projetos.js   as telas
   rascunho.js           as mudanças que ainda não foram publicadas, no navegador do dono
+  traducao.js · assistente.js   o que falta traduzir · os botões "Traduzir" e "Sugerir"
   previa.js             a faixa no alto do site quando o dono confere o rascunho (/?previa)
 src/alvorada/           design system (tokens, Borda, componentes, logos, guia)
 server/
@@ -208,15 +230,17 @@ server/
   config.js             variáveis de ambiente, com erro claro quando falta algo
   desejos.js            o caminho do texto ao objeto: memória → cache → limites → geração
   limites.js            3 por IP/hora, e o teto diário em dólar, que se abre ao longo do dia
-  banco.js              SQLite: modelos, órbitas, memória, limites
+  visitantes.js         quantas vezes cada pessoa veio e o que criou, com um código sorteado
+  banco.js              SQLite: modelos, órbitas, memória, limites, visitas
   copias.js             cópia diária do banco, conferida e sem dados de visitantes
   vigia.js              o que roda sozinho a cada 15 minutos, e os avisos para o dono
-  painel/               o painel: senha e sessão, órbitas com desfazer, publicação e rotas
+  painel/               o painel: senha e sessão, órbitas com desfazer, escolha do LLM, textos com IA, publicação e rotas
   senha.js              cria a senha do painel, pelo terminal
   moderar.js            moderação pelo terminal
   copiar.js             cópia do banco na hora, pelo terminal
-  llm/                  cliente HTTP, instruções, provedores, provedor simulado, atalhos de geometria
-  testes/               servidor, limites, avisos, cópia do banco, painel, geometria e textos (npm test)
+  llm/                  os quatro formatos de API, os serviços e seus preços, o cliente HTTP, as instruções,
+                        o LLM em uso, o simulado e os atalhos de geometria
+  testes/               servidor, limites, visitas, LLM, avisos, cópia do banco, painel, geometria e textos (npm test)
 testes/
   navegador/            o site e o painel, nos três motores (npm run test:navegador)
   llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
@@ -237,6 +261,12 @@ POST /api/normalizar {texto, idioma}  → { status, pedido?, rotulos?, objeto? }
        cache      já existia, em órbita ou guardado: vem em `objeto`
        gibberish · meta · obsceno · limite_ip · teto_diario
 POST /api/gerar {pedido}              → Objeto | 404 pedido_vencido (5 min)
+POST /api/visita {contar?}            → { contando, visitas, topo, objeto }   alguém abriu a página
+       contar     true: quem tinha pedido para ser esquecido mudou de ideia
+       topo       é uma das três pessoas que mais vieram, com 10 visitas ou mais
+       objeto     o último que ela criou: { id, rotulos }, com id null se saiu de órbita, ou null
+POST /api/visita/objeto               → { status: "cache", objeto } | { status: "limite_ip" } | 404   traz de volta o objeto dela
+DELETE /api/visita                    → { contando: false }   esquece a pessoa
 GET  /api/saude                       → { ok: true }   o servidor está de pé
 GET  /api/avisos                      → 200 { avisos: [] } | 503 { avisos: ["llm", "teto", "copia", "erro"] }
 
@@ -257,7 +287,7 @@ Tudo em `/api/admin`. Fora `/sessao`, só responde a quem entrou, e mudanças s�
 GET    /sessao                 → { dentro, temSenha }
 POST   /sessao {senha}         → { dentro, temSenha } e o cookie sp_painel, de 30 dias | 401 senha_errada
 DELETE /sessao                 → sai
-GET    /resumo                 → { avisos, orbitas, gasto, llm, copiadoEm, pagina }
+GET    /resumo                 → { avisos, orbitas, visitantes, gasto, llm, copiadoEm, pagina }
 
 GET    /orbitas?busca&situacao&em&conceito   → { itens: Item[], mais, contagem }   de 24 em 24, do mais novo ao mais antigo
        situacao       orbita | fixado | guardado | bloqueado
@@ -269,6 +299,21 @@ POST   /orbitas/:conceito/por | tirar | fixar | soltar | bloquear | liberar | ap
 PUT    /orbitas/:conceito/nomes {pt, en, es, "zh-Hans"}   → { item, desfazer } | 400 nome_vazio
 POST   /desfazer {id}          → { item } | 410 tarde_demais   só a última mudança de cada objeto
 
+GET    /llm                    → { origem, nome, conexao, reserva, chaves, servicos, protocolos, teto }   a chave, nunca: só o fim dela
+       origem         painel | env | simulado | nenhum
+POST   /llm/modelos {servico, protocolo, endereco?, chave?}   → { endereco, modelos: [{ id, nome, tipo, precos }] }
+       protocolo      chat | responses | anthropic | gemini
+       endereco       só do Ollama, do LM Studio e de "outro"
+       chave          vazia: a que já está guardada, se for do mesmo servidor
+POST   /llm/testar {servico, protocolo, endereco?, chave?, modelo, vetorModelo?, esforco, precos: { entrada, saida, vetor }}
+                               → o mesmo de GET /llm, com { prova, falsos, desfazer }   desenha uma melancia e, se der certo, passa a usar
+POST   /llm/desfazer {id}      → o mesmo de GET /llm | 410 tarde_demais   só a última troca
+DELETE /llm                    → o mesmo de GET /llm   volta ao .env e apaga a chave
+
+POST   /textos/traduzir {textos: [{ campo, projeto?, linhas, vizinhos?, para }]}
+                               → { textos: [{ n, idioma, linhas }], custo, falha }   n: o lugar no pedido
+POST   /textos/sugerir {campo, linhas, pedido?, vizinhos?}   → { opcoes: [[linha, …], …], custo }
+
 GET    /pagina                 → { versao, mudancas, criadaEm, versoes }   versão 0: a do código
 PUT    /pagina {base, mudancas}   → o mesmo | 409 conflito, com o mesmo | 422 nao_confere { erros }
        base           a versão que a pessoa estava vendo
@@ -276,9 +321,10 @@ PUT    /pagina {base, mudancas}   → o mesmo | 409 conflito, com o mesmo | 422 
 
 Item  = { conceito, rotulos, geometria, situacao, fixado, criadoEm, entrouEm, saiEm }
 Erros = 401 sem_sessao · 403 outro_site
+        502 { erro: "llm", porque, dito }   o LLM falhou: o motivo, e o que o serviço disse · 409 teto, sem_llm
 ```
 
-Os campos de `mudancas` estão em `src/app/catalogo.js`.
+Os campos de `mudancas`, e o `campo` de cada texto, estão em `src/app/catalogo.js`.
 
 ## Como cada decisão da nota virou código
 
@@ -286,13 +332,15 @@ Os campos de `mudancas` estão em `src/app/catalogo.js`.
 - **Geração:** o JSON só tem números e nomes de primitivas (`caixa`, `esfera`, `cilindro`, `cone`, `toro`, `lathe`, `extrusao`), até 30 partes. É validado no servidor antes de ir para o banco e de novo no navegador. **Nada vindo do LLM é executado.**
 - **Sinônimos:** o conceito é comparado por nome e depois por embedding dos rótulos nos quatro idiomas. *Carro*, *automóvel* e *car* são o mesmo objeto.
 - **Render:** cada objeto vira uma geometria de linhas mesclada. **Só o objeto da sessão ganha cor de destaque** (`--sinal`, com órbita própria). O que os visitantes criam gira em pé, para dar para reconhecer.
+- **Órbitas:** passar o mouse mostra o nome do objeto, e um clique ou um toque leva a câmera até ele, que ela passa a acompanhar. Os botões do alto da tela fazem o mesmo pelo teclado e com leitor de tela, do objeto mais novo ao mais antigo, e depois os cinco sólidos de sempre. "Soltar" ou Escape volta à visão aberta.
 - **CAPTCHA:** uma pergunta sorteada, nenhuma resposta errada. Se a resposta vier antes do modelo, entra "colapsando a função de onda…". Cache hit pula o CAPTCHA. Escape fecha, e o objeto aparece mesmo assim.
 - **Limites:** 3 criações por IP/hora (cache não conta, e criação que falha é devolvida) e US$ 2 por dia. Em IPv6 conta a rede da casa, e o bloco em volta dela vale por 8 visitantes. O teto se abre ao longo do dia: um quarto à meia-noite UTC, o resto aos poucos. Quando sobra pouco, cada visitante pode criar menos, até 1 por hora, para dar para mais gente. O pior custo de cada chamada é reservado antes de ela ser feita, então pedidos simultâneos não furam o teto.
-- **Sessão:** cookie `sp_objeto` de 7 dias, só com o id. Se o objeto sumiu, a câmera volta à visão aberta e o campo reaparece.
+- **Recepção:** uma frase para quem chega pela primeira vez, outras para quem volta, para quem já veio 10 vezes, para os três que mais vieram e para a 42ª visita. Recarregar a página em menos de meia hora não conta outra visita. Se o objeto da pessoa ainda está em órbita, a câmera vai até ele; se já saiu, um clique o traz de volta, sem pagar outro desenho.
+- **Sessão:** o cookie `sp_visita`, de 1 ano, tem um código sorteado, e o `sp_objeto`, de 7 dias, o id do objeto. Se o objeto sumiu com a página aberta, a câmera volta à visão aberta e o campo reaparece.
 - **Dispositivos lentos:** porteiro (WebGL2 sem emulação) → `detect-gpu` (0–1 leve, 2 completa com ajustes, 3 completa) → medição real durante a saudação (mediana < 30 fps → leve). Depois, monitoramento: média < 45 fps em 3 janelas desce um degrau (resolução → desfoque → 40 objetos); no último, < 24 fps → leve. O resultado fica no `localStorage`; a economia de dados vale na hora e não fica salva.
-- **Versão leve:** vídeo de 12 s em loop, gravado da própria cena, e "Que haja…" que responde só com propaganda, sem chamar a API, com um texto para cada motivo (celular, PC, sem 3D, economia de dados). O botão "carregar mesmo assim" força a completa.
+- **Versão leve:** vídeo de 12 s em loop, gravado da própria cena, e "Que haja…" que responde só com propaganda, sem chamar a API, com um texto para cada motivo (celular, PC, sem 3D, economia de dados). O vídeo cresce o que for preciso para a singularidade não ficar atrás do texto. O botão "carregar mesmo assim" força a completa.
 - **3D que falha:** se a cena não abre, ou se o navegador toma o WebGL e não devolve em 5 s, entra a versão leve com um aviso. Nada fica salvo, então recarregar tenta de novo.
 - **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, a cena vem parada e a câmera não segue a rolagem, mas criar funciona. Na versão leve, só uma imagem é baixada.
 - **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
 - **Textos do painel:** o servidor põe no HTML o que o dono publicou. A página já nasce com os textos novos, e os buscadores e as prévias de link leem o título e a descrição certos. Um projeto escondido não vai nem no código da página.
-- **Privacidade:** o texto digitado vai para o provedor do LLM, que o interpreta. O servidor guarda só o conceito resultante; do texto e do IP fica apenas um HMAC, que não vai para as cópias do banco. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
+- **Privacidade:** o texto digitado vai para o provedor do LLM, que o interpreta. O servidor guarda só o conceito resultante; do texto e do IP fica apenas um HMAC, que não vai para as cópias do banco. Das visitas, ele guarda quantas foram, quando foi a última e o último objeto criado, sob o HMAC do código sorteado. O rodapé avisa e tem um botão para ser esquecido, e quem passa um ano sem voltar é esquecido sozinho. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
