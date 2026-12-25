@@ -5,7 +5,7 @@ import { criarEscolha } from './llm.js';
 import { criarOrbitas } from './orbitas.js';
 import { criarPagina } from './pagina.js';
 
-export function criarPainel({ config, banco, limites, desejos, vigia, copias, llm, agora = Date.now, log, deps }) {
+export function criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, agora = Date.now, log, deps }) {
   const orbitas = criarOrbitas({ banco, desejos, limites: config.limites, agora, log });
   const pagina = criarPagina({ banco, agora });
   return {
@@ -19,6 +19,7 @@ export function criarPainel({ config, banco, limites, desejos, vigia, copias, ll
       return {
         avisos: vigia.avisos(),
         orbitas: orbitas.contar(),
+        visitantes: visitantes.contar(),
         gasto: { hoje: limites.gastoHoje(), liberado: limites.liberado(), teto: config.limites.tetoDiarioUsd },
         llm: { nome: llm.provedor().nome, origem: llm.origem(), provar: vigia.provar, provadoEm: vigia.provadoEm() },
         copiadoEm: copias.ultimaEm(),

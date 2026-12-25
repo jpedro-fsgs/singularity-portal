@@ -7,6 +7,7 @@ import { criarLimites } from '../limites.js';
 import { criarAtual } from '../llm/atual.js';
 import { criarPainel } from '../painel/index.js';
 import { criarVigia } from '../vigia.js';
+import { criarVisitantes } from '../visitantes.js';
 
 export const HORA = 3600 * 1000, DIA = 24 * HORA;
 export const CAIXA = { partes: [{ tipo: 'caixa', dim: [1, 1, 1] }] };
@@ -67,13 +68,14 @@ export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanc
   const limites = criarLimites({ banco, limites: config.limites, agora });
   const llm = criarAtual({ config, banco, simulado: provedor, deps });
   const desejos = criarDesejos({ config, banco, limites, provedor: llm.provedor, agora });
-  const vigia = criarVigia({ desejos, limites, copias, provedor: llm.provedor, provar: true, agora });
-  const painel = criarPainel({ config, banco, limites, desejos, vigia, copias, llm, agora, deps });
+  const visitantes = criarVisitantes({ banco, limites, desejos, agora });
+  const vigia = criarVigia({ desejos, limites, visitantes, copias, provedor: llm.provedor, provar: true, agora });
+  const painel = criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, agora, deps });
   const criar = async (texto, ip = '203.0.113.1', idioma = 'pt') => {
     const r = await desejos.normalizar({ texto, idioma, ip });
     return r.pedido ? { ...r, objeto: await desejos.gerar(r.pedido) } : r;
   };
-  return { config, banco, limites, llm, desejos, vigia, painel, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
+  return { config, banco, limites, llm, desejos, visitantes, vigia, painel, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
 }
 
 /** O servidor, com o dono já dentro do painel. `pedir` devolve [código, resposta, resposta inteira]. */

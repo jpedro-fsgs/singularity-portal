@@ -156,6 +156,17 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
       return p.promessa;
     },
 
+    /** { id, rotulos } do objeto de um conceito, com id null se ele saiu de órbita. null: apagado ou bloqueado. */
+    ondeEsta: (conceito) => banco.ondeEsta(conceito, prazo()),
+    /** O objeto de um conceito que já existe volta à órbita, sem LLM. Conta como um pedido. null: apagado ou bloqueado. */
+    trazerDeVolta({ conceito, ip }) {
+      const modelo = conceito && banco.modeloPorConceito(conceito);
+      if (!modelo || modelo.bloqueado) return null;
+      if (!limites.podeIp(ip, 'desejo')) return { status: 'limite_ip' };
+      limites.usarIp(ip, 'desejo');
+      return entregarPronto(modelo);
+    },
+
     /** { etag, corpo } com os objetos vivos, prontos para enviar. */
     universo() {
       const versao = banco.versaoExterna();

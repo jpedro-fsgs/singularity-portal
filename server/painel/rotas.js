@@ -1,5 +1,6 @@
 // As rotas de /api/admin. Sem sessão, só dá para perguntar se há uma, entrar e sair.
 import { TEXTOS } from '../../src/app/catalogo.js';
+import { gravarCookie, lerCookie } from '../cookies.js';
 import { IDIOMAS } from '../desejos.js';
 import { PROTOCOLOS } from '../llm/protocolos.js';
 import { SERVICOS } from '../llm/servicos.js';
@@ -7,7 +8,7 @@ import { SESSAO_MS } from './acesso.js';
 import { ESFORCOS, OUTRO } from './llm.js';
 
 const COOKIE = 'sp_painel';
-const chave = (req) => req.headers.cookie?.split('; ').find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+const chave = (req) => lerCookie(req, COOKIE);
 
 /** Só o próprio site muda alguma coisa aqui: outro que a pessoa tenha aberto não faz pedidos em nome dela. */
 function deOutroSite({ method, headers, host }) {
@@ -52,7 +53,7 @@ export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, assistente, resumo
     if (deOutroSite(req)) return resposta.code(403).send({ erro: 'outro_site' });
     if (!req.routeOptions.config.aberta && !acesso.vale(chave(req))) return resposta.code(401).send({ erro: 'sem_sessao' });
   });
-  const guardar = (req, resposta, valor, segundos) => resposta.header('Set-Cookie', `${COOKIE}=${valor}; Path=/api/admin; Max-Age=${segundos}; HttpOnly; SameSite=Strict${req.protocol === 'https' ? '; Secure' : ''}`);
+  const guardar = (req, resposta, valor, segundos) => gravarCookie(req, resposta, { nome: COOKIE, valor, caminho: '/api/admin', segundos });
 
   api.get('/sessao', aberta, async (req) => ({ dentro: acesso.vale(chave(req)), temSenha: acesso.temSenha() }));
   api.post('/sessao', { ...aberta, schema: corpo({ senha: texto(100) }) }, async (req, resposta) => {

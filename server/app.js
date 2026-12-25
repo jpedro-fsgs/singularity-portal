@@ -4,8 +4,10 @@ import compress from '@fastify/compress';
 import estatico from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { gravarCookie, lerCookie } from './cookies.js';
 import { falhaDoLlm, IDIOMAS } from './desejos.js';
 import { rotasDoPainel } from './painel/rotas.js';
+import { LEMBRAR_MS, NAO_CONTAR } from './visitantes.js';
 
 // Tudo é servido daqui: nada de script, fonte ou chamada para outro domínio.
 const CSP = [
@@ -30,7 +32,14 @@ const corpoGerar = {
   properties: { pedido: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' } },
 };
 
-export async function criarApp({ config, desejos, vigia, painel, dist, logger = false }) {
+// o corpo é obrigatório: um pedido em JSON, outro site não consegue fazer em nome do visitante
+const corpoVisita = { type: 'object', additionalProperties: false, properties: { contar: { type: 'boolean' } } };
+
+const VISITA = 'sp_visita'; // o código do visitante, ou NAO_CONTAR
+const codigoDe = (req) => lerCookie(req, VISITA);
+const guardarCodigo = (req, resposta, valor) => gravarCookie(req, resposta, { nome: VISITA, valor, caminho: '/api', segundos: LEMBRAR_MS / 1000 });
+
+export async function criarApp({ config, desejos, visitantes, vigia, painel, dist, logger = false }) {
   const app = Fastify({
     logger,
     trustProxy: config.confiarProxy,
@@ -86,12 +95,27 @@ export async function criarApp({ config, desejos, vigia, painel, dist, logger = 
       const inicio = performance.now();
       const r = await desejos.normalizar({ texto: req.body.texto, idioma: req.body.idioma, ip: req.ip });
       req.log.info({ status: r.status, ms: Math.round(performance.now() - inicio) }, 'desejo'); // sem texto e sem IP
+      if (r.objeto) visitantes.criou(codigoDe(req), r.objeto.conceito);
       return r;
     });
 
     api.post('/gerar', { schema: { body: corpoGerar } }, async (req, resposta) => {
       const objeto = await desejos.gerar(req.body.pedido);
+      if (objeto) visitantes.criou(codigoDe(req), objeto.conceito);
       return objeto ?? resposta.code(404).send({ erro: 'pedido_vencido' });
+    });
+
+    // ── quem volta: quantas vezes já veio e o objeto que criou ──
+    api.post('/visita', { schema: { body: corpoVisita } }, async (req, resposta) => {
+      const { codigo, ...visita } = visitantes.chegou({ codigo: codigoDe(req), ip: req.ip, contar: req.body.contar });
+      if (codigo) guardarCodigo(req, resposta, codigo);
+      return visita;
+    });
+    api.post('/visita/objeto', async (req, resposta) => visitantes.trazerDeVolta({ codigo: codigoDe(req), ip: req.ip }) ?? resposta.code(404).send({ erro: 'nao_encontrado' }));
+    api.delete('/visita', async (req, resposta) => {
+      visitantes.esquecer(codigoDe(req));
+      guardarCodigo(req, resposta, NAO_CONTAR);
+      return { contando: false };
     });
 
     // no npm run dev, quem entrega o HTML é o Vite, e o site busca aqui o que está publicado

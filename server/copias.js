@@ -1,6 +1,6 @@
 // Cópia diária do banco, com o servidor no ar, em dados/copias/. O README diz como levar para fora e restaurar.
-// Vão os objetos, os bloqueios, o que o dono publicou na página e os gastos. Nada sobre visitantes: nem os HMACs, nem
-// a chave deles (o servidor cria outra). Nem a senha do painel, que uma cópia velha traria de volta depois de trocada,
+// Vão os objetos, os bloqueios, o que o dono publicou na página e os gastos. Nada sobre visitantes: nem as visitas, nem
+// os HMACs, nem a chave deles (o servidor cria outra). Nem a senha do painel, que uma cópia velha traria de volta depois de trocada,
 // nem a chave do LLM.
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ export function criarCopias({ banco, caminho, agora = Date.now }) {
         const copia = new DatabaseSync(nova);
         try {
           // secure_delete: o que sai é zerado no arquivo, não só marcado como livre. E o diário da mudança fica na memória
-          copia.exec("PRAGMA journal_mode = MEMORY; PRAGMA secure_delete = ON; DELETE FROM memoria; DELETE FROM eventos_ip; DELETE FROM sessoes; DELETE FROM ajustes;");
+          copia.exec("PRAGMA journal_mode = MEMORY; PRAGMA secure_delete = ON; DELETE FROM memoria; DELETE FROM eventos_ip; DELETE FROM visitantes; DELETE FROM sessoes; DELETE FROM ajustes;");
           const { integrity_check: estado } = copia.prepare('PRAGMA integrity_check').get();
           if (estado !== 'ok') throw new Error(`a cópia saiu com defeito: ${estado}`);
         } finally { copia.close(); }

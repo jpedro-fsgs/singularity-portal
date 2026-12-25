@@ -50,6 +50,14 @@ const MIGRACOES = [
      mudancas TEXT NOT NULL,         -- {"tagline.pt": "…"}: só o que difere do código
      criada_em INTEGER NOT NULL
    ) STRICT;`,
+  // quem já veio ao site (server/visitantes.js)
+  `CREATE TABLE visitantes (
+     id TEXT PRIMARY KEY,            -- HMAC do código que fica no cookie, nunca o código
+     visitas INTEGER NOT NULL,
+     visto_em INTEGER NOT NULL,
+     conceito TEXT                   -- o último objeto que criou
+   ) STRICT;
+   CREATE INDEX visitantes_por_visitas ON visitantes(visitas);`,
 ];
 const PAGINAS_GUARDADAS = 50;
 
@@ -145,6 +153,16 @@ export function abrirBanco(caminho) {
     fecharSessao: db.prepare('DELETE FROM sessoes WHERE id = ?'),
     fecharSessoes: db.prepare('DELETE FROM sessoes WHERE criada_em <= ?'),
 
+    visitar: db.prepare('UPDATE visitantes SET visitas = visitas + (visto_em <= :saiuAte), visto_em = :agora WHERE id = :id RETURNING visitas, conceito'),
+    chegar: db.prepare('INSERT INTO visitantes (id, visitas, visto_em) VALUES (?, 1, ?) RETURNING visitas, conceito'),
+    conceitoDe: db.prepare('SELECT conceito FROM visitantes WHERE id = ?'),
+    criou: db.prepare('UPDATE visitantes SET conceito = ? WHERE id = ?'),
+    vieramMais: db.prepare('SELECT COUNT(*) AS n FROM visitantes WHERE visitas > ?'),
+    visitantes: db.prepare('SELECT COUNT(*) AS todos, COALESCE(SUM(visitas > 1), 0) AS voltaram FROM visitantes'),
+    esquecerVisitante: db.prepare('DELETE FROM visitantes WHERE id = ?'),
+    limparVisitantes: db.prepare('DELETE FROM visitantes WHERE visto_em <= ?'),
+    cortarVisitantes: db.prepare('DELETE FROM visitantes WHERE id IN (SELECT id FROM visitantes ORDER BY visitas > 1 DESC, visto_em DESC LIMIT -1 OFFSET ?)'),
+
     paginas: db.prepare('SELECT versao, mudancas, criada_em FROM paginas ORDER BY versao DESC LIMIT ?'),
     publicar: db.prepare('INSERT INTO paginas (mudancas, criada_em) VALUES (?, ?) RETURNING versao'),
     cortarPaginas: db.prepare(`DELETE FROM paginas WHERE versao <= ? - ${PAGINAS_GUARDADAS}`),
@@ -181,6 +199,12 @@ export function abrirBanco(caminho) {
     },
     /** Quando entrou em órbita o próximo objeto a vencer; null se nenhum tem prazo. */
     primeiroAVencer: () => q.primeiroAVencer.get().em,
+    /** { id, rotulos } do objeto de um conceito, com id null se ele não está em órbita. null se o conceito não existe ou está bloqueado. */
+    ondeEsta(conceito, { agora, vidaMs }) {
+      q.expirar.run(agora - vidaMs);
+      const modelo = q.modeloPorConceito.get(conceito);
+      return modelo && !modelo.bloqueado ? { id: q.vivoDoModelo.get(modelo.id)?.id ?? null, rotulos: JSON.parse(modelo.rotulos) } : null;
+    },
     /** O objeto deste modelo que já está em órbita ou, se não houver, um novo com a geometria guardada. */
     trazerModelo: (modelo, prazo) => emTransacao(() => trazerModelo(modelo, prazo)),
 
@@ -218,6 +242,19 @@ export function abrirBanco(caminho) {
     desfazerIp: (id) => { q.desfazerIp.run(id); },
     gastoDoDia: (dia) => q.gasto.get(dia)?.usd ?? 0,
     somarGasto: (dia, usd) => { q.somarGasto.run(dia, usd); },
+
+    // ── visitantes ──
+    /** Mais uma visita, se a anterior acabou até `saiuAte`. { visitas, conceito }, ou null se o banco não conhece este id. */
+    visitar: (id, { agora, saiuAte }) => q.visitar.get({ id, agora, saiuAte }) ?? null,
+    chegar: (id, agora) => q.chegar.get(id, agora),
+    conceitoDe: (id) => q.conceitoDe.get(id)?.conceito ?? null,
+    criou: (id, conceito) => { q.criou.run(conceito, id); },
+    vieramMais: (visitas) => q.vieramMais.get(visitas).n,
+    esquecerVisitante: (id) => { q.esquecerVisitante.run(id); },
+    /** Quantos o banco conhece, e quantos deles vieram mais de uma vez. */
+    contarVisitantes: () => ({ ...q.visitantes.get() }),
+    /** Passando de `maximo`, saem primeiro os que só vieram uma vez, dos mais antigos aos mais novos. */
+    faxinaDeVisitantes({ vistosAte, maximo }) { q.limparVisitantes.run(vistosAte); q.cortarVisitantes.run(maximo); },
 
     // ── moderação ──
     /** Muda quando outro processo (server/moderar.js) altera o banco. */

@@ -4,6 +4,8 @@ import { isIPv6 } from 'node:net';
 
 const HORA = 3600 * 1000, DIA = 24 * HORA;
 const POR_BLOCO = 8;         // visitantes que um bloco de IPv6 vale: a operadora do celular pode pôr vários no mesmo
+const VISITANTES_POR_HORA = 60; // numa faculdade, muita gente sai pelo mesmo endereço
+const CUSTAM = new Set(['leitura', 'criacao']); // o que passa pelo LLM
 const DE_SAIDA = 0.25;       // parte do teto liberada à meia-noite (UTC); o resto se abre ao longo do dia
 const APERTO = DE_SAIDA / 2; // sobrando menos que esta parte do teto, cada visitante passa a poder menos
 
@@ -29,8 +31,8 @@ export function redesDoIp(ip) {
 export function criarLimites({ banco, limites, agora = Date.now }) {
   const hmac = (texto) => createHmac('sha256', banco.segredo).update(texto).digest('base64url');
   const dia = () => new Date(agora()).toISOString().slice(0, 10); // dia em UTC
-  // desejo: qualquer pedido. leitura: texto novo, que o LLM precisa entender. criacao: objeto novo
-  const maximos = { desejo: limites.desejosPorHora, leitura: limites.desejosPorHora, criacao: limites.criacoesPorHora };
+  // desejo: qualquer pedido. leitura: texto novo, que o LLM precisa entender. criacao: objeto novo. visitante: alguém que o site ainda não conhece
+  const maximos = { desejo: limites.desejosPorHora, leitura: limites.desejosPorHora, criacao: limites.criacoesPorHora, visitante: VISITANTES_POR_HORA };
   let reservado = 0; // chamadas em andamento, ainda sem custo conhecido
   let negadoEm = -Infinity;
   // quem gastar tudo de uma vez para a criação por um tempo, não até o dia seguinte
@@ -48,7 +50,7 @@ export function criarLimites({ banco, limites, agora = Date.now }) {
    */
   function maximo(tipo, doBloco) {
     const aperto = limites.tetoDiarioUsd * APERTO, usd = sobra();
-    const folga = tipo === 'desejo' || usd >= aperto ? 1 : Math.max(0, usd / aperto);
+    const folga = !CUSTAM.has(tipo) || usd >= aperto ? 1 : Math.max(0, usd / aperto);
     const peso = doBloco ? 1 + (POR_BLOCO - 1) * folga : 1;
     return Math.max(Math.min(1, maximos[tipo]), Math.ceil(maximos[tipo] * folga * peso));
   }

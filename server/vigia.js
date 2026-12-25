@@ -4,7 +4,7 @@ import { custoDeUmObjeto, falhaDoLlm } from './desejos.js';
 const HORA = 3600 * 1000, DIA = 24 * HORA;
 
 /** @param {{ provar: boolean }} o provar: pergunta algo ao LLM uma vez por dia, para a chave vencida aparecer antes do visitante */
-export function criarVigia({ desejos, limites, copias, provedor, provar, agora = Date.now, log = { info() {}, warn() {}, error() {} } }) {
+export function criarVigia({ desejos, limites, visitantes, copias, provedor, provar, agora = Date.now, log = { info() {}, warn() {}, error() {} } }) {
   let suspeito = true, llmFalhou = false, provadoEm = -Infinity; // a primeira ronda sempre prova
   let copiaFalhou = false, erroEm = -Infinity, anteriores = '';
 
@@ -55,7 +55,7 @@ export function criarVigia({ desejos, limites, copias, provedor, provar, agora =
     provadoEm: () => (Number.isFinite(provadoEm) ? provadoEm : null),
     /** Nunca lança: uma tarefa que quebra não impede as outras nem derruba o servidor. */
     async ronda() {
-      for (const tarefa of [desejos.faxina, copiar, provarLlm, anotar]) {
+      for (const tarefa of [desejos.faxina, visitantes.faxina, copiar, provarLlm, anotar]) {
         try { await tarefa(); } catch (e) { falhou(e); log.error({ erro: e.message }, 'a ronda falhou'); }
       }
     },

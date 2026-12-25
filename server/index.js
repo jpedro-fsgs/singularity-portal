@@ -10,6 +10,7 @@ import { criarLimites } from './limites.js';
 import { criarAtual } from './llm/atual.js';
 import { criarPainel } from './painel/index.js';
 import { criarVigia } from './vigia.js';
+import { criarVisitantes } from './visitantes.js';
 
 let config;
 try { config = lerConfig(); } catch (e) {
@@ -27,10 +28,11 @@ const repasse = {}; // o log só existe depois do Fastify
 const log = Object.fromEntries(['info', 'warn', 'error'].map((nivel) => [nivel, (...a) => repasse.log?.[nivel](...a)]));
 const llm = criarAtual({ config, banco, log }), { provedor } = llm;
 const desejos = criarDesejos({ config, banco, limites, provedor, log });
+const visitantes = criarVisitantes({ banco, limites, desejos });
 const copias = criarCopias({ banco, caminho });
-const vigia = criarVigia({ desejos, limites, provedor, copias, provar: config.producao, log });
-const painel = criarPainel({ config, banco, limites, desejos, vigia, copias, llm, log });
-const app = await criarApp({ config, desejos, vigia, painel, dist: resolve(raiz, 'dist'), logger: { level: config.nivelLog } });
+const vigia = criarVigia({ desejos, limites, visitantes, provedor, copias, provar: config.producao, log });
+const painel = criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, log });
+const app = await criarApp({ config, desejos, visitantes, vigia, painel, dist: resolve(raiz, 'dist'), logger: { level: config.nivelLog } });
 repasse.log = app.log;
 
 if (config.aviso && llm.origem() !== 'painel') app.log.warn(config.aviso);
