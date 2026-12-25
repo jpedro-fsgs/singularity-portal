@@ -40,7 +40,7 @@ const escolhido = {
 const varios = (items, maxItems, minItems = 0) => ({ type: 'array', minItems, maxItems, items });
 const objeto = (properties, required) => corpo(properties, required).body;
 const paraEscrever = { campo: um([...TEXTOS.keys()]), linhas: varios(texto(4000), 20), vizinhos: varios(objeto({ nome: texto(200), texto: texto(4000) }), 12) };
-const paraTraduzir = objeto({ ...paraEscrever, projeto: texto(100), para: { ...varios(um(IDIOMAS.slice(1)), 3, 1), uniqueItems: true } }, ['campo', 'linhas', 'para']);
+const paraTraduzir = objeto({ ...paraEscrever, item: texto(100), para: { ...varios(um(IDIOMAS.slice(1)), 3, 1), uniqueItems: true } }, ['campo', 'linhas', 'para']);
 
 const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, tarde_demais: 410, teto: 409, sem_llm: 409, llm: 502 };
 const responder = (resposta, r) => (r.erro ? resposta.code(STATUS[r.erro] ?? 400).send(r) : r);

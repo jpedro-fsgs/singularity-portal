@@ -10,7 +10,7 @@ export const previa = endereco.has('previa');
 let noAr = mudancasNoAr();
 if (import.meta.env.DEV) noAr = await fetch('/api/mudancas').then((r) => r.json()).catch(() => ({})); // o Vite não põe no HTML
 export const mudancas = previa ? { ...noAr, ...mudancasDoRascunho() } : noAr;
-export const { t, contato, projetos } = montarConteudo(mudancas, idioma);
+export const { t, contato, projetos, partes } = montarConteudo(mudancas, idioma);
 
 document.documentElement.lang = t.htmlLang;
 const pegar = (chave) => chave.split('.').reduce((o, k) => o?.[k], t);

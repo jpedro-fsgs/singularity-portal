@@ -1,5 +1,5 @@
 // O que está traduzido e o que falta. O português manda: quando ele muda, os outros idiomas precisam acompanhar.
-import { CHAVES, DO_PROJETO, GRUPOS, igual, lerCampo, nomeDoCampo, TEXTOS } from '../app/catalogo.js';
+import { CHAVES, GRUPOS, igual, lerCampo, LISTAS, nomeDoCampo, TEXTOS } from '../app/catalogo.js';
 import { IDIOMAS } from '../app/i18n.js';
 import { NOMES } from './pecas.js';
 
@@ -9,7 +9,7 @@ export const verIdiomas = (idiomas) => listar.format(idiomas.map((i) => NOMES[i]
 const vazio = (v) => ![v].flat().some((t) => t?.trim());
 
 // ── cada texto, com o jeito de ler e de escrever no rascunho ─────────────
-// `noAr` de um projeto novo é undefined. As notas dizem o que a IA escreveu, e a partir de que português (ver rascunho.js).
+// `noAr` de um item novo é undefined. As notas dizem o que a IA escreveu, e a partir de que português (ver rascunho.js).
 function completar(rascunho, texto) {
   const nota = (idioma) => rascunho.nota(`${texto.id}.${idioma}`);
   /** O que está no idioma saiu da IA, e ninguém mexeu depois. */
@@ -26,7 +26,9 @@ function completar(rascunho, texto) {
     },
   };
 }
-const verVizinhos = (campos, ler) => campos.map((c) => ({ nome: c.rotulo, texto: [ler(c)].flat().join(' | ') })).filter((v) => v.texto.trim());
+const VIZINHO = 2000; // letras: do texto ao lado basta o começo, e o servidor recusa o que passa de 4000
+const cortar = (t) => (t.length > VIZINHO ? `${t.slice(0, VIZINHO)}…` : t);
+const verVizinhos = (campos, ler) => campos.map((c) => ({ nome: c.rotulo, texto: cortar([ler(c)].flat().join(' | ')) })).filter((v) => v.texto.trim());
 
 export function textoDaPagina(rascunho, campo) {
   const chave = (idioma, { id, traduz } = campo) => (traduz ? `${id}.${idioma}` : id), secao = GRUPOS.flatMap((g) => g.secoes).find((s) => s.campos.includes(campo));
@@ -38,20 +40,22 @@ export function textoDaPagina(rascunho, campo) {
     vizinhos: () => verVizinhos(secao.campos.filter((c) => c !== campo && TEXTOS.has(c.id)), (c) => rascunho.valor(chave(PT, c))),
   });
 }
-/** `i`: o lugar do projeto na lista agora. Ele pode mudar, então quem espera uma resposta procura de novo (ver achar). */
-export function textoDoProjeto(rascunho, i, campo) {
-  const projeto = rascunho.valor('projetos')[i], { slug } = projeto, publicado = rascunho.publicado('projetos').find((p) => p.slug === slug);
-  const limpo = (v) => lerCampo(campo, v).valor ?? v; // com um projeto pela metade, o rascunho guarda a lista toda como foi digitada
+/** Como chamar um item de uma das LISTAS. `i`: o lugar dele, para quem ainda não tem título. */
+export const nomeDoItem = (chave, { titulo }, i) => titulo.pt.trim() || `${LISTAS[chave].um} ${Number(i) + 1}`;
+/** Um texto de um item. `i`: o lugar dele na lista agora. Pode mudar, então quem espera uma resposta procura de novo (ver achar). */
+export function textoDoItem(rascunho, i, campo) {
+  const { em, nome } = campo, item = rascunho.valor(em)[i], { slug } = item, publicado = rascunho.publicado(em).find((p) => p.slug === slug);
+  const limpo = (v) => lerCampo(campo, v).valor ?? v; // com um item pela metade, o rascunho guarda a lista toda como foi digitada
   return completar(rascunho, {
-    campo, i, projeto: slug, id: `projetos.${slug || i}.${campo.nome}`, nome: `${projeto.titulo.pt.trim() || `Projeto ${i + 1}`}: ${campo.rotulo}`,
-    agora: (idioma) => limpo(rascunho.valor('projetos')[i][campo.nome][idioma]),
-    noAr: (idioma) => publicado?.[campo.nome][idioma],
+    campo, i, item: slug, id: `${em}.${slug || i}.${nome}`, nome: `${nomeDoItem(em, item, i)}: ${campo.rotulo}`,
+    agora: (idioma) => limpo(rascunho.valor(em)[i][nome][idioma]),
+    noAr: (idioma) => publicado?.[nome][idioma],
     escrever(idioma, valor) {
-      const lista = structuredClone(rascunho.valor('projetos'));
-      lista[i][campo.nome][idioma] = valor;
-      rascunho.escrever('projetos', lista);
+      const lista = structuredClone(rascunho.valor(em));
+      lista[i][nome][idioma] = valor;
+      rascunho.escrever(em, lista);
     },
-    vizinhos: () => verVizinhos(DO_PROJETO.filter((c) => c !== campo), (c) => projeto[c.nome].pt),
+    vizinhos: () => verVizinhos(LISTAS[em].escritos.filter((c) => c !== campo), (c) => item[c.nome].pt),
   });
 }
 
@@ -77,14 +81,14 @@ export const avisoDaIA = (texto, idioma) => (!texto.daIA(idioma) ? '' : idioma =
 /** Os textos em que o rascunho mexe. Fora dele, nada fica sem tradução. */
 function mexidos(rascunho) {
   const campos = new Set(rascunho.mudadas().map((chave) => CHAVES.get(chave).campo));
-  return [...campos].flatMap((campo) => (campo.tipo === 'projetos' ? rascunho.valor('projetos').flatMap((_, i) => DO_PROJETO.map((c) => textoDoProjeto(rascunho, i, c)))
-    : campo.traduz ? [textoDaPagina(rascunho, campo)] : []));
+  const dosItens = ({ id }) => rascunho.valor(id).flatMap(({ titulo }, i) => (titulo ? LISTAS[id].escritos.map((c) => textoDoItem(rascunho, i, c)) : [])); // uma seção do código não tem textos na lista
+  return [...campos].flatMap((campo) => (campo.id in LISTAS ? dosItens(campo) : campo.traduz ? [textoDaPagina(rascunho, campo)] : []));
 }
 export const pendentes = (rascunho) => mexidos(rascunho).map((texto) => ({ texto, para: semTraducao(texto) })).filter(({ para }) => para.length);
 
-/** O mesmo texto no rascunho de agora. undefined se o projeto saiu da lista. */
-export function achar(rascunho, { campo, projeto, i }) {
-  if (projeto === undefined) return textoDaPagina(rascunho, campo);
-  const lista = rascunho.valor('projetos'), onde = lista[i]?.slug === projeto ? i : lista.findIndex((p) => p.slug === projeto); // sem nome ainda, dois podem ter a mesma pasta: vazia
-  return onde < 0 ? undefined : textoDoProjeto(rascunho, onde, campo);
+/** O mesmo texto no rascunho de agora. undefined se o item saiu da lista. */
+export function achar(rascunho, { campo, item, i }) {
+  if (!campo.em) return textoDaPagina(rascunho, campo);
+  const lista = rascunho.valor(campo.em), onde = lista[i]?.slug === item ? i : lista.findIndex((p) => p.slug === item); // sem nome ainda, dois projetos podem ter a mesma pasta: vazia
+  return onde < 0 ? undefined : textoDoItem(rascunho, onde, campo);
 }

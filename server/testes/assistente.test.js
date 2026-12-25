@@ -56,14 +56,15 @@ test('o que não coube nem na segunda vez volta assim mesmo, e o que veio quebra
 
 test('quem volta ao português publicado recebe a tradução publicada, sem gastar nada', async () => {
   const { traduzir, perguntas, painel } = await subir(traduz);
-  const projetos = original('projetos');
+  const projetos = original('projetos'), emTodos = (pt, outros) => ({ pt, en: outros, es: outros, 'zh-Hans': outros });
   projetos[0].titulo.en = 'Published';
-  painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'No ar', 'tagline.en': 'On air', projetos } });
-  const { slug, titulo } = projetos[0], doProjeto = { campo: 'projetos.titulo', projeto: slug, para: ['en'] };
-  const [, r] = await traduzir({ ...TAGLINE, linhas: ['  No   ar '] }, { ...doProjeto, linhas: [titulo.pt] }, { ...TAGLINE, campo: 'sobre', linhas: original('sobre.pt') });
-  assert.deepEqual([r.textos.map((t) => t.linhas), r.custo, perguntas.length], [[['On air'], ['Published'], original('sobre.en')], 0, 0]);
-  await traduzir({ ...doProjeto, linhas: ['Outro nome'] }, { ...doProjeto, projeto: 'ainda-nao-existe', linhas: ['Novo'] });
-  assert.deepEqual(perguntas[0].dados.texts.map((t) => t.before), [{ pt: [titulo.pt], to: ['Published'] }, undefined]);
+  const partes = [...original('privacidade.partes'), { slug: 'nova', visivel: true, titulo: emTodos('Onde mora', 'Home'), texto: emTodos(['Aqui.', 'Ali.'], ['Here.', 'There.']) }];
+  assert.ok(painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'No ar', 'tagline.en': 'On air', projetos, 'privacidade.partes': partes } }).versao);
+  const { slug, titulo } = projetos[0], doProjeto = { campo: 'projetos.titulo', item: slug, para: ['en'] }, daSecao = { campo: 'privacidade.partes.texto', item: 'nova', para: ['en'] };
+  const [, r] = await traduzir({ ...TAGLINE, linhas: ['  No   ar '] }, { ...doProjeto, linhas: [titulo.pt] }, { ...TAGLINE, campo: 'sobre', linhas: original('sobre.pt') }, { ...daSecao, linhas: ['Aqui.', 'Ali.'] });
+  assert.deepEqual([r.textos.map((t) => t.linhas), r.custo, perguntas.length], [[['On air'], ['Published'], original('sobre.en'), ['Here.', 'There.']], 0, 0]);
+  await traduzir({ ...doProjeto, linhas: ['Outro nome'] }, { ...doProjeto, item: 'ainda-nao-existe', linhas: ['Novo'] }, { ...daSecao, item: 'ip', linhas: ['As do código não têm texto na lista.'] });
+  assert.deepEqual(perguntas[0].dados.texts.map((t) => t.before), [{ pt: [titulo.pt], to: ['Published'] }, undefined, undefined]);
 });
 
 test('se um idioma falha, os outros valem; se falham todos, vem o motivo', async () => {
@@ -87,7 +88,7 @@ test('sem dinheiro no dia ou sem LLM, nada é pedido', async () => {
 
 test('o que não é texto da página, ou não se traduz, não passa', async () => {
   const { traduzir, sugerir, pedir, perguntas } = await subir(traduz);
-  const ruins = [{ campo: 'inventado' }, { campo: 'contato.email' }, { campo: 'projetos' }, { campo: 'pagina.titulo' }, { para: [] }, { para: ['pt'] }, { para: ['en', 'en'] }, { para: ['fr'] }, { linhas: [] }, { linhas: [' '] }, { linhas: ['x'.repeat(4001)] }];
+  const ruins = [{ campo: 'inventado' }, { campo: 'contato.email' }, { campo: 'projetos' }, { campo: 'privacidade.partes' }, { campo: 'pagina.titulo' }, { para: [] }, { para: ['pt'] }, { para: ['en', 'en'] }, { para: ['fr'] }, { linhas: [] }, { linhas: [' '] }, { linhas: ['x'.repeat(4001)] }];
   for (const ruim of ruins) assert.deepEqual(await traduzir({ ...TAGLINE, ...ruim }), [400, { erro: 'pedido_invalido' }], JSON.stringify(ruim).slice(0, 60));
   assert.deepEqual(await traduzir(...Array(13).fill(TAGLINE)), [400, { erro: 'pedido_invalido' }]);
   for (const ruim of [{ campo: 'contato.github' }, { campo: '__proto__' }, { pedido: 'x'.repeat(301) }, { vizinhos: [{ nome: 'x' }] }]) assert.deepEqual(await sugerir(ruim), [400, { erro: 'pedido_invalido' }], JSON.stringify(ruim).slice(0, 60));

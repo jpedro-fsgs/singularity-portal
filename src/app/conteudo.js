@@ -30,6 +30,10 @@ export const projetosOriginais = () => textos('pt').projetos.map(({ slug }, i) =
   return { slug, link: LINKS_PROJETOS[slug] ?? '', visivel: true, titulo: emCada('titulo'), descricao: emCada('descricao'), tags: emCada('tags') };
 });
 
+/** As seções do aviso de privacidade que vêm do código, na ordem dele. Os textos de cada uma estão em textos().privacidade, com este nome. */
+export const PARTES = ['escrita', 'visitas', 'ip', 'navegador', 'ausentes', 'direitos'];
+export const partesOriginais = () => PARTES.map((slug) => ({ slug, visivel: true }));
+
 /** Os botões de contato, só os preenchidos: o rótulo e os atributos do link. */
 export const contatos = ({ email, github, linkedin }) => [
   email && { rotulo: 'email.sh', href: `mailto:${email}` },
@@ -48,5 +52,8 @@ export function montarConteudo(mudancas, idioma) {
   }
   const projetos = (mudancas.projetos ?? projetosOriginais()).filter((p) => p.visivel)
     .map(({ slug, link, titulo, descricao, tags }) => ({ slug, link, titulo: titulo[idioma], descricao: descricao[idioma], tags: tags[idioma] }));
-  return { t, contato, projetos };
+  // as que o dono criou trazem os próprios textos; as do código, só o lugar e se aparecem
+  const partes = (mudancas['privacidade.partes'] ?? partesOriginais()).filter((p) => p.visivel)
+    .map(({ slug, titulo, texto }) => (titulo ? { slug, titulo: titulo[idioma], texto: texto[idioma] } : { slug, ...t.privacidade[slug] }));
+  return { t, contato, projetos, partes };
 }

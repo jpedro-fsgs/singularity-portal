@@ -1,7 +1,7 @@
 // O que o dono pode mudar na página: cada campo, como se chama, onde aparece e quanto cabe nele.
 // O painel usa para montar os formulários, e o servidor, para conferir antes de publicar. A página não carrega este módulo.
 import { CONTATO, PAGINA } from './config.js';
-import { projetosOriginais } from './conteudo.js';
+import { PARTES, partesOriginais, projetosOriginais } from './conteudo.js';
 import { IDIOMAS, textos } from './i18n.js';
 
 // ── campos ───────────────────────────────────────────────────────────────
@@ -13,6 +13,8 @@ const lista = (id, tipo, rotulo, max, itens, ajuda) => ({ id, tipo, rotulo, max,
 const frases = (id, rotulo, ajuda) => lista(id, 'frases', rotulo, 160, 12, ajuda);
 /** Um texto com lugares que o site preenche: sem uma das marcas, a página deixaria de dizer aquilo. */
 const comMarcas = (campo, ...marcas) => ({ ...campo, marcas });
+/** Os parágrafos de uma seção do aviso de privacidade, que é leitura longa. */
+const doAviso = (id) => lista(id, 'paragrafos', 'Parágrafos', 600, 8, 'Uma linha em branco separa um do outro.');
 /** O mesmo em qualquer idioma. */
 const unico = (id, tipo, rotulo, max, ajuda) => ({ id, tipo, rotulo, max, ajuda, traduz: false });
 
@@ -142,28 +144,28 @@ export const GRUPOS = [
     { titulo: 'Enquanto o desenho não chega', ajuda: 'As frases se revezam.', campos: [0, 1, 2, 3, 4].map((n) => texto(`espera.${n}`, `Frase ${n + 1}`, 50)) },
   ] },
   { id: 'privacidade', titulo: 'Privacidade', endereco: '/privacidade', secoes: [
-    { titulo: 'No portfólio', campos: [
-      texto('privacidade.link', 'Link para a página', 24, 'No rodapé, abaixo do “Que haja…” e na barra dela.'),
-      texto('privacidade.aviso', 'Aviso abaixo do campo', 100, 'O link vem depois. Na versão leve, que não manda nada ao LLM, ele não aparece.'),
-    ] },
     { titulo: 'Abertura', ajuda: 'A página conta o que o site guarda e manda para fora. Escreva só o que ele faz de verdade.', campos: [
       texto('privacidade.titulo', 'Título', 30),
       texto('privacidade.abertura', 'Abertura', 200, 'Também é a descrição da página nos buscadores.'),
       texto('privacidade.atualizada', 'Antes da data', 24, 'O site põe o dia em que um destes textos mudou por último.'),
     ] },
-    { titulo: 'O que a pessoa escreve', ajuda: '{servico} vira o nome do serviço de LLM em uso, e {dias}, quanto o objeto fica em órbita.', campos: [
+    { campos: [
+      { id: 'privacidade.partes', tipo: 'partes', rotulo: 'Seções', traduz: false, ajuda: 'Abra uma para mudar o texto. As que vêm com o site dá para esconder, mas não remover. Crie outras para o que faltar, como quem hospeda o site.' },
+    ] },
+    // o que há dentro de cada seção que vem do código: o painel mostra na ficha dela (`parte`: qual)
+    { parte: 'escrita', titulo: 'O que a pessoa escreve', ajuda: '{servico} vira o nome do serviço de LLM em uso, e {dias}, quanto o objeto fica em órbita.', campos: [
       texto('privacidade.escrita.titulo', 'Título', 60),
-      comMarcas(lista('privacidade.escrita.texto', 'paragrafos', 'Parágrafos', 400, 8, 'Uma linha em branco separa um do outro.'), '{servico}', '{dias}'),
+      comMarcas(doAviso('privacidade.escrita.texto'), '{servico}', '{dias}'),
       texto('privacidade.escrita.deFora', 'Sobre o serviço', 260, 'Vem depois do nome dele. Some quando o LLM roda na sua rede ou está desligado.'),
       texto('privacidade.servico.proprio', 'Em vez do nome: um LLM na sua rede', 80),
       texto('privacidade.servico.outro', 'Em vez do nome: um serviço fora da lista', 80, 'O endereço dele não aparece.'),
       texto('privacidade.servico.ninguem', 'Em vez do nome: sem LLM', 80),
     ] },
-    { titulo: 'As visitas', campos: [
+    { parte: 'visitas', titulo: 'As visitas', campos: [
       texto('privacidade.visitas.titulo', 'Título', 60),
-      lista('privacidade.visitas.texto', 'paragrafos', 'Parágrafos', 400, 8, 'Uma linha em branco separa um do outro.'),
+      doAviso('privacidade.visitas.texto'),
     ] },
-    { titulo: 'O quadro com o que o site lembra', ajuda: 'Os outros textos dele são os do rodapé, em Recepção.', campos: [
+    { parte: 'visitas', titulo: 'O quadro com o que o site lembra', ajuda: 'Os outros textos dele são os do rodapé, em Recepção.', campos: [
       texto('privacidade.visitas.quadro', 'Título', 60),
       texto('privacidade.visitas.vezes', 'Quantas visitas', 30),
       texto('privacidade.visitas.ultima', 'Quando foi a última', 30),
@@ -171,13 +173,13 @@ export const GRUPOS = [
       texto('privacidade.visitas.nada', 'Para quem não foi contado', 100),
       texto('privacidade.visitas.naoContar', 'Botão de nem começar a contar', 40),
     ] },
-    { titulo: 'O endereço IP', campos: [
+    { parte: 'ip', titulo: 'O endereço IP', campos: [
       texto('privacidade.ip.titulo', 'Título', 60),
-      lista('privacidade.ip.texto', 'paragrafos', 'Parágrafos', 400, 8),
+      doAviso('privacidade.ip.texto'),
     ] },
-    { titulo: 'O que fica no navegador', ajuda: 'O nome, o tipo e o prazo de cada um vêm do código.', campos: [
+    { parte: 'navegador', titulo: 'O que fica no navegador', ajuda: 'O nome, o tipo e o prazo de cada um vêm do código.', campos: [
       texto('privacidade.navegador.titulo', 'Título', 60),
-      lista('privacidade.navegador.texto', 'paragrafos', 'Parágrafos', 400, 8),
+      doAviso('privacidade.navegador.texto'),
       texto('privacidade.navegador.itens.visita', 'sp_visita', 160),
       texto('privacidade.navegador.itens.objeto', 'sp_objeto', 160),
       texto('privacidade.navegador.itens.tema', 'sp:tema', 160),
@@ -185,13 +187,17 @@ export const GRUPOS = [
       texto('privacidade.navegador.itens.capacidade', 'sp:capacidade', 160),
       texto('privacidade.navegador.semPrazo', 'Prazo dos que não vencem', 30),
     ] },
-    { titulo: 'O que o site não tem', campos: [
+    { parte: 'ausentes', titulo: 'O que o site não tem', campos: [
       texto('privacidade.ausentes.titulo', 'Título', 60),
-      lista('privacidade.ausentes.texto', 'paragrafos', 'Parágrafos', 400, 8),
+      doAviso('privacidade.ausentes.texto'),
     ] },
-    { titulo: 'Quem responde', ajuda: 'Os endereços de Contato vêm logo depois.', campos: [
+    { parte: 'direitos', titulo: 'Quem responde', ajuda: 'Os endereços de Contato vêm logo depois.', campos: [
       texto('privacidade.direitos.titulo', 'Título', 60),
-      lista('privacidade.direitos.texto', 'paragrafos', 'Parágrafos', 400, 8, 'Uma linha em branco separa um do outro.'),
+      doAviso('privacidade.direitos.texto'),
+    ] },
+    { titulo: 'No portfólio', campos: [
+      texto('privacidade.link', 'Link para a página', 24, 'No rodapé, abaixo do “Que haja…” e na barra dela.'),
+      texto('privacidade.aviso', 'Aviso abaixo do campo', 100, 'O link vem depois. Na versão leve, que não manda nada ao LLM, ele não aparece.'),
     ] },
   ] },
   { id: 'barra', titulo: 'Barra', secoes: [
@@ -222,32 +228,40 @@ export const GRUPOS = [
   ] },
 ];
 
-export const PROJETOS = 12; // quantos cabem
-/** O que cada projeto tem escrito. `nome` é onde fica dentro dele. */
-export const DO_PROJETO = [
-  { nome: 'titulo', ...texto('projetos.titulo', 'Título', 60) },
-  { nome: 'descricao', ...texto('projetos.descricao', 'Descrição', 260) },
-  { nome: 'tags', ...lista('projetos.tags', 'etiquetas', 'Etiquetas', 30, 6, 'Separe com vírgulas. Até 6.') },
-];
+/** O que cada item de uma lista tem escrito. `nome` é onde fica dentro dele, e `em`, a lista. */
+const dentroDe = (em, campos) => Object.entries(campos).map(([nome, criar]) => ({ ...criar(`${em}.${nome}`), nome, em }));
+/** As listas que o dono aumenta, encurta e reordena. `cabem`: quantos itens. Cada item tem um `slug` só dele. */
+export const LISTAS = {
+  projetos: { um: 'Projeto', nomes: 'projetos', cabem: 12, originais: projetosOriginais, escritos: dentroDe('projetos', {
+    titulo: (id) => texto(id, 'Título', 60),
+    descricao: (id) => texto(id, 'Descrição', 260),
+    tags: (id) => lista(id, 'etiquetas', 'Etiquetas', 30, 6, 'Separe com vírgulas. Até 6.'),
+  }) },
+  'privacidade.partes': { um: 'Seção', nomes: 'seções', cabem: PARTES.length + 12, originais: partesOriginais, escritos: dentroDe('privacidade.partes', {
+    titulo: (id) => texto(id, 'Título', 60),
+    texto: doAviso,
+  }) },
+};
 
 const CAMPOS = GRUPOS.flatMap((g) => g.secoes).flatMap((s) => s.campos);
-/** chave → { campo, idioma }. Um campo que se traduz tem uma chave por idioma: "tagline.pt". */
-export const CHAVES = new Map(CAMPOS.flatMap((campo) => (campo.traduz ? IDIOMAS.map((idioma) => [`${campo.id}.${idioma}`, { campo, idioma }]) : [[campo.id, { campo, idioma: null }]])));
-/** id → campo, de tudo o que se escreve, inclusive dentro dos projetos: é com o que a IA pode ajudar. */
-export const TEXTOS = new Map([...CAMPOS.filter((c) => !['email', 'link', 'projetos'].includes(c.tipo)), ...DO_PROJETO].map((c) => [c.id, c]));
+/** Um campo que se traduz tem uma chave por idioma: "tagline.pt". */
+export const chavesDe = ({ id, traduz }) => (traduz ? IDIOMAS.map((idioma) => `${id}.${idioma}`) : [id]);
+/** chave → { campo, idioma } */
+export const CHAVES = new Map(CAMPOS.flatMap((campo) => chavesDe(campo).map((chave, i) => [chave, { campo, idioma: campo.traduz ? IDIOMAS[i] : null }])));
+/** id → campo, de tudo o que se escreve, inclusive dentro das listas: é com o que a IA pode ajudar. */
+export const TEXTOS = new Map([...CAMPOS.filter((c) => !['email', 'link'].includes(c.tipo) && !(c.id in LISTAS)), ...Object.values(LISTAS).flatMap((l) => l.escritos)].map((c) => [c.id, c]));
 
-/** Onde o campo aparece: a parte da página, a seção, se houver, e o nome dele. */
+/** Onde o campo aparece: a parte da página, a seção e a lista, se houver, e o nome dele. */
 export function lugarDoCampo(campo) {
-  if (DO_PROJETO.includes(campo)) return ['Projetos', 'Cartões', campo.rotulo];
-  const grupo = GRUPOS.find((g) => g.secoes.some((s) => s.campos.includes(campo)));
-  return [grupo.titulo, grupo.secoes.find((s) => s.campos.includes(campo)).titulo, campo.rotulo].filter(Boolean);
+  const naTela = campo.em ? CHAVES.get(campo.em).campo : campo, grupo = GRUPOS.find((g) => g.secoes.some((s) => s.campos.includes(naTela)));
+  return [grupo.titulo, grupo.secoes.find((s) => s.campos.includes(naTela)).titulo, campo.em && naTela.rotulo, campo.rotulo].filter(Boolean);
 }
 /** "Projetos: Título da seção": o nome do campo sozinho se repete pela página. */
 export const nomeDoCampo = (campo) => lugarDoCampo(campo).slice(-2).join(': ');
 
 /** O que está no código, para onde "voltar ao original" leva. */
 export function original(chave) {
-  if (chave === 'projetos') return projetosOriginais();
+  if (chave in LISTAS) return LISTAS[chave].originais();
   const { campo, idioma } = CHAVES.get(chave);
   const raiz = idioma ? textos(idioma) : { contato: CONTATO, pagina: PAGINA };
   return campo.id.split('.').reduce((o, nome) => o[nome], raiz);
@@ -310,21 +324,40 @@ function lerLink(bruto, max, dominio) {
   return { valor: url.href };
 }
 
-function lerProjetos(bruto) {
-  const erros = {}, valor = [], slugs = new Set();
-  const ler = (onde, r) => { for (const [dentro, e] of Object.entries(r.erros ?? {})) erros[dentro ? `${onde}.${dentro}` : onde] = e; return r.valor; };
-  const lidos = Array.isArray(bruto) ? bruto : [];
-  if (lidos.length > PROJETOS) return falha(`Cabem até ${PROJETOS} projetos.`);
-  lidos.forEach((p, i) => { // na ordem do formulário: o painel leva ao primeiro erro
-    const escritos = Object.fromEntries(DO_PROJETO.map((campo) => [campo.nome, Object.fromEntries(IDIOMAS.map((idioma) => [idioma, ler(`${i}.${campo.nome}.${idioma}`, lerCampo(campo, p?.[campo.nome]?.[idioma]))]))]));
-    const link = ler(`${i}.link`, lerLink(p?.link, 300)), slug = umaLinha(p?.slug);
-    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) erros[`${i}.slug`] = 'Use só letras minúsculas sem acento, números e traços.';
-    else if (slugs.has(slug)) erros[`${i}.slug`] = 'Outro projeto já usa este nome.';
-    slugs.add(slug);
-    valor.push({ slug, link, visivel: p?.visivel !== false, ...escritos });
-  });
-  if (!valor.some((p) => p.visivel)) return falha('Deixe ao menos um projeto à mostra: a barra do site tem uma janela só para eles.');
+/** Uma das LISTAS. `lerItem(item, ler)` devolve o item limpo, e `ler(onde, lido)` anota os erros no lugar deles: "2.titulo.en". */
+function lerItens(chave, lidos, semNenhum, lerItem) {
+  const { cabem, nomes } = LISTAS[chave], erros = {};
+  if (lidos.length > cabem) return falha(`Cabem até ${cabem} ${nomes}.`);
+  const valor = lidos.map((item, i) => lerItem(item, (onde, lido) => {
+    for (const [dentro, e] of Object.entries(lido.erros ?? {})) erros[[i, onde, dentro].filter((parte) => parte !== '').join('.')] = e;
+    return lido.valor;
+  }));
+  if (!valor.some((item) => item.visivel)) return falha(semNenhum);
   return Object.keys(erros).length ? { erros } : { valor };
+}
+/** O que o item tem escrito, nos 4 idiomas. */
+const lerEscritos = (chave, item, ler) => Object.fromEntries(LISTAS[chave].escritos.map((campo) =>
+  [campo.nome, Object.fromEntries(IDIOMAS.map((idioma) => [idioma, ler(`${campo.nome}.${idioma}`, lerCampo(campo, item?.[campo.nome]?.[idioma]))]))]));
+
+function lerProjetos(bruto) {
+  const slugs = new Set();
+  return lerItens('projetos', Array.isArray(bruto) ? bruto : [], 'Deixe ao menos um projeto à mostra: a barra do site tem uma janela só para eles.', (p, ler) => {
+    const escritos = lerEscritos('projetos', p, ler), link = ler('link', lerLink(p?.link, 300)), slug = umaLinha(p?.slug); // na ordem do formulário: o painel leva ao primeiro erro
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) ler('slug', falha('Use só letras minúsculas sem acento, números e traços.'));
+    else if (slugs.has(slug)) ler('slug', falha('Outro projeto já usa este nome.'));
+    slugs.add(slug);
+    return { slug, link, visivel: p?.visivel !== false, ...escritos };
+  });
+}
+
+/** Com as seções do código que faltarem, cada uma depois da que vem antes dela lá: a lista publicada não conhece a que uma versão nova trouxe. */
+const comAsDoCodigo = (lista) => PARTES.reduce((l, slug, i) => (l.some((p) => p.slug === slug) ? l : l.toSpliced(i && l.findIndex((p) => p.slug === PARTES[i - 1]) + 1, 0, { slug })), lista);
+/** As seções do aviso. Das que vêm do código ficam só o lugar e se aparecem: os textos delas são campos à parte, e o que ninguém mudou acompanha o código. */
+function lerPartes(bruto) {
+  const vistas = new Set(), nova = (slug) => typeof slug === 'string' && /^[a-z0-9]{1,20}$/.test(slug) && !vistas.has(slug) && vistas.add(slug);
+  const lidas = (Array.isArray(bruto) ? bruto : []).filter((p) => nova(p?.slug));
+  return lerItens('privacidade.partes', comAsDoCodigo(lidas), 'Deixe ao menos uma seção à mostra.', (p, ler) =>
+    ({ slug: p.slug, visivel: p.visivel !== false, ...(!PARTES.includes(p.slug) && lerEscritos('privacidade.partes', p, ler)) }));
 }
 
 /** Lê o valor de um campo vindo do formulário: { valor } já limpo, ou { erros } com a mensagem de cada lugar. */
@@ -337,6 +370,7 @@ export function lerCampo(campo, bruto) {
     case 'email': return lerEmail(bruto, campo.max);
     case 'link': return lerLink(bruto, campo.max, DOMINIOS[campo.id]);
     case 'projetos': return lerProjetos(bruto);
+    case 'partes': return lerPartes(bruto);
   }
   return falha('Este campo não existe.');
 }
@@ -356,5 +390,5 @@ export function juntar(noAr, mudancas) {
   return { junto, erros: Object.keys(erros).length ? erros : null };
 }
 
-/** O que foi gravado por uma versão antiga do código e hoje não existe mais, ou não cabe, fica de fora. */
-export const limpar = (mudancas) => Object.fromEntries(Object.entries(mudancas).filter(([chave, valor]) => !conferir(chave, valor).erros));
+/** O que foi gravado por uma versão antiga do código, como esta lê. O que hoje não existe mais, ou não cabe, fica de fora. */
+export const limpar = (mudancas) => Object.fromEntries(Object.entries(mudancas).map(([chave, valor]) => [chave, conferir(chave, valor)]).filter(([, lido]) => !lido.erros).map(([chave, { valor }]) => [chave, valor]));

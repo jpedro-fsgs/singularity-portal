@@ -1,20 +1,23 @@
 // Página: os textos, os projetos e os contatos do site. Nada vai ao ar antes de "Publicar": até lá, é rascunho deste navegador.
 import { el } from '../app/dom.js';
-import { CHAVES, conferir, GRUPOS, igual, nomeDoCampo, TEXTOS } from '../app/catalogo.js';
+import { CHAVES, chavesDe, conferir, GRUPOS, igual, LISTAS, nomeDoCampo, TEXTOS } from '../app/catalogo.js';
 import { RASCUNHO } from '../app/conteudo.js';
 import { IDIOMAS, textos } from '../app/i18n.js';
 import { pedir } from './api.js';
 import { criarAssistente } from './assistente.js';
-import { agrupar, anunciar, cabecalho, campoDeTexto, carregando, discreto, naoCarregou, NOMES, ocupar, principal, quando, secundario, subtitulo } from './pecas.js';
-import { criarProjetos, FORMATOS, nomearLugar } from './projetos.js';
+import { FORMATOS, nomearLugar } from './fichas.js';
+import { criarPartes } from './partes.js';
+import { agrupar, anunciar, cabecalho, campoDeTexto, carregando, discreto, mudancasNoTexto, naoCarregou, NOMES, ocupar, principal, quando, secundario, subtitulo } from './pecas.js';
+import { criarProjetos } from './projetos.js';
 import { criarRascunho } from './rascunho.js';
-import { avisoDaIA, porQueFalta, PT, semTraducao, textoDaPagina, verIdiomas } from './traducao.js';
+import { avisoDaIA, nomeDoItem, porQueFalta, PT, semTraducao, textoDaPagina, verIdiomas } from './traducao.js';
 
 const HISTORICO = 'historico';
-const chavesDe = ({ id, traduz }) => (traduz ? IDIOMAS.map((idioma) => `${id}.${idioma}`) : [id]);
 const camposDe = (grupo) => grupo.secoes.flatMap((s) => s.campos);
 const grupoDe = (campo) => GRUPOS.find((g) => camposDe(g).includes(campo));
 const simples = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+/** Tudo o que está escrito num valor, seja um texto, uma lista deles ou um item com vários. */
+const dizeres = (v) => (typeof v === 'string' ? [v] : Object.values(v ?? {}).flatMap(dizeres));
 const listar = new Intl.ListFormat('pt-BR');
 
 /** Os campos de várias chaves, com os idiomas quando não são todos. */
@@ -22,7 +25,6 @@ function descrever(chaves) {
   const porCampo = Map.groupBy(chaves, (chave) => CHAVES.get(chave).campo);
   return [...porCampo].map(([campo, dele]) => nomeDoCampo(campo) + (campo.traduz && dele.length < IDIOMAS.length ? ` (${dele.map((c) => NOMES[CHAVES.get(c).idioma]).join(', ')})` : ''));
 }
-const mudancasNoTexto = (n) => (n === 1 ? '1 mudança' : `${n} mudanças`);
 
 export function telaPagina(rota) {
   const rascunho = criarRascunho(localStorage);
@@ -30,10 +32,11 @@ export function telaPagina(rota) {
   let aberto = null;         // id do grupo na tela
   let tentou = false;        // já tentou publicar: agora todo erro aparece
   const vivos = new Map();   // chave → { atualizar(), focar(lugar) } do que está na tela
-  const assistente = criarAssistente({ rascunho, atualizar, mudou, dizer, levarA(texto, idioma) {
-    const i = rascunho.valor('projetos').findIndex((p) => p.slug === texto.projeto);
-    return levarA([texto.projeto === undefined ? [`${texto.campo.id}.${idioma}`, ''] : ['projetos', `${i}.${texto.campo.nome}.${idioma}`]])[0];
+  const assistente = criarAssistente({ rascunho, atualizar, mudou, dizer, levarA({ campo: { id, em, nome }, item }, idioma) {
+    return levarA([em ? [em, `${ondeEsta(em, item)}.${nome}.${idioma}`] : [`${id}.${idioma}`, '']])[0];
   } });
+  /** O lugar de um item numa das LISTAS agora: a pessoa pode mudar a ordem. */
+  const ondeEsta = (chave, slug) => rascunho.valor(chave).findIndex((item) => item.slug === slug);
 
   // ── um campo, nos 4 idiomas quando se traduz ──
   function criarCampo(campo) {
@@ -56,7 +59,7 @@ export function telaPagina(rota) {
         if (idioma) e.ajudar(avisoDaIA(texto, idioma));
         e.errar(saiu || tentou || (idioma && texto.daIA(idioma)) ? conferir(chave, valor).erros?.[''] : '');
       };
-      vivos.set(chave, { atualizar, focar: () => e.entrada.focus() });
+      vivos.set(chave, { atualizar, focar() { e.entrada.closest('details')?.setAttribute('open', ''); e.entrada.focus(); } }); // pode estar numa ficha fechada
       return e;
     });
     if (!campo.traduz) return ajuda ? el('div', { class: 'campo' }, entradas[0].elemento, ajuda.painel) : entradas[0].elemento;
@@ -95,10 +98,13 @@ export function telaPagina(rota) {
   const achados = el('ul', { class: 'partes__lista', hidden: true }), quantosAchados = el('p', { class: 'alv-ui-body-s', role: 'status' });
   const procura = campoDeTexto({ id: 'procura', rotulo: 'Procurar um texto', type: 'search', oninput: procurar });
   function procurar() {
-    const termo = simples(procura.entrada.value.trim()), tem = (t) => simples(t).includes(termo);
+    const termo = simples(procura.entrada.value.trim()), tem = (v) => dizeres(v).some((t) => simples(t).includes(termo));
+    const achado = (nome, ir) => el('li', {}, discreto(nome, { onclick: ir }));
     const campos = !termo ? [] : GRUPOS.flatMap(camposDe).flatMap((campo) => {
-      const chave = chavesDe(campo).find((c) => tem(JSON.stringify(rascunho.valor(c)))) ?? (tem(nomeDoCampo(campo)) && chavesDe(campo)[0]); // no idioma em que o texto está
-      return chave ? [el('li', {}, discreto(nomeDoCampo(campo), { onclick: () => irPara(chave) }))] : [];
+      const itens = campo.id in LISTAS ? rascunho.valor(campo.id).flatMap((item, i) => (item.titulo && tem(item) ? [achado(`${campo.rotulo}: ${nomeDoItem(campo.id, item, i)}`, () => irPara(campo.id, String(ondeEsta(campo.id, item.slug))))] : [])) : [];
+      if (itens.length) return itens;
+      const chave = chavesDe(campo).find((c) => !(c in LISTAS) && tem(rascunho.valor(c))) ?? (tem(nomeDoCampo(campo)) && chavesDe(campo)[0]); // no idioma em que o texto está
+      return chave ? [achado(nomeDoCampo(campo), () => irPara(chave))] : [];
     });
     achados.replaceChildren(...campos);
     achados.hidden = !termo; listaDePartes.hidden = !!termo;
@@ -118,16 +124,18 @@ export function telaPagina(rota) {
     vivos.clear();
     links.forEach(({ grupo: g, link }) => (g.id === aberto ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current')));
     const titulo = subtitulo(grupo.titulo, { id: 'parte-titulo' });
-    meio.replaceChildren(titulo, ...(aberto === HISTORICO ? [criarHistorico()] : grupo.secoes.map((s) => el('div', { class: 'secao' },
-      s.titulo && el('h3', { class: 'alv-title', text: s.titulo }), s.ajuda && el('p', { class: 'alv-campo__ajuda', text: s.ajuda }),
-      ...s.campos.map((c) => {
-        if (c.tipo !== 'projetos') return criarCampo(c);
-        const projetos = criarProjetos({ rascunho, mudou, exigir: () => tentou, assistente });
-        vivos.set('projetos', projetos);
-        return agrupar({ ...c, aoLado: [criarEstado(c)] }, projetos.elemento);
-      })))));
+    meio.replaceChildren(titulo, ...(aberto === HISTORICO ? [criarHistorico()] : grupo.secoes.filter((s) => !s.parte).map((s) => criarSecao(s))));
     atualizar();
     if (focar) { scrollTo(0, 0); titulo.focus({ preventScroll: true }); }
+  }
+  /** Uma seção do catálogo, com os campos dela. `nivel` é o do título. */
+  function criarSecao({ titulo, ajuda, campos }, nivel = 'h3') {
+    return el('div', { class: 'secao' }, titulo && el(nivel, { class: 'alv-title', text: titulo }), ajuda && el('p', { class: 'alv-campo__ajuda', text: ajuda }), ...campos.map((c) => (c.id in LISTAS ? criarLista(c) : criarCampo(c))));
+  }
+  function criarLista(campo) {
+    const lista = { projetos: criarProjetos, partes: criarPartes }[campo.tipo]({ rascunho, mudou, exigir: () => tentou, assistente, criarSecao });
+    vivos.set(campo.id, lista);
+    return agrupar({ ...campo, titulo: true, aoLado: [criarEstado(campo)] }, lista.elemento);
   }
   /** Leva a um campo, onde quer que ele esteja. `lugar` é dentro dele: "0.titulo.en". */
   function irPara(chave, lugar = '') {
@@ -174,7 +182,7 @@ export function telaPagina(rota) {
     (botoes.hidden ? meio.querySelector('h2') : publicar.querySelector('button')).focus();
   } });
   /** O atalho para o primeiro de uma lista de [chave, lugar]. Acertado um, o próximo toma a vez. */
-  const levarA = ([[chave, lugar], ...outros]) => [discreto(lugar ? nomearLugar(rascunho.valor(chave), lugar) : descrever([chave])[0], { onclick: () => irPara(chave, lugar) }), outros.length ? `e mais ${outros.length}` : ''];
+  const levarA = ([[chave, lugar], ...outros]) => [discreto(lugar ? nomearLugar(chave, rascunho.valor(chave), lugar) : descrever([chave])[0], { onclick: () => irPara(chave, lugar) }), outros.length ? `e mais ${outros.length}` : ''];
   const oQueFalta = () => Object.entries(rascunho.erros()).flatMap(([chave, erros]) => Object.keys(erros).map((lugar) => [chave, lugar]));
   const contarFaltas = (n) => `${n === 1 ? 'Falta acertar 1 campo' : `Faltam acertar ${n} campos`} para publicar`;
 

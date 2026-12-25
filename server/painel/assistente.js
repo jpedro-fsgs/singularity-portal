@@ -90,9 +90,9 @@ function lerTraducao({ campo, linhas: originais }, devolvidas) {
 /** @param {{ llm: () => object, limites: object, pagina: { noAr: () => { mudancas: object } } }} o `llm`: o que está em uso */
 export function criarAssistente({ llm, limites, pagina }) {
   const noAr = (chave) => pagina.noAr().mudancas[chave] ?? original(chave);
-  /** Um texto de um projeto pelo nome da pasta dele, ou um campo da página. undefined se ele ainda não foi publicado. */
-  function publicado({ campo, projeto }, idioma) {
-    return campo.nome ? noAr('projetos').find((p) => p.slug === projeto)?.[campo.nome][idioma] : noAr(campo.traduz ? `${campo.id}.${idioma}` : campo.id);
+  /** Um texto de um projeto ou de uma seção do aviso, pelo `slug` (`item`), ou um campo da página. undefined se ele ainda não foi publicado. */
+  function publicado({ campo, item }, idioma) {
+    return campo.em ? noAr(campo.em).find((p) => p.slug === item)?.[campo.nome]?.[idioma] : noAr(campo.traduz ? `${campo.id}.${idioma}` : campo.id);
   }
   const lugar = (campo) => `${lugarDoCampo(campo).join(' › ')}.${campo.ajuda ? ` ${campo.ajuda}` : ''}`;
 

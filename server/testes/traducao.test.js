@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { criarRascunho } from '../../src/admin/rascunho.js';
-import { achar, avisoDaIA, pendentes, porQueFalta, semTraducao, textoDaPagina, textoDoProjeto } from '../../src/admin/traducao.js';
-import { DO_PROJETO, original, TEXTOS } from '../../src/app/catalogo.js';
+import { achar, avisoDaIA, pendentes, porQueFalta, semTraducao, textoDaPagina, textoDoItem } from '../../src/admin/traducao.js';
+import { LISTAS, original, TEXTOS } from '../../src/app/catalogo.js';
 
 const vazia = { versao: 0, mudancas: {}, versoes: [] }, TODOS = ['en', 'es', 'zh-Hans'];
 function navegador() {
@@ -11,7 +11,7 @@ function navegador() {
   return { dados, abrir(estado = vazia) { const r = criarRascunho(guarda); r.acertar(estado); return r; } };
 }
 const tagline = (r) => textoDaPagina(r, TEXTOS.get('tagline'));
-const [TITULO, DESCRICAO] = DO_PROJETO;
+const [TITULO, DESCRICAO] = LISTAS.projetos.escritos;
 
 test('muda o português, e os idiomas que ninguém mexeu ficam para traduzir; o que se escreve à mão, não', () => {
   const r = navegador().abrir(), t = tagline(r);
@@ -52,7 +52,7 @@ test('projetos: cada texto conta sozinho, e o que chega atrasado acha o projeto 
   lista[0].descricao.pt = 'Outra. '; // um projeto pela metade: a lista fica como foi digitada
   r.escrever('projetos', [...lista, novo('Um'), novo('Dois')]);
   assert.deepEqual(pendentes(r).map(({ texto, para }) => [texto.nome, para.length]), [[`${lista[0].titulo.pt}: Descrição`, 3], ['Um: Título', 3], ['Dois: Título', 3]]);
-  const descricao = textoDoProjeto(r, 0, DESCRICAO), um = textoDoProjeto(r, 4, TITULO), dois = textoDoProjeto(r, 5, TITULO);
+  const descricao = textoDoItem(r, 0, DESCRICAO), um = textoDoItem(r, 4, TITULO), dois = textoDoItem(r, 5, TITULO);
   assert.equal(descricao.agora('pt'), 'Outra.');
   achar(r, dois).traduzir('en', 'Two');
   assert.deepEqual([achar(r, um).agora('en'), achar(r, dois).agora('en')], ['', 'Two'], 'dois projetos sem pasta não se confundem');
@@ -60,9 +60,30 @@ test('projetos: cada texto conta sozinho, e o que chega atrasado acha o projeto 
   r.escrever('projetos', [...r.valor('projetos')].slice(0, 4).reverse());
   achar(r, descricao).traduzir('en', 'Another.');
   assert.deepEqual([r.valor('projetos')[3].slug, r.valor('projetos')[3].descricao.en], [slug, 'Another.']);
-  assert.ok(textoDoProjeto(r, 3, DESCRICAO).emDia('en'), 'limpar o texto ao guardar não é mudar');
+  assert.ok(textoDoItem(r, 3, DESCRICAO).emDia('en'), 'limpar o texto ao guardar não é mudar');
   r.escrever('projetos', r.valor('projetos').filter((p) => p.slug !== slug));
   assert.equal(achar(r, descricao), undefined);
+});
+
+test('seções do aviso: a que o dono criou traz os textos na lista; os das que vêm do código são campos da página', () => {
+  const r = navegador().abrir(), LISTA = 'privacidade.partes', vazios = (v) => ({ en: v, es: v, 'zh-Hans': v });
+  const nova = (visivel) => ({ slug: 'nova', visivel, titulo: { pt: 'Onde o site mora', ...vazios('') }, texto: { pt: ['Aqui.'], ...vazios([]) } });
+  r.escrever(LISTA, [...original(LISTA), nova(true)]);
+  r.escrever('privacidade.ip.titulo.pt', 'O endereço');
+  assert.deepEqual(pendentes(r).map(({ texto }) => texto.nome), ['Onde o site mora: Título', 'Onde o site mora: Parágrafos', 'O endereço IP: Título']);
+  const [titulo] = pendentes(r).map(({ texto }) => texto);
+  assert.deepEqual([titulo.item, titulo.vizinhos()], ['nova', [{ nome: 'Parágrafos', texto: 'Aqui.' }]]);
+  r.escrever(LISTA, [nova(false), ...original(LISTA)]);
+  achar(r, titulo).traduzir('en', 'Where the site lives');
+  assert.deepEqual([r.valor(LISTA)[0].titulo.en, r.valor(LISTA)[0].visivel, r.valor(LISTA).length], ['Where the site lives', false, 7]);
+});
+
+test('por mais longo que seja o texto ao lado, ele cabe no pedido à IA', () => {
+  const r = navegador().abrir(), LISTA = 'privacidade.partes', cheio = ({ max, itens }) => (itens ? Array.from({ length: itens }, (_, i) => `${i}`.padEnd(max, 'x')) : 'x'.repeat(max));
+  const daPagina = [...TEXTOS.values()].filter((c) => !c.em), { escritos } = LISTAS[LISTA];
+  for (const campo of daPagina) r.escrever(campo.traduz ? `${campo.id}.pt` : campo.id, cheio(campo));
+  r.escrever(LISTA, [{ slug: 'cheia', visivel: true, ...Object.fromEntries(escritos.map((c) => [c.nome, { pt: cheio(c), en: '', es: '', 'zh-Hans': '' }])) }]);
+  for (const t of [...daPagina.map((c) => textoDaPagina(r, c)), ...escritos.map((c) => textoDoItem(r, 0, c))]) for (const { nome, texto } of t.vizinhos()) assert.ok(texto.length <= 4000, `${t.nome}, ao lado de ${nome}: ${texto.length}`); // o limite de rotas.js
 });
 
 test('as notas do que saiu da IA vivem com o rascunho: descartar tem volta, e publicar as apaga', () => {

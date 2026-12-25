@@ -9,7 +9,7 @@ html:has(.publicacao) { scroll-padding: 96px 0 180px; } /* o campo em foco apare
 .painel summary { cursor: pointer; }
 .cabecalho { display: flex; flex-direction: column; gap: var(--space-2); }
 .painel .alv-btn--texto { padding-inline: 0; } /* alinhado com o que está em cima e embaixo */
-.tela-corpo > .alv-btn, .secao > .alv-btn { align-self: flex-start; }
+:is(.tela-corpo, .secao, .ficha__corpo) > .alv-btn { align-self: flex-start; }
 .acoes-em-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 [aria-busy="true"] { cursor: progress; }
 #tema { margin-left: auto; }
@@ -17,7 +17,7 @@ html:has(.publicacao) { scroll-padding: 96px 0 180px; } /* o campo em foco apare
 /* ── campos ── */
 .campo__topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); min-height: 24px; color: var(--texto-3); }
 .campo__topo .alv-meta { margin-left: auto; }
-.campo__topo .alv-ui-strong { color: var(--texto); }
+.campo__topo :is(.alv-ui-strong, .alv-title) { color: var(--texto); }
 .alv-campo__ajuda:empty { display: none; }
 textarea.alv-campo__entrada { min-height: 0; field-sizing: content; }
 select.alv-campo__entrada { appearance: none; padding-right: var(--space-6); cursor: pointer; }
@@ -144,15 +144,17 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 .sugestao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding: var(--space-3) 0; border-top: 1px solid var(--linha); }
 .sugestao__texto { display: flex; flex: 1 1 300px; flex-direction: column; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 
-.projetos, .versoes { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.projeto { background-color: var(--superficie); }
-.projeto summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); padding: var(--space-4); }
-.projeto summary::-webkit-details-marker { display: none; }
-.projeto summary .alv-meta { margin-left: auto; color: var(--texto-3); }
-.projeto summary::after { content: '+'; font-family: var(--font-mono); color: var(--acento); }
-.projeto [open] summary::after { content: '−'; }
-.projeto__corpo { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) var(--space-4) var(--space-4); }
-.projeto .alv-campo__moldura { background-color: var(--superficie-baixa); }
+.fichas, .versoes { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.ficha { background-color: var(--superficie); }
+.ficha summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: 0 var(--space-2); padding: var(--space-4); }
+.ficha summary::-webkit-details-marker { display: none; }
+.ficha summary .alv-title { overflow-wrap: anywhere; }
+.ficha summary .alv-meta { color: var(--texto-3); }
+.ficha summary::after { content: '+'; font-family: var(--font-mono); color: var(--acento); }
+.ficha [open] summary::after { content: '−'; }
+.ficha__corpo { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) var(--space-4) var(--space-4); }
+.ficha__corpo > .secao + .secao { padding-top: var(--space-5); border-top: 1px solid var(--linha); }
+.ficha .alv-campo__moldura { background-color: var(--superficie-baixa); }
 .marcar { display: flex; align-items: center; gap: var(--space-2); }
 .marcar input { width: 16px; height: 16px; margin: 0; accent-color: var(--acento); }
 .versao { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); background-color: var(--superficie); }
@@ -168,6 +170,8 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
   .cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .orbitas__criar .alv-btn-moldura { margin-top: 0; }
   .publicacao { padding: var(--space-3) var(--space-4); }
+  .ficha summary { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ficha summary .alv-meta { grid-area: 2 / 2 / auto / -1; } /* embaixo do nome */
   .campo__topo > .campo__estado { order: 1; flex-basis: 100%; } /* embaixo do nome, que divide a linha com "Sugerir" */
 }
 @media (forced-colors: active) { /* alto contraste: só a cor do sistema */

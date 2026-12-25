@@ -4,7 +4,7 @@ import './app/base.js';
 import './app/privacidade.css';
 
 import { observarBordas } from './alvorada/js/alvorada.js';
-import { contato, idioma, previa, t } from './app/abrir.js';
+import { contato, idioma, partes, previa, t } from './app/abrir.js';
 import { api } from './app/api.js';
 import { contatos } from './app/conteudo.js';
 import { el } from './app/dom.js';
@@ -75,14 +75,8 @@ async function trocar() {
   botao.removeAttribute('aria-busy');
 }
 
-$('#conteudo').append(
-  comEscrita,
-  parte('visitas', p.visitas.titulo, ...paragrafos(p.visitas.texto), quadro),
-  parte('ip', p.ip.titulo, ...paragrafos(p.ip.texto)),
-  parte('navegador', p.navegador.titulo, ...paragrafos(p.navegador.texto), lista),
-  parte('ausentes', p.ausentes.titulo, ...paragrafos(p.ausentes.texto)),
-  parte('direitos', p.direitos.titulo, ...paragrafos(p.direitos.texto), falar),
-);
+const embaixo = new Map([['visitas', quadro], ['navegador', lista], ['direitos', falar]]); // o que algumas têm depois do texto
+$('#conteudo').append(...partes.map(({ slug, titulo, texto }) => (slug === 'escrita' ? comEscrita : parte(slug, titulo, ...paragrafos(texto), embaixo.get(slug)))));
 observarBordas();
 ligarTema($('#tema'), t.tema);
 if (previa) import('./admin/previa.js').then((m) => m.avisar(idioma));

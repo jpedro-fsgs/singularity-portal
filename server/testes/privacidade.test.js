@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { conferir } from '../../src/app/catalogo.js';
+import { conferir, GRUPOS, original } from '../../src/app/catalogo.js';
 import { PRIVACIDADE_EM } from '../../src/app/config.js';
+import { montarConteudo, PARTES } from '../../src/app/conteudo.js';
 import { GUARDADOS } from '../../src/app/guardados.js';
 import { IDIOMAS, textos } from '../../src/app/i18n.js';
 import { SETE_DIAS } from '../../src/app/sessao.js';
@@ -47,6 +48,11 @@ async function subir(opcoes) {
   };
   return { ...s, app, pedir, criar, olhar, publicar, codigo: () => cookie.split('=')[1], aviso: async () => (await olhar()).json() };
 }
+
+const LISTA = 'privacidade.partes', emTodos = (v) => Object.fromEntries(IDIOMAS.map((idioma) => [idioma, v]));
+/** Uma seção que o dono criou no painel. */
+const DELE = { slug: 'mjx1k2ab', visivel: true, titulo: emTodos('Onde o site mora'), texto: emTodos(['Num servidor alugado.']) };
+const ordem = (partes) => partes.map((p) => p.slug + (p.visivel === false ? '-' : '')).join(' ');
 
 // ── o que a página pergunta ao servidor ─────────────────────────────────
 test('olhar a página não conta visita nem mexe no cookie, e mostra tudo o que o site lembra', async () => {
@@ -101,6 +107,8 @@ test('a data é a do dia em que os textos do aviso mudaram por último, no códi
   assert.equal(await desde(), mudou);
   const voltou = s.publicar({ 'privacidade.abertura.pt': null });
   assert.equal(await desde(), voltou, 'voltar ao texto do código também é mudar');
+  const escondeu = s.publicar({ [LISTA]: [{ slug: 'ip', visivel: false }] });
+  assert.equal(await desde(), escondeu, 'e esconder uma seção também');
 
   const antigo = await subir({ inicio: PRIVACIDADE_EM - 9 * DIA });
   antigo.publicar(OUTRA);
@@ -198,4 +206,58 @@ test('no painel, o texto sobre o LLM não sai sem dizer quem lê e quanto o obje
   assert.match(erro('Quem lê: {servico}.'), /^Falta \{dias\}/);
   for (const ruim of ['{serviço}', '{n}', '{', '}']) assert.match(erro(`{servico} {dias} ${ruim}`), /^Entre chaves, só \{servico\} e \{dias\}/, ruim);
   assert.match(erro(), /Falta escrever/);
+});
+
+// ── as seções, que o dono esconde, reordena e cria ──────────────────────
+test('as que vêm do código mudam de lugar e se escondem, mas não saem da lista, e os textos delas não vão nela', () => {
+  const ler = (...lista) => conferir(LISTA, lista).valor;
+  assert.deepEqual([ler(), ordem(ler())], [original(LISTA), PARTES.join(' ')]);
+  assert.equal(ordem(ler({ slug: 'direitos' }, DELE, { slug: 'escrita', visivel: false })), 'direitos mjx1k2ab escrita- visitas ip navegador ausentes');
+  assert.equal(ordem(ler({ slug: 'visitas' }, DELE, { slug: 'ausentes' })), 'escrita visitas ip navegador mjx1k2ab ausentes direitos', 'a que falta entra depois da que vem antes dela no código');
+  assert.deepEqual(ler({ ...DELE, slug: 'ip', extra: '<script>' }, { ...DELE, extra: 1 }).slice(1, 5), [{ slug: 'visitas', visivel: true }, { slug: 'ip', visivel: true }, { slug: 'navegador', visivel: true }, { slug: 'ausentes', visivel: true }]);
+  for (const lixo of [[null, 'x', {}, { slug: 5 }, { slug: null }, { slug: 'A b' }, { slug: '' }], null, 'x', {}]) assert.deepEqual(conferir(LISTA, lixo).valor, original(LISTA), JSON.stringify(lixo));
+  assert.equal(ordem(ler(...original(LISTA), DELE, { ...DELE, titulo: emTodos('Outra') })), `${PARTES.join(' ')} mjx1k2ab`, 'duas iguais viram uma');
+});
+
+test('a que o dono cria precisa dos 4 idiomas, e ao menos uma seção fica à mostra', () => {
+  const erros = (...lista) => conferir(LISTA, lista).erros;
+  assert.deepEqual(erros(...original(LISTA), { ...DELE, titulo: { ...DELE.titulo, en: ' ' }, texto: { ...DELE.texto, 'zh-Hans': [], es: ['x'.repeat(601)] } }), {
+    '6.titulo.en': 'Falta escrever.', '6.texto.es': '“xxxxxxxxxxxxxxxxxxxxxxxx…” não cabe: use até 600 letras.', '6.texto.zh-Hans': 'Falta escrever.',
+  });
+  assert.equal(Object.keys(erros(...original(LISTA), { slug: 'vazia' })).length, 8);
+  const escondidas = PARTES.map((slug) => ({ slug, visivel: false }));
+  assert.match(erros(...escondidas)[''], /ao menos uma seção/);
+  assert.equal(erros(...escondidas, DELE), undefined, 'basta uma, mesmo que seja a dele');
+  const muitas = (n) => Array.from({ length: n }, (_, i) => ({ ...DELE, slug: `s${i}` }));
+  assert.deepEqual([erros(...muitas(12)), erros(...muitas(13))['']], [undefined, 'Cabem até 18 seções.']);
+});
+
+test('a página mostra as visíveis, na ordem do dono e no idioma de quem lê; sem mudança, as do código', () => {
+  for (const idioma of IDIOMAS) {
+    const { partes, t } = montarConteudo({}, idioma);
+    assert.deepEqual(partes.map(({ slug, titulo, texto }) => [slug, titulo, texto]), PARTES.map((slug) => [slug, t.privacidade[slug].titulo, t.privacidade[slug].texto]), idioma);
+    assert.ok(partes.every(({ titulo, texto }) => titulo && texto.length), idioma);
+  }
+  assert.deepEqual([...new Set(GRUPOS.find((g) => g.id === 'privacidade').secoes.flatMap((s) => s.parte ?? []))], PARTES, 'e o painel tem os campos de cada uma');
+  const lista = [{ slug: 'ip', visivel: true }, { ...DELE, titulo: { ...DELE.titulo, en: 'Where it lives' } }, { slug: 'escrita', visivel: false }, { ...DELE, slug: 'outra', visivel: false }];
+  const { partes } = montarConteudo({ [LISTA]: lista, 'privacidade.ip.titulo.en': 'Your address' }, 'en');
+  assert.deepEqual(partes.map((p) => [p.slug, p.titulo]), [['ip', 'Your address'], [DELE.slug, 'Where it lives']]);
+});
+
+test('a seção que o dono criou e escondeu não vai nem no código da página; a do código, a página sabe que não é para mostrar', async () => {
+  const s = await subir();
+  s.publicar({ [LISTA]: [{ slug: 'ip', visivel: false }, DELE, { ...DELE, slug: 'rascunho', visivel: false, texto: emTodos(['Ainda é segredo.']) }] });
+  for (const url of ['/', '/privacidade', '/api/mudancas']) {
+    const { body } = await s.app.inject(url);
+    assert.deepEqual([body.includes('Num servidor alugado.'), body.includes('segredo')], [true, false], url);
+  }
+  assert.equal(ordem((await s.pedir('GET', '/api/mudancas')).json()[LISTA]), 'escrita visitas ip- navegador ausentes direitos mjx1k2ab');
+  assert.equal(s.painel.pagina.noAr().mudancas[LISTA].length, 8, 'mas o dono ainda a vê no painel');
+});
+
+test('uma versão nova do código traz uma seção nova: ela aparece, mesmo com a lista do dono no ar', () => {
+  const s = montar();
+  s.banco.publicar({ [LISTA]: [{ slug: 'direitos', visivel: true }, { slug: 'visitas', visivel: false }, DELE] }, 1); // de quando o código só tinha duas
+  assert.equal(ordem(s.painel.pagina.publicas()[LISTA]), 'escrita direitos visitas- ip navegador ausentes mjx1k2ab');
+  assert.equal(ordem(s.painel.pagina.versoes()[0].mudancas[LISTA]), 'escrita direitos visitas- ip navegador ausentes mjx1k2ab');
 });

@@ -18,7 +18,7 @@ export function criarAssistente({ rascunho, atualizar, mudou, dizer, levarA }) {
   let saiu = false;            // a pessoa foi para outra tela: o que ainda chegar não pode escrever por cima do rascunho que ela abrir de novo
   const emCurso = new Set();   // ids dos textos que a IA está traduzindo
 
-  const paraOServidor = (texto, vizinhos) => ({ campo: texto.campo.id, projeto: texto.projeto, linhas: [texto.agora(PT)].flat(), vizinhos: texto.vizinhos().slice(0, vizinhos) });
+  const paraOServidor = (texto, vizinhos) => ({ campo: texto.campo.id, item: texto.item, linhas: [texto.agora(PT)].flat(), vizinhos: texto.vizinhos().slice(0, vizinhos) });
 
   /**
    * Traduz e escreve no rascunho. `alvos`: [{ texto, para }]. Quem mexeu num texto enquanto a IA respondia fica com o que escreveu.
@@ -32,7 +32,7 @@ export function criarAssistente({ rascunho, atualizar, mudou, dizer, levarA }) {
     while (fila.length && !falha && !saiu) {
       const lote = [fila.shift()];
       while (fila.length && lote.length < POR_PEDIDO.textos && [...lote, fila[0]].reduce((n, a) => n + letras(a), 0) <= POR_PEDIDO.letras) lote.push(fila.shift());
-      const enviados = lote.map(({ texto, para }) => ({ texto: achar(rascunho, texto), para })).filter(({ texto }) => texto) // um projeto pode ter saído da lista
+      const enviados = lote.map(({ texto, para }) => ({ texto: achar(rascunho, texto), para })).filter(({ texto }) => texto) // um item pode ter saído da lista
         .map(({ texto, para }) => ({ texto, para, pt: texto.agora(PT), antes: Object.fromEntries(para.map((i) => [i, texto.agora(i)])) }));
       try {
         const r = await pedir('POST', '/textos/traduzir', { textos: enviados.map(({ texto, para }) => ({ ...paraOServidor(texto, 2), para })) }, PRAZO);
@@ -111,7 +111,7 @@ export function criarAssistente({ rascunho, atualizar, mudou, dizer, levarA }) {
       if (!linhas.length && !pedido.entrada.value.trim()) { pedido.errar('O texto está vazio: diga do que ele precisa falar.'); pedido.entrada.focus(); return; }
       erro.hidden = true;
       try {
-        const r = await ocupar(enviar, () => pedir('POST', '/textos/sugerir', { ...paraOServidor(texto, 12), projeto: undefined, linhas, pedido: pedido.entrada.value }, PRAZO), 'Pensando…');
+        const r = await ocupar(enviar, () => pedir('POST', '/textos/sugerir', { ...paraOServidor(texto, 12), item: undefined, linhas, pedido: pedido.entrada.value }, PRAZO), 'Pensando…');
         if (!r) return;
         lista.replaceChildren(...r.opcoes.map((opcao, i) => criarOpcao(texto.campo, opcao, i)));
         lista.scrollIntoView({ block: 'nearest' }); // a faixa de publicar pode estar por cima

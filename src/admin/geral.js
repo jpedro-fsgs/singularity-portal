@@ -39,7 +39,7 @@ const verNumeros = ({ orbitas: o, visitantes: v, gasto, llm, copiadoEm, pagina }
   numero('Gasto de hoje', dolares(gasto.hoje), `De ${dolares(gasto.liberado)} liberados até agora. O teto do dia é ${dolares(gasto.teto)} e recomeça às ${viradaDoDia()}.`),
   numero('LLM', llm.nome, sobreOLlm(llm), ' ', el('a', { href: '#/llm', text: llm.origem === 'nenhum' ? 'Escolher →' : 'Trocar →' })),
   numero('Cópia do banco', copiadoEm ? quando(copiadoEm) : 'nenhuma ainda', 'Uma por dia, no próprio servidor. Leve uma para fora de vez em quando.'),
-  numero('Página', pagina.versao ? `versão ${pagina.versao}` : 'original', pagina.versao ? `No ar desde ${quando(pagina.publicadaEm)}.` : 'Os textos são os do código.'));
+  numero('Página', pagina.versao ? `versão ${pagina.versao}` : 'original', pagina.versao ? `No ar desde ${quando(pagina.publicadaEm)}.` : 'Os textos são os do código.', ' ', el('a', { href: '#/pagina', text: 'Editar →' })));
 
 export function telaGeral() {
   const corpo = el('div', { class: 'tela-corpo' }, carregando());

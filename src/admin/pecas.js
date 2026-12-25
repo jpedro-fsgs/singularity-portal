@@ -2,6 +2,7 @@
 import { el } from '../app/dom.js';
 
 export const NOMES = { pt: 'português', en: 'inglês', es: 'espanhol', 'zh-Hans': 'chinês' };
+export const mudancasNoTexto = (n) => (n === 1 ? '1 mudança' : `${n} mudanças`);
 
 const ponto = () => el('span', { class: 'alv-ponto', text: '.' });
 /** O alto de cada tela: o comando que a abriria num terminal, e o título. */
@@ -69,10 +70,10 @@ export function campoDeEscolha({ opcoes = [], ...resto }) {
 
 /**
  * Um grupo de campos, com o nome e o que fica `aoLado` dele na mesma linha. Embaixo, um botão sairia do lugar quando um erro
- * aparece, e o clique nele se perderia.
+ * aparece, e o clique nele se perderia. `titulo`: o grupo é uma seção inteira da tela.
  */
-export const agrupar = ({ id, rotulo, ajuda, aoLado = [] }, ...filhos) => el('div', { class: 'campo', role: 'group', 'aria-labelledby': `grupo-${id}` },
-  el('div', { class: 'campo__topo' }, el('span', { class: 'alv-ui-strong', id: `grupo-${id}`, text: rotulo }), ...aoLado),
+export const agrupar = ({ id, rotulo, ajuda, titulo = false, aoLado = [] }, ...filhos) => el('div', { class: 'campo', role: 'group', 'aria-labelledby': `grupo-${id}` },
+  el('div', { class: 'campo__topo' }, el(titulo ? 'h3' : 'span', { class: titulo ? 'alv-title' : 'alv-ui-strong', id: `grupo-${id}`, text: rotulo }), ...aoLado),
   ajuda && el('p', { class: 'alv-campo__ajuda', text: ajuda }), ...filhos);
 
 // ── avisos ───────────────────────────────────────────────────────────────
