@@ -92,7 +92,8 @@ export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, assistente, resumo
   // ── página ──
   const verPagina = () => ({ ...pagina.noAr(), versoes: pagina.versoes() });
   api.get('/pagina', async () => verPagina());
-  api.put('/pagina', { bodyLimit: 512 * 1024, schema: corpo({ base: { type: 'integer', minimum: 0 }, mudancas: { type: 'object' } }) }, async (req, resposta) => {
+  const inteira = 2 * 1024 * 1024; // com tudo no limite, em chinês, passa de 1 MB. Só chega aqui quem entrou no painel
+  api.put('/pagina', { bodyLimit: inteira, schema: corpo({ base: { type: 'integer', minimum: 0 }, mudancas: { type: 'object' } }) }, async (req, resposta) => {
     const r = pagina.publicar(req.body);
     if (r.conflito) return resposta.code(409).send({ erro: 'conflito', ...verPagina() });
     if (r.erros) return resposta.code(422).send({ erro: 'nao_confere', erros: r.erros });

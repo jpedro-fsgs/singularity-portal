@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { CHAVES, conferir, GRUPOS, igual, original } from '../../src/app/catalogo.js';
+import { CHAVES, conferir, GRUPOS, igual, LISTAS, original } from '../../src/app/catalogo.js';
 import { PAGINA } from '../../src/app/config.js';
 import { montarConteudo, projetosOriginais } from '../../src/app/conteudo.js';
 import { IDIOMAS, textos } from '../../src/app/i18n.js';
@@ -159,6 +159,15 @@ test('um erro só, e nada vai ao ar', async () => {
   const [codigo, r] = await publicar({ 'tagline.pt': 'Certa', 'campo.en': '', 'contato.email': 'x', constructor: 'x' });
   assert.deepEqual([codigo, r.erro, Object.keys(r.erros).sort()], [422, 'nao_confere', ['campo.en', 'constructor', 'contato.email']]);
   assert.deepEqual(await noSite(), {});
+});
+
+test('a página inteira no limite, e em chinês, cabe num envio só', async () => {
+  const { publicar } = await subir(), emTodos = (v) => Object.fromEntries(IDIOMAS.map((idioma) => [idioma, v]));
+  const linha = ({ max, marcas = [] }, i) => `${marcas.join('')}${i}`.padEnd(max, '好'), cheio = (campo) => (campo.itens ? Array.from({ length: campo.itens }, (_, i) => linha(campo, i)) : linha(campo, ''));
+  const doze = (chave) => Array.from({ length: 12 }, (_, i) => ({ slug: `novo${i}`, visivel: true, link: '', ...Object.fromEntries(LISTAS[chave].escritos.map((campo) => [campo.nome, emTodos(cheio(campo))])) }));
+  const escritos = [...CHAVES].filter(([, { campo }]) => !['email', 'link'].includes(campo.tipo));
+  const [status, { erro, erros }] = await publicar(Object.fromEntries(escritos.map(([chave, { campo }]) => [chave, chave in LISTAS ? doze(chave) : cheio(campo)])));
+  assert.deepEqual([status, erro, erros], [200, undefined, undefined]);
 });
 
 test('voltar ao original apaga a mudança, em vez de guardar uma cópia do código', async () => {
