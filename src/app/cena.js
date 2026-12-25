@@ -17,6 +17,7 @@ function sorteio(id) {
 const MAX_OBJETOS = 100;
 const TAMANHO = 0.4;          // raio dos objetos dos visitantes
 const ATRAS_DO_TEXTO = 0.05;  // opacidade do que passa atrás do texto; é pouco porque, com cem objetos, vários se somam no mesmo lugar
+const FOLGA = 40, FOLGA_DO_FOCO = 8; // px entre o texto e o objeto para ele aparecer inteiro. O que a câmera acompanha não vai entrar no texto, e pode chegar mais perto
 const LUZ_ATRAS_DO_TEXTO = 0.25; // o quanto fica da luz da singularidade com o texto bem em cima dela
 const ALCANCE_DA_LUZ = 2;     // até onde, em volta da singularidade, a luz tira contraste do texto
 const GIRO = 0.35;            // rad/s dos objetos dos visitantes
@@ -163,10 +164,11 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   const ro = new ResizeObserver(tamanho); ro.observe(box);
 
   // ── enquadramento: o texto tem prioridade ────────────────────────────────
-  // zonas = retângulos de texto na tela, em px do canvas. O alvo da câmera fica no meio da maior área
-  // livre em volta do principal (o primeiro), e o que passa atrás de qualquer um deles esmaece, a não ser
-  // que ele tenha fundo próprio (opaca). O texto da nave só esmaece o que está atrás de cada linha (discreta).
+  // zonas = retângulos de texto na tela, em px do canvas. O alvo da câmera fica na maior área livre em volta
+  // do principal (o primeiro), e o que passa atrás de qualquer um deles esmaece, a não ser que ele tenha
+  // fundo próprio (opaca). O texto da nave só esmaece o que está atrás de cada linha (discreta).
   let zonas = [], linhas = []; // os blocos de texto sem fundo próprio, e cada linha deles
+  let livre = { x: 0.5, y: 0.5, raio: Infinity }; // o meio da área livre, em fração da tela, e o raio do que cabe ali, em px
   const centro = new THREE.Vector2(0.5, 0.5), desejoCentro = new THREE.Vector2(0.5, 0.5); // fração da tela
 
   function definirZonas(lista) {
@@ -177,15 +179,19 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     if (menosMovimento.matches && !enquadrar) return;
     const z = noQuadro[0];
     enquadrar = !z;
-    desejoCentro.set(0.5, 0.5);
+    livre = { x: 0.5, y: 0.5, raio: Infinity };
     if (z) {
-      if (largura - z.right > Math.max(z.top, altura - z.bottom) && largura >= altura) desejoCentro.x = 0.5 + 0.75 * ((z.right + largura) / 2 / largura - 0.5);
-      else {
-        const teto = Math.max(0, ...noQuadro.filter((o) => o.bottom <= z.top).map((o) => o.bottom)); // o que já ocupa o alto da tela
-        desejoCentro.y = (z.top - teto > altura - z.bottom ? (teto + z.top) / 2 : (z.bottom + altura) / 2) / altura;
-      }
-      desejoCentro.x = clamp(desejoCentro.x, 0.2, 0.8); desejoCentro.y = clamp(desejoCentro.y, 0.2, 0.8);
+      const teto = Math.max(0, ...noQuadro.filter((o) => o.bottom <= z.top).map((o) => o.bottom)); // o que já ocupa o alto da tela
+      const aoLado = largura - z.right, acima = z.top - teto, abaixo = altura - z.bottom;
+      if (aoLado > Math.max(z.top, abaixo) && largura >= altura) livre = { x: (z.right + largura) / 2 / largura, y: 0.5, raio: Math.min(aoLado / 2, altura / 2 - teto) };
+      else livre = { x: 0.5, y: (acima > abaixo ? teto + z.top : z.bottom + altura) / 2 / altura, raio: Math.min(Math.max(acima, abaixo), largura) / 2 };
     }
+    mirar();
+  }
+  /** O objeto acompanhado cabe na área livre, e fica bem no meio dela. A visão aberta é maior que ela, e vai só até três quartos do caminho. */
+  function mirar() {
+    if (foco) desejoCentro.copy(livre);
+    else desejoCentro.set(clamp(0.5 + 0.75 * (livre.x - 0.5), 0.2, 0.8), clamp(livre.y, 0.2, 0.8));
   }
 
   /** Onde o objeto aparece neste quadro. */
@@ -195,8 +201,10 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     tmp.project(camera);
     o.tela.naFrente = tmp.z <= 1; // da câmera
     o.tela.x = (tmp.x + 1) / 2 * largura; o.tela.y = (1 - tmp.y) / 2 * altura;
-    o.tela.raio = o.tamanho * camera.projectionMatrix.elements[5] * altura / 2 / Math.max(distancia, 0.1);
+    o.tela.raio = raioA(o, distancia);
   }
+  /** De que tamanho o objeto aparece a essa distância da câmera, em px. */
+  const raioA = (o, distancia) => o.tamanho * camera.projectionMatrix.elements[5] * altura / 2 / Math.max(distancia, 0.1);
 
   /** Distância até o texto mais perto, em px. */
   function ateOTexto({ x, y, naFrente }, textos) {
@@ -216,7 +224,9 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   let nave = 0;          // 0 → 1: entrada na nave (3ª tela)
   let aproximar = 0;     // 0 → 1: 2ª tela, um pouco mais perto
   const desejoPos = new THREE.Vector3(), desejoOlhar = new THREE.Vector3(), tmp = new THREE.Vector3(), perto = new THREE.Vector3();
+  const lugar = new THREE.Vector3(), antes = new THREE.Vector3(); // onde está o objeto acompanhado, neste quadro e no último
   let viajando = false, assentada = false;
+  let acompanhado = null; // quem era ele no último quadro
 
   const achado = (id) => orbitas.find((o) => o.id === id) ?? null;
 
@@ -229,6 +239,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
       foco.volta = Math.atan2(tmp.x, tmp.z) - 0.4 - tempo * GIRO; // um pouco antes: girando, passa pela frente logo depois de surgir
     }
     viajando = enquadrar = true;
+    mirar();
     acertarAneis();
     aoFocar(foco?.id ?? null);
   }
@@ -252,18 +263,30 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     return orbitas.filter((o) => o.pivo.visible).sort((a, b) => ordem(b) - ordem(a)).map((o) => ({ id: o.id, rotulos: o.dados?.rotulos ?? null, daSessao: o.id === idSessao }));
   }
 
+  /** De onde a câmera acompanha um objeto que está em `p`: na reta que vem da singularidade, para ela aparecer sempre ao fundo, e um pouco acima. */
+  function aoLadoDe(p, v, longe) {
+    v.copy(p).normalize().multiplyScalar(3.2);
+    v.y += 0.9;
+    return v.multiplyScalar(longe).add(p);
+  }
+
   function atualizarCamera(dt, t) {
     desejoPos.copy(CAM_ABERTA);
     desejoPos.x += Math.sin(t * 0.05) * 1.2;
     desejoPos.multiplyScalar(recuo * (1 - aproximar * 0.12 + nave * 0.25));
     desejoOlhar.set(0, 0, 0);
     if (foco) { // na nave ela se afasta do objeto e volta à visão aberta: de perto, a luz da singularidade passa pelo vidro e apaga o texto
-      foco.solido.getWorldPosition(tmp);
-      perto.copy(tmp).normalize().multiplyScalar(3.2).add(tmp); // na reta singularidade → objeto, para ela aparecer sempre ao fundo
-      perto.y += 0.9;
-      desejoPos.lerp(perto, 1 - nave);
-      desejoOlhar.lerp(tmp, 1 - nave);
+      foco.solido.getWorldPosition(lugar);
+      const longe = clamp(raioA(foco, aoLadoDe(lugar, perto, 1).distanceTo(lugar)) / Math.max(1, livre.raio - FOLGA_DO_FOCO), 1, 3); // onde há pouco espaço, ele aparece menor
+      if (foco === acompanhado) { // vai junto com ele: só correndo atrás de quem não para, a câmera ficaria sempre um pouco atrás, e ele, fora do meio
+        camera.position.addScaledVector(aoLadoDe(lugar, perto, longe).sub(aoLadoDe(antes, tmp, longe)), 1 - nave);
+        alvoOlhar.addScaledVector(tmp.subVectors(lugar, antes), 1 - nave);
+      }
+      antes.copy(lugar);
+      desejoPos.lerp(aoLadoDe(lugar, perto, longe), 1 - nave);
+      desejoOlhar.lerp(lugar, 1 - nave);
     }
+    acompanhado = foco;
     const k = menosMovimento.matches ? 1 : 1 - Math.exp(-dt * (viajando ? 1.4 : 3.5));
     camera.position.lerp(desejoPos, k);
     alvoOlhar.lerp(desejoOlhar, k);
@@ -341,7 +364,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     atualizarCamera(dt, tempo);
     for (const o of orbitas) {
       projetar(o);
-      esmaecer(o, dt, (ateOTexto(o.tela, zonas) - o.tela.raio) / 40, ATRAS_DO_TEXTO);
+      esmaecer(o, dt, (ateOTexto(o.tela, zonas) - o.tela.raio) / (o === foco ? FOLGA_DO_FOCO : FOLGA), ATRAS_DO_TEXTO);
       for (const parte of o.solido.children) parte.material.opacity = o.visao;
     }
     projetar(luz);

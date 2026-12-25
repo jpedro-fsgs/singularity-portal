@@ -229,6 +229,49 @@ test.describe('num celular', () => {
   });
 });
 
+test('de um objeto a outro, a câmera viaja: não salta', async ({ page, servidor }) => {
+  await guardarDesenho(page);
+  await comVizinhos(page);
+  await page.context().addCookies([{ name: 'sp_objeto', value: 'corpo3', url: servidor.url }]);
+  await chegar(page);
+  await acomodar(page);
+  const antes = await contornoDoMeu(page);
+  await page.evaluate(() => new Promise((pronto) => { document.querySelector('#orbita-proximo').click(); requestAnimationFrame(pronto); }));
+  const depois = await contornoDoMeu(page);
+  expect(depois, 'o meu ainda está na tela').not.toBeNull();
+  expect(Math.hypot(depois[0] - antes[0], depois[1] - antes[1]), 'e quase no mesmo lugar').toBeLessThan(400); // uns 30 px. Com um salto, passa de 800
+});
+
+// ── com a cena andando ───────────────────────────────────────────────────
+test.describe('com a cena andando', () => {
+  test.use({ movimento: 'ligado' });
+  for (const [width, height, tela] of [[1280, 720, '#que-haja'], [844, 390, '#sistema'], [360, 640, '#sistema']]) {
+    test(`o objeto acompanhado fica inteiro à vista, no meio do espaço que o texto deixa: ${tela} em ${width}×${height}`, async ({ page, servidor }) => {
+      const [,, meu] = VIZINHOS; // este anda na direção do texto: com a câmera um pouco atrasada, passaria o tempo todo atrás dele
+      await page.setViewportSize({ width, height });
+      await guardarDesenho(page);
+      await comVizinhos(page, [meu]);
+      await page.context().addCookies([{ name: 'sp_objeto', value: meu.id, url: servidor.url }]); // só o da pessoa é carmesim: dá para achá-lo no desenho
+      await chegar(page); // a câmera vai sozinha até ele
+      await page.locator(tela).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+      for (const segundos of [5, 1, 1, 1]) { // a viagem, e depois dela
+        await andar(page, segundos);
+        const livre = await page.evaluate((tela) => {
+          const bloco = [...document.querySelectorAll(`${tela} [data-zona]`)].find((e) => e.checkVisibility()), texto = [...bloco.children].map((f) => f.getBoundingClientRect()).filter((r) => r.height); // sem o que está escondido
+          return innerWidth > innerHeight ? [Math.max(...texto.map((r) => r.right)), 0, innerWidth, document.querySelector('#barra').getBoundingClientRect().top]
+            : [0, document.querySelector('#orbita-painel').getBoundingClientRect().bottom, innerWidth, Math.min(...texto.map((r) => r.top))];
+        }, tela);
+        const objeto = await contornoDoMeu(page);
+        expect(objeto, 'na cor cheia').not.toBeNull();
+        const [esquerda, alto, direita, baixo] = objeto.map((v, i) => (i < 2 ? v - livre[i] : livre[i] - v)); // o que sobra de cada lado
+        expect(Math.min(esquerda, alto, direita, baixo), `sobra ${[esquerda, alto, direita, baixo]}`).toBeGreaterThan(0);
+        expect(Math.abs(esquerda - direita)).toBeLessThan(40);
+        expect(Math.abs(alto - baixo)).toBeLessThan(40);
+      }
+    });
+  }
+});
+
 // ── o objeto de quem olha ────────────────────────────────────────────────
 test('quem cria já acompanha o que criou, e volta a ele quando quiser', async ({ page, servidor }) => {
   await servidor.criar('um foguete');
@@ -318,6 +361,27 @@ test('quem volta com o Tab não para debaixo dos controles', async ({ page, brow
     const coberto = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), p = document.querySelector('#orbita-painel').getBoundingClientRect(); return `${e.id}: ${r.top < p.bottom && r.bottom > p.top && r.left < p.right}`; });
     expect(coberto).toMatch(/false$/);
   }
+});
+
+/** Deixa a cena andar esse tempo, contado por ela: num quadro demorado, ela não anda mais que 0,1 s. */
+const andar = (page, segundos) => page.evaluate((falta) => new Promise((pronto) => {
+  let antes = performance.now();
+  requestAnimationFrame(function quadro(agora) {
+    falta -= Math.min((agora - antes) / 1000, 0.1); antes = agora;
+    if (falta > 0) requestAnimationFrame(quadro); else pronto();
+  });
+}), segundos);
+
+/** [esquerda, alto, direita, baixo] das linhas do objeto da pessoa, ou null se nenhuma está na cor cheia. Pede `guardarDesenho`. */
+const contornoDoMeu = (page) => page.evaluate(() => {
+  const cena = document.querySelector('#cena canvas'), tela = new OffscreenCanvas(cena.width, cena.height).getContext('2d', { willReadFrequently: true });
+  tela.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--sinal').trim();
+  tela.fillRect(0, 0, 1, 1);
+  const cor = tela.getImageData(0, 0, 1, 1).data, xs = [], ys = [];
+  tela.drawImage(cena, 0, 0);
+  const { data } = tela.getImageData(0, 0, cena.width, cena.height);
+  for (let i = 0; i < data.length; i += 4) if ([0, 1, 2].every((c) => Math.abs(data[i + c] - cor[c]) < 7)) { xs.push((i / 4) % cena.width); ys.push(Math.floor(i / 4 / cena.width)); } // a luz da singularidade e a poeira não chegam a essa cor
+  return xs.length > 40 ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((v) => v * cena.clientWidth / cena.width) : null;
 });
 
 /** De ponta a ponta, quantos pixels ocupa o que não é fundo escuro nem aura: as linhas claras do objeto. */
