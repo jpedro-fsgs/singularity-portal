@@ -20,7 +20,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force && mkdir dados && chown node:node dados
 COPY server ./server
 # os módulos que o servidor divide com o site
-COPY src/app/geometria.js src/app/i18n.js src/app/config.js src/app/conteudo.js src/app/catalogo.js ./src/app/
+COPY src/app/geometria.js src/app/i18n.js src/app/config.js src/app/conteudo.js src/app/catalogo.js src/app/blocos.js src/app/guardados.js ./src/app/
 COPY --from=site /app/dist ./dist
 USER node
 VOLUME /app/dados

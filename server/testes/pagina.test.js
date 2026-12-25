@@ -123,7 +123,7 @@ test('o painel abre em /admin com as travas do site, fora dos buscadores, e nada
 
 test('publicar muda o site na hora, no HTML que os robôs leem e no que o site mostra', async () => {
   const { app, publicar, html, noSite } = await subir(), antes = await html();
-  assert.equal(antes.body, HTML, 'sem mudanças, a página é a do código');
+  assert.ok(antes.body.includes(textos('pt').tagline) && !antes.body.includes('sp:mudancas'), 'sem mudanças, os textos são os do código');
   assert.equal((await html({ 'if-none-match': antes.headers.etag })).statusCode, 304);
 
   const [codigo, r] = await publicar({ 'tagline.pt': ' Outra apresentação. ', 'descricaoPagina.pt': 'Outra descrição', 'descricaoPagina.en': 'Other', 'pagina.titulo': 'Outro título', 'pagina.previaTitulo': 'Outra prévia', 'pagina.previaDescricao': 'E outra' });
@@ -133,7 +133,7 @@ test('publicar muda o site na hora, no HTML que os robôs leem e no que o site m
   assert.equal(depois.statusCode, 200);
   const errado = await app.inject({ url: '/nao-existe', headers: { accept: 'text/html' } });
   assert.deepEqual([errado.statusCode, errado.body], [404, depois.body], 'quem erra o endereço também cai na página de agora');
-  for (const trecho of ['<title>Outro título</title>', '<meta name="description" content="Outra descrição">', '<meta property="og:title" content="Outra prévia">', '<meta property="og:description" content="E outra">']) assert.ok(depois.body.includes(trecho), trecho);
+  for (const trecho of ['<title>Outro título</title>', '<meta name="description" content="Outra descrição">', '<meta property="og:title" content="Outra prévia">', '<meta property="og:description" content="E outra">', '>Outra apresentação.</p>']) assert.ok(depois.body.includes(trecho), trecho);
 });
 
 test('texto com cara de código chega ao site como texto', async () => {
@@ -172,9 +172,11 @@ test('a página inteira no limite, e em chinês, cabe num envio só', async () =
 
 test('voltar ao original apaga a mudança, em vez de guardar uma cópia do código', async () => {
   const { publicar, noSite, html } = await subir();
+  const { body: doCodigo } = await html();
   await publicar({ 'tagline.pt': 'Outra', 'rolar.pt': 'desça' });
+  assert.notEqual((await html()).body, doCodigo);
   assert.deepEqual((await publicar({ 'tagline.pt': null, 'rolar.pt': textos('pt').rolar }))[1].mudancas, {});
-  assert.deepEqual([await noSite(), (await html()).body], [{}, HTML]);
+  assert.deepEqual([await noSite(), (await html()).body], [{}, doCodigo]);
 });
 
 test('duas abas: a segunda não apaga o que a primeira publicou, e recebe a versão nova', async () => {

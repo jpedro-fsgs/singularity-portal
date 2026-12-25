@@ -15,7 +15,7 @@ const apertar = async (page) => { await botao(page).focus(); await page.keyboard
 /** Abre o aviso e espera a resposta do servidor. */
 async function ler(page, caminho = '/privacidade') {
   await abrir(page, caminho);
-  await expect(page.locator('#atualizada')).not.toBeEmpty();
+  await expect(memoria(page)).not.toBeEmpty(); // o resto já vem no HTML
 }
 /** Alguém que já veio 7 vezes e criou uma melancia, que está em órbita. */
 async function conhecido(servidor) {
@@ -187,13 +187,13 @@ test('voltar com o botão do navegador não mostra uma conta que já foi apagada
   expect(servidor.visitantes.contar().todos).toBe(1);
 });
 
-test('sem resposta do servidor, o aviso continua de pé e não promete o que não sabe', async ({ page }) => {
+test('se a API não responde, o aviso continua de pé, com o que o servidor escreveu na página', async ({ page }) => {
   await page.route('**/api/privacidade', (r) => r.abort());
   await abrir(page, '/privacidade');
   await expect(memoria(page)).toHaveText(pt.erroFalha);
   await expect(botao(page)).toBeHidden();
-  await expect(page.locator('#atualizada')).toBeEmpty();
-  await expect(paragrafos(page, 'escrita').first()).toHaveText(`${p.escrita.texto[0].replace('{servico}', p.servico.outro)} ${p.escrita.deFora}`);
+  await expect(page.locator('#atualizada')).toHaveText(/^Atualizado em \d+ de /);
+  await expect(paragrafos(page, 'escrita').first()).toHaveText(p.escrita.texto[0].replace('{servico}', p.servico.ninguem));
 });
 
 test('com os cookies desligados, não há conta para apagar nem onde guardar o pedido', async ({ page }) => {

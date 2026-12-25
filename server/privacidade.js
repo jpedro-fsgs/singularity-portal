@@ -21,8 +21,11 @@ export function criarPrivacidade({ config, llm, visitantes, pagina }) {
     if (lida.versao !== versao) lida = { versao, desde: ultimaMudanca(pagina) };
     return lida.desde;
   }
+  const fatos = () => ({ llm: quemLe(llm.provedor().conexao), dias: config.limites.vidaMs / DIA, desde: desde() });
   return {
+    /** O que vale para qualquer visitante: já vai escrito na página. */
+    fatos,
     /** `codigo`: o do cookie de visitas de quem pergunta. */
-    para: (codigo) => ({ llm: quemLe(llm.provedor().conexao), dias: config.limites.vidaMs / DIA, desde: desde(), visita: visitantes.lembrado(codigo) }),
+    para: (codigo) => ({ ...fatos(), visita: visitantes.lembrado(codigo) }),
   };
 }

@@ -2,11 +2,13 @@
 import Fastify, { LogController } from 'fastify';
 import compress from '@fastify/compress';
 import estatico from '@fastify/static';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gravarCookie, lerCookie } from './cookies.js';
 import { falhaDoLlm, IDIOMAS } from './desejos.js';
+import { idiomaDoPedido, lerSite, mapaDoSite, robots } from './html.js';
 import { rotasDoPainel } from './painel/rotas.js';
+import { ENDERECOS } from '../src/app/i18n.js';
 import { criarPrivacidade } from './privacidade.js';
 import { LEMBRAR_MS, NAO_CONTAR } from './visitantes.js';
 
@@ -62,10 +64,11 @@ export async function criarApp({ config, llm, desejos, visitantes, vigia, painel
     return falhaDoLlm(erro) ? resposta.code(502).send({ erro: 'sem_resposta' }) : resposta.code(500).send({ erro: 'interno' });
   });
   const temSite = !!dist && existsSync(dist);
-  /** Uma página, com o que o dono publicou pelo painel. */
-  const entregar = (arquivo) => (req, resposta) => {
-    const { corpo, etag } = painel.pagina.html(join(dist, arquivo));
+  /** Uma página, no idioma de quem pede, com o que o dono publicou pelo painel. */
+  const entregar = (arquivo, fatos = () => undefined) => (req, resposta) => {
+    const { negociado, ...como } = idiomaDoPedido(req), { corpo, etag } = painel.pagina.html(join(dist, arquivo), { ...como, fatos: fatos() });
     resposta.header('Cache-Control', 'no-cache').header('ETag', etag);
+    if (negociado) resposta.header('Vary', 'Accept-Language');
     if (resposta.statusCode === 200 && req.headers['if-none-match'] === etag) return resposta.code(304).send();
     return resposta.type('text/html; charset=utf-8').send(corpo);
   };
@@ -131,8 +134,16 @@ export async function criarApp({ config, llm, desejos, visitantes, vigia, painel
   }, { prefix: '/api' });
 
   if (temSite) {
+    const aviso = entregar('privacidade.html', privacidade.fatos), comBarra = (url) => [url, `${url}/`];
     for (const url of ['/', '/index.html']) app.get(url, portfolio);
-    for (const url of ['/privacidade', '/privacidade/', '/privacidade.html']) app.get(url, entregar('privacidade.html'));
+    for (const url of [...comBarra('/privacidade'), '/privacidade.html']) app.get(url, aviso);
+    for (const prefixo of Object.values(ENDERECOS).filter(Boolean)) {
+      for (const url of comBarra(prefixo)) app.get(url, portfolio);
+      for (const url of comBarra(`${prefixo}/privacidade`)) app.get(url, aviso);
+    }
+    const site = () => lerSite(readFileSync(join(dist, 'index.html'), 'utf8'));
+    app.get('/robots.txt', (_req, resposta) => resposta.type('text/plain; charset=utf-8').send(robots(site())));
+    app.get('/sitemap.xml', (_req, resposta) => (site() ? resposta.type('application/xml; charset=utf-8').send(mapaDoSite(site())) : resposta.callNotFound())); // só vale com o endereço completo
     for (const url of ['/admin', '/admin/']) app.get(url, (_req, resposta) => resposta.sendFile('admin.html'));
     await app.register(estatico, {
       root: dist,

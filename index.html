@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-pagina="portfolio">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,7 +48,7 @@
       <p class="alv-body-mono recepcao" id="recepcao"></p>
       <div class="alv-prompt"><span class="alv-prompt__usuario">jp@singularidade</span> :~$ <span class="alv-prompt__comando">whoami</span></div>
       <h1 class="alv-display-xl saudacao" id="saudacao">
-        <span class="alv-sr-only" id="saudacao-completa"></span>
+        <span class="alv-sr-only" id="saudacao-completa" data-bloco="saudacao"></span>
         <span aria-hidden="true"><span class="saudacao__glitch" id="saudacao-glitch"></span> <span class="saudacao__nome">João Pedro<span class="alv-ponto" data-i18n="ponto"></span></span></span>
       </h1>
       <p class="alv-body-mono sistema__tagline" data-i18n="tagline"></p>
@@ -61,12 +61,13 @@
 
   <!-- 2ª tela: "Que haja…" -->
   <section class="tela tela--criar" id="que-haja" aria-labelledby="desejo-rotulo">
+    <!-- o campo não tem name: se alguém envia antes de o JavaScript chegar, o texto não vai parar no endereço nem em registro nenhum -->
     <form class="criar" id="criar" data-zona novalidate>
       <div class="alv-campo criar__campo" id="criar-campo">
         <label class="alv-display-l criar__rotulo" id="desejo-rotulo" for="desejo"><span data-i18n="campo"></span><span class="alv-ponto">…</span></label>
         <div class="criar__linha">
           <span class="alv-campo__moldura alv-borda alv-borda--p criar__moldura" data-borda="foco">
-            <input class="alv-campo__entrada alv-title criar__entrada" id="desejo" name="desejo" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="desejo-ajuda desejo-aviso">
+            <input class="alv-campo__entrada alv-title criar__entrada" id="desejo" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="desejo-ajuda desejo-aviso">
           </span>
           <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><button class="alv-btn alv-btn--primario criar__botao" id="criar-botao" type="submit" data-i18n="criar"></button></span>
         </div>
@@ -88,14 +89,14 @@
     <section class="nave__secao" id="projetos" aria-labelledby="projetos-titulo">
       <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">ls ~/projetos</span></div>
       <h2 class="alv-heading" id="projetos-titulo" data-zona="discreta"><span data-i18n="secoes.projetos"></span><span class="alv-ponto">.</span></h2>
-      <div class="nave__grade" id="lista-projetos"></div>
+      <div class="nave__grade" id="lista-projetos" data-bloco="projetos"></div>
     </section>
 
     <section class="nave__secao nave__secao--sobre" id="sobre" aria-labelledby="sobre-titulo">
       <div class="sobre__texto">
         <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">cat sobre.md</span></div>
         <h2 class="alv-heading" id="sobre-titulo"><span data-i18n="secoes.sobre"></span><span class="alv-ponto">.</span></h2>
-        <div class="sobre__paragrafos" id="sobre-paragrafos"></div>
+        <div class="sobre__paragrafos" id="sobre-paragrafos" data-bloco="sobre"></div>
       </div>
       <div class="sobre__assinatura">
         <img class="logo-noite" src="/src/alvorada/assets/logos/assinatura-empilhada-escuro.svg" alt="joão pedro gonçalves." width="716" height="197">
@@ -106,14 +107,14 @@
     <section class="nave__secao" id="stack" aria-labelledby="stack-titulo">
       <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">which --all</span></div>
       <h2 class="alv-heading" id="stack-titulo"><span data-i18n="secoes.stack"></span><span class="alv-ponto">.</span></h2>
-      <div class="alv-tags" id="lista-stack"></div>
+      <div class="alv-tags" id="lista-stack" data-bloco="stack"></div>
     </section>
 
     <section class="nave__secao" id="contato" aria-labelledby="contato-titulo">
       <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">./contato.sh</span></div>
       <h2 class="alv-display-l" id="contato-titulo"><span data-i18n="secoes.contato"></span><span class="alv-ponto">.</span></h2>
       <p class="alv-body-mono contato__texto" data-i18n="contatoTexto"></p>
-      <div class="contato__links" id="contato-links"></div>
+      <div class="contato__links" id="contato-links" data-bloco="contato"></div>
     </section>
 
     <footer class="rodape alv-meta" data-zona="discreta">

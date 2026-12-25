@@ -70,7 +70,7 @@ A lista de pedidos tem palavrões e símbolos de ódio porque são eles que o si
 
 ## Publicar
 
-No `.env`: `URL_DO_SITE` (o endereço público, para as prévias de link) e, atrás de um proxy, `CONFIAR_PROXY=loopback,uniquelocal`. A chave do LLM vai ali, em `LLM_API_KEY`, ou depois, pelo painel. Até lá o site abre, mas ninguém cria nada. Depois:
+No `.env`: `URL_DO_SITE` (o endereço público, para os buscadores e as prévias de link) e, atrás de um proxy, `CONFIAR_PROXY=loopback,uniquelocal`. A chave do LLM vai ali, em `LLM_API_KEY`, ou depois, pelo painel. Até lá o site abre, mas ninguém cria nada. Depois:
 
 ```bash
 docker compose up -d --build
@@ -90,6 +90,7 @@ exemplo.com {
 - **Ponha um e-mail nos contatos,** no painel. O aviso manda falar com você para tirar um objeto de órbita, e o GitHub pede conta.
 - O banco fica no volume `dados` e se atualiza sozinho em versões novas.
 - Mudou o `URL_DO_SITE`? Rode o comando acima de novo, porque o endereço entra na montagem do site.
+- **Avise o Google:** com o site no ar, cadastre o domínio no [Search Console](https://search.google.com/search-console) e envie `/sitemap.xml`. Sem isso ele também acha o site, só que mais devagar. O mapa só existe com o `URL_DO_SITE` preenchido.
 
 ### Entrar no painel
 
@@ -208,7 +209,8 @@ src/main.js             modos (completa/leve), sessão, fluxo de criação e scr
 src/privacidade.js      o aviso, com o quadro que mostra e apaga o que o site lembra da pessoa
 src/app/
   abrir.js              o começo de cada página do site: idioma, textos no ar e prévia
-  i18n.js               textos pt · en · es · zh-Hans (detecção pelo navegador; ?lang=xx força)
+  i18n.js               textos pt · en · es · zh-Hans, o endereço de cada idioma e a escolha (?lang=xx força)
+  blocos.js             os pedaços feitos do conteúdo (cartões, seções do aviso), para o servidor e o navegador
   palco.js              o visual da cena: singularidade, anéis, poeira, cores do tema
   cena.js               a cena do site: objetos dos visitantes, câmera, enquadramento, medição e degraus
   acompanhar.js         o nome do objeto apontado, e os botões que levam a câmera de um a outro
@@ -236,6 +238,7 @@ src/admin/              o painel (só em português), que o site não carrega
 src/alvorada/           design system (tokens, Borda, componentes, logos, guia)
 server/
   index.js · app.js     sobe o servidor · rotas, CSP e arquivos do site
+  html.js               o HTML inteiro em cada idioma, os endereços, robots.txt e sitemap.xml
   config.js             variáveis de ambiente, com erro claro quando falta algo
   desejos.js            o caminho do texto ao objeto: memória → cache → limites → geração
   limites.js            3 por IP/hora, e o teto diário em dólar, que se abre ao longo do dia
@@ -250,7 +253,7 @@ server/
   copiar.js             cópia do banco na hora, pelo terminal
   llm/                  os quatro formatos de API, os serviços e seus preços, o cliente HTTP, as instruções,
                         o LLM em uso, o simulado e os atalhos de geometria
-  testes/               servidor, limites, visitas, LLM, avisos, cópia do banco, painel, geometria, textos e privacidade (npm test)
+  testes/               servidor, limites, visitas, LLM, avisos, cópia do banco, painel, geometria, textos, privacidade e buscadores (npm test)
 testes/
   navegador/            o site e o painel, nos três motores (npm run test:navegador)
   llm/                  os 125 pedidos que avaliam o LLM, a conta e a referência
@@ -359,6 +362,7 @@ Os campos de `mudancas`, e o `campo` de cada texto, estão em `src/app/catalogo.
 - **3D que falha:** se a cena não abre, ou se o navegador toma o WebGL e não devolve em 5 s, entra a versão leve com um aviso. Nada fica salvo, então recarregar tenta de novo.
 - **Movimento:** o botão na barra pausa as órbitas ou o vídeo. Com menos movimento pedido ao aparelho, a cena vem parada e a câmera não segue a rolagem, mas criar funciona. Na versão leve, só uma imagem é baixada.
 - **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
-- **Textos do painel:** o servidor põe no HTML o que o dono publicou. A página já nasce com os textos novos, e os buscadores e as prévias de link leem o título e a descrição certos. Projeto escondido não vai nem no código da página, e seção do aviso que o dono criou e escondeu também não.
+- **Buscadores e idiomas:** o servidor entrega cada página já escrita, e quem não roda JavaScript lê tudo. Cada idioma tem o seu endereço: `/` (português), `/en`, `/es` e `/zh`, também com `/privacidade` no fim. Na raiz, a página segue o idioma do navegador, e um robô, que não costuma dizer nenhum, lê em português. `?lang=xx` força um idioma em qualquer endereço. Cada página indica as outras versões aos buscadores (`hreflang`), e o `/sitemap.xml` lista as oito.
+- **Textos do painel:** o que o dono publica entra no HTML na hora, em todos os idiomas, e é o que os buscadores e as prévias de link leem. Projeto escondido não vai nem no código da página, e seção do aviso que o dono criou e escondeu também não.
 - **Privacidade:** o texto digitado vai para o provedor do LLM, sem IP nem cookie. O servidor guarda só o conceito resultante; do texto (por 30 dias) e do IP (por cerca de uma hora) fica apenas um HMAC, que não vai para as cópias do banco. Das visitas, ele guarda quantas foram, quando foi a última e o último objeto criado, sob o HMAC do código sorteado. Quem passa um ano sem voltar é esquecido sozinho. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
 - **Aviso de privacidade:** `/privacidade` conta tudo isso ao visitante, nos quatro idiomas, e mostra o que o site lembra dele naquele momento, com um botão que apaga na hora. O dono muda os textos e a ordem, esconde seções e cria outras pelo painel. Uma linha abaixo do "Que haja…" já diz que um LLM lê o que se escreve ali. O nome do serviço em uso, os prazos e a data vêm do servidor. Os testes comparam o aviso com o código, para ele não prometer o que o site não faz.

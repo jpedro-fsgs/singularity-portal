@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-pagina="privacidade">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,8 +23,9 @@
     <div class="alv-prompt"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">cat privacidade.md</span></div>
     <h1 class="alv-display-l"><span data-i18n="privacidade.titulo"></span><span class="alv-ponto">.</span></h1>
     <p class="alv-ui-body" data-i18n="privacidade.abertura"></p>
-    <p class="alv-meta folha__data" id="atualizada"></p>
+    <p class="alv-meta folha__data" id="atualizada" data-bloco="atualizada"></p>
   </div>
+  <div class="folha__partes" data-bloco="aviso"></div>
 </main>
 
 <nav class="alv-barra barra" data-i18n-rotulo="secoesRotulo" id="barra">
@@ -34,7 +35,7 @@
   <a class="alv-barra__janela" href="/#projetos" data-janela="2"></a>
   <a class="alv-barra__janela" href="/#sobre" data-janela="3"></a>
   <a class="alv-barra__janela" href="/#contato" data-janela="4"></a>
-  <a class="alv-barra__janela" href="/privacidade" aria-current="page" id="janela-atual"></a>
+  <a class="alv-barra__janela" href="/privacidade" aria-current="page" id="janela-atual" data-bloco="janelaDoAviso"></a>
   <span class="alv-barra__local" data-i18n="local"></span>
   <button class="alv-barra__janela barra__controle" id="tema" type="button"></button>
 </nav>

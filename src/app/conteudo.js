@@ -1,7 +1,7 @@
 // O conteúdo da página: os textos do código, com o que o dono mudou pelo painel por cima.
 // Cada mudança é um caminho e um valor: { "tagline.pt": "…", "contato.email": "…", "projetos": […] }.
 // O que pode mudar, e quanto cabe em cada campo, está em catalogo.js.
-import { CONTATO, LINKS_PROJETOS } from './config.js';
+import { CONTATO, LINKS_PROJETOS, PAGINA } from './config.js';
 import { IDIOMAS, textos } from './i18n.js';
 
 export const RASCUNHO = 'sp:rascunho'; // no localStorage: { base, mudancas } que o painel ainda não publicou
@@ -44,10 +44,11 @@ export const contatos = ({ email, github, linkedin }) => [
 /** Tudo o que a página mostra num idioma. Uma mudança null, que só existe no rascunho, vale o original. */
 export function montarConteudo(mudancas, idioma) {
   let t = textos(idioma);
-  const contato = { ...CONTATO }, doIdioma = `.${idioma}`;
+  const contato = { ...CONTATO }, pagina = { ...PAGINA }, doIdioma = `.${idioma}`;
   for (const [chave, valor] of Object.entries(mudancas)) {
     if (valor === null) continue;
     if (chave.startsWith('contato.')) contato[chave.slice('contato.'.length)] = valor;
+    else if (chave.startsWith('pagina.')) pagina[chave.slice('pagina.'.length)] = valor;
     else if (chave.endsWith(doIdioma)) t = trocar(t, chave.slice(0, -doIdioma.length).split('.'), valor);
   }
   const projetos = (mudancas.projetos ?? projetosOriginais()).filter((p) => p.visivel)
@@ -55,5 +56,5 @@ export function montarConteudo(mudancas, idioma) {
   // as que o dono criou trazem os próprios textos; as do código, só o lugar e se aparecem
   const partes = (mudancas['privacidade.partes'] ?? partesOriginais()).filter((p) => p.visivel)
     .map(({ slug, titulo, texto }) => (titulo ? { slug, titulo: titulo[idioma], texto: texto[idioma] } : { slug, ...t.privacidade[slug] }));
-  return { t, contato, projetos, partes };
+  return { t, contato, pagina, projetos, partes };
 }

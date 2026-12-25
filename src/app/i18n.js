@@ -5,10 +5,12 @@
 
 export const IDIOMAS = ['pt', 'en', 'es', 'zh-Hans'];
 
-/** pt-* → pt, en-* → en, es-* → es, qualquer zh-* → zh-Hans, resto → en. ?lang= força. */
-export function detectarIdioma() {
-  const forcado = new URLSearchParams(location.search).get('lang');
-  const candidatos = forcado ? [forcado] : (navigator.languages?.length ? navigator.languages : [navigator.language || 'en']);
+/** O começo do endereço de cada idioma: /en, /es/privacidade. Na raiz, que é a do português, a página segue o navegador. */
+export const ENDERECOS = { pt: '', en: '/en', es: '/es', 'zh-Hans': '/zh' };
+export const idiomaDoCaminho = (caminho) => IDIOMAS.find((idioma) => ENDERECOS[idioma] && `${caminho}/`.startsWith(`${ENDERECOS[idioma]}/`));
+
+/** O primeiro que o site fala: pt-* → pt, en-* → en, es-* → es, qualquer zh-* → zh-Hans, resto → en. */
+export function escolherIdioma(candidatos) {
   for (const c of candidatos) {
     const l = String(c).toLowerCase();
     if (l.startsWith('zh')) return 'zh-Hans';
@@ -17,6 +19,12 @@ export function detectarIdioma() {
     if (l.startsWith('en')) return 'en';
   }
   return 'en';
+}
+/** O de ?lang=, o do endereço ou o do navegador. O servidor faz a mesma escolha (server/html.js), e a dele vem no HTML. */
+export function detectarIdioma() {
+  const forcado = new URLSearchParams(location.search).get('lang');
+  if (forcado) return escolherIdioma([forcado]);
+  return idiomaDoCaminho(location.pathname) ?? escolherIdioma(navigator.languages?.length ? navigator.languages : [navigator.language || 'en']);
 }
 
 /** Saudações usadas só no efeito de glitch. */

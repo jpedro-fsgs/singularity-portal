@@ -185,7 +185,7 @@ test('a página sai com as travas do site e com o que o dono publicou, e cada um
   const cabecalho = ({ body }) => [/<title>(.*?)<\/title>/.exec(body)[1], /<meta name="description" content="(.*?)">/.exec(body)[1]];
   for (const url of ['/privacidade', '/privacidade/', '/privacidade.html']) {
     const r = await s.app.inject(url);
-    assert.deepEqual([r.statusCode, r.body, r.headers['cache-control']], [200, HTML, 'no-cache'], url);
+    assert.deepEqual([r.statusCode, r.headers['cache-control'], ...cabecalho(r)], [200, 'no-cache', ...cabecalho({ body: HTML })], url);
     assert.match(r.headers['content-security-policy'], /default-src 'none'/);
     assert.equal((await s.app.inject({ url, headers: { 'if-none-match': r.headers.etag } })).statusCode, 304);
   }

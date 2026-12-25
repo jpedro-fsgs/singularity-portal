@@ -1,37 +1,12 @@
 // O que o dono publica na página: textos, projetos e contatos. O código tem os originais; o banco, só o que mudou.
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { basename } from 'node:path';
 import { igual, juntar, limpar } from '../../src/app/catalogo.js';
-
-const escapar = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
-// O que buscadores e redes sociais leem no HTML de cada página, sem rodar o site
-const DESCRICAO = /(?<=<meta name="description" content=")[^"]*/;
-const NO_HTML = {
-  'index.html': {
-    'pagina.titulo': /(?<=<title>)[^<]*(?=<\/title>)/,
-    'descricaoPagina.pt': DESCRICAO,
-    'pagina.previaTitulo': /(?<=<meta property="og:title" content=")[^"]*/,
-    'pagina.previaDescricao': /(?<=<meta property="og:description" content=")[^"]*/,
-  },
-  'privacidade.html': {
-    'privacidade.titulo.pt': /(?<=<title>)[^<]*(?= · [^·<]*<\/title>)/, // antes da assinatura
-    'privacidade.abertura.pt': DESCRICAO,
-  },
-};
-
-/** O HTML com o que mudou: no cabeçalho, para os robôs, e num <meta>, para o site mostrar desde a primeira pintura. */
-function vestir(html, mudancas, lugares) {
-  if (!Object.keys(mudancas).length) return html;
-  let vestido = html;
-  for (const [chave, lugar] of Object.entries(lugares)) if (chave in mudancas) vestido = vestido.replace(lugar, () => escapar(mudancas[chave]));
-  return vestido.replace('</head>', () => `<meta name="sp:mudancas" content="${escapar(JSON.stringify(mudancas))}">\n</head>`);
-}
+import { preencher } from '../html.js';
 
 export function criarPagina({ banco, agora = Date.now }) {
   let lida = null;           // a versão no ar
-  const prontas = new Map(); // arquivo → o HTML vestido com ela
+  const prontas = new Map(); // página, em cada idioma → o HTML preenchido com ela
 
   /** O que está no ar: { versao, mudancas, criadaEm }. A versão 0 é a do código. */
   function noAr() {
@@ -56,14 +31,15 @@ export function criarPagina({ banco, agora = Date.now }) {
     noAr,
     publicas,
 
-    /** Uma das páginas montadas, com a versão no ar. */
-    html(arquivo) {
-      const chave = `${statSync(arquivo).mtimeMs} ${noAr().versao}`; // montar o site de novo com o servidor no ar também vale
-      if (prontas.get(arquivo)?.chave !== chave) {
-        const corpo = vestir(readFileSync(arquivo, 'utf8'), publicas(), NO_HTML[basename(arquivo)]);
-        prontas.set(arquivo, { chave, corpo, etag: `W/"${createHash('sha1').update(corpo).digest('base64url')}"` });
+    /** Uma das páginas montadas, com a versão no ar. `como`: { idioma, prefixo, fatos } (ver server/html.js). */
+    html(arquivo, como) {
+      const qual = `${arquivo} ${como.idioma} ${como.prefixo}`; // poucas: duas páginas, quatro idiomas, na raiz ou no endereço deles
+      const chave = `${statSync(arquivo).mtimeMs} ${noAr().versao} ${JSON.stringify(como.fatos)}`; // montar o site de novo com o servidor no ar também vale
+      if (prontas.get(qual)?.chave !== chave) {
+        const corpo = preencher(readFileSync(arquivo, 'utf8'), { ...como, mudancas: publicas() });
+        prontas.set(qual, { chave, corpo, etag: `W/"${createHash('sha1').update(corpo).digest('base64url')}"` });
       }
-      return prontas.get(arquivo);
+      return prontas.get(qual);
     },
 
     versoes: () => banco.paginas().map((p) => ({ ...p, mudancas: limpar(p.mudancas) })),

@@ -219,7 +219,7 @@ export const GRUPOS = [
   { id: 'busca', titulo: 'Busca e prévia', secoes: [
     { titulo: 'No Google e na aba do navegador', campos: [
       unico('pagina.titulo', 'texto', 'Título', 70),
-      texto('descricaoPagina', 'Descrição', 200, 'Os buscadores costumam ler a versão em português.'),
+      texto('descricaoPagina', 'Descrição', 200, 'Cada idioma tem o seu endereço, e o buscador mostra a do idioma de quem procura.'),
     ] },
     { titulo: 'No link colado numa conversa', ajuda: 'WhatsApp, LinkedIn e outras redes guardam a prévia por alguns dias.', campos: [
       unico('pagina.previaTitulo', 'texto', 'Título', 70),

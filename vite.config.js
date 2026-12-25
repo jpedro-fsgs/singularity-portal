@@ -17,6 +17,9 @@ export default defineConfig(({ mode }) => {
           { tag: 'meta', attrs: { property: 'og:url', content: site + ENDERECOS[path] } },
         ] : [],
       }),
+      configureServer: ({ middlewares }) => { // no ar, quem conhece /en/privacidade é o servidor
+        middlewares.use((req, _res, seguir) => { req.url = req.url.replace(/^\/(?:en|es|zh)(?=\/privacidade)/, ''); seguir(); });
+      },
     }],
     server: { proxy: api },
     preview: { proxy: api },

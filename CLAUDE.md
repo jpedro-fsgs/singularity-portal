@@ -4,6 +4,7 @@ Interface feita com o design system **Alvorada**. Antes de criar ou alterar qual
 
 - Comece pelo `HANDOFF.md`: onde o projeto está, os próximos passos, as decisões e as armadilhas. Mantenha-o em dia. O `README.md` descreve como rodar e publicar, a estrutura e o contrato da API.
 - Textos: todo texto visível do site passa por `src/app/i18n.js`, nos 4 idiomas (pt, en, es, zh-Hans), e por `src/app/catalogo.js`, para o dono poder mudá-lo no painel. O chinês precisa da revisão de quem fala a língua antes de publicar.
+- O servidor entrega a página já escrita, em cada idioma (`server/html.js`). O que é feito do conteúdo fica em `src/app/blocos.js`, que os dois lados usam e que não pode tocar em `document`.
 - O painel (`src/admin/`, em `/admin`) é só para o dono: em português, com os textos no próprio código. O que ele publica fica no banco e vale mais que o texto do código.
 - Sobre a GoiásFomento, só em termos gerais: nenhum dado ou detalhe interno.
 - Nunca executar código vindo do LLM: a geometria é só JSON declarativo, validado em `src/app/geometria.js` (o mesmo módulo no servidor e no navegador).

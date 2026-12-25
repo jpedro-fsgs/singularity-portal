@@ -3,9 +3,7 @@ import './app/base.js';
 import './app/estilo.css';
 
 import { observarBordas } from './alvorada/js/alvorada.js';
-import { contato, idioma, mudancas, previa, projetos, t } from './app/abrir.js';
-import { contatos } from './app/conteudo.js';
-import { el } from './app/dom.js';
+import { idioma, previa, t } from './app/abrir.js';
 import { ligarTema } from './app/tema.js';
 import { glitch } from './app/glitch.js';
 import { LIMIARES, decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
@@ -25,29 +23,7 @@ let cena = null;       // só na versão completa
 let leve = null;       // só na versão leve
 let motivoDaLeve = '';
 
-// ── textos: os marcados no HTML já estão no lugar (ver abrir.js) ─────────
-if (mudancas['pagina.titulo']) document.title = mudancas['pagina.titulo'];
-$('meta[name="description"]').content = t.descricaoPagina;
-$('#saudacao-completa').textContent = `${t.saudacao} João Pedro${t.ponto}`;
-$('#desejo').placeholder = t.placeholder;
-
-// 3ª tela: projetos, sobre, stack, contato
-projetos.forEach((p, i) => {
-  const card = el(p.link ? 'a' : 'article', { class: 'alv-card alv-borda', href: p.link || null, target: p.link ? '_blank' : null, rel: p.link ? 'noopener' : null },
-    el('div', { class: 'alv-card__cabecalho' }, el('span', { text: `~/projetos/${p.slug}` }), el('span', { text: 'zsh' })),
-    el('div', { class: 'alv-card__corpo' },
-      el('h3', { class: 'alv-card__titulo' }, el('span', { class: 'alv-card__indice', text: `[${i + 1}]` }), p.titulo),
-      el('p', { class: 'alv-card__descricao', text: p.descricao }),
-      el('div', { class: 'alv-tags' }, ...p.tags.map((tag) => el('span', { class: 'alv-tag', text: tag })))));
-  $('#lista-projetos').append(card);
-});
-t.sobre.forEach((txt) => $('#sobre-paragrafos').append(el('p', { class: 'alv-body-mono', text: txt })));
-t.stack.forEach((s) => $('#lista-stack').append(el('span', { class: 'alv-tag', text: s })));
-contatos(contato).forEach(({ rotulo, ...attrs }, i) => {
-  const a = el('a', { class: i === 0 ? 'alv-btn alv-btn--primario' : 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': i === 0 ? null : 'acao', ...attrs, text: rotulo });
-  $('#contato-links').append(i === 0 ? el('span', { class: 'alv-btn-moldura alv-borda alv-borda--p', 'data-borda': 'acao' }, a) : a);
-});
-
+$('#desejo').placeholder = t.placeholder; // o resto dos textos já está no lugar (ver abrir.js)
 observarBordas();
 
 // ── tema ─────────────────────────────────────────────────────────────────

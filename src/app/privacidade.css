@@ -9,6 +9,7 @@
 .folha__abertura { display: flex; flex-direction: column; gap: var(--space-4); max-width: 68ch; }
 .folha__data { min-height: 1lh; color: var(--texto-3); } /* a data chega depois: o lugar já é dela */
 
+.folha__partes { display: contents; } /* as seções dividem o espaço da folha */
 .parte { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 68ch); gap: var(--space-4) var(--space-7); padding-top: var(--space-5); border-top: 1px solid var(--linha); }
 .parte__texto { display: flex; flex-direction: column; gap: var(--space-4); color: var(--texto-2); }
 .parte__contatos { display: flex; flex-wrap: wrap; gap: var(--space-3); }

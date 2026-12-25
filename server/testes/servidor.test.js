@@ -76,7 +76,7 @@ test('HTTPS obrigatório só para quem veio por HTTPS, e só quando quem diz iss
 
 test('site e API na mesma origem, com cabeçalhos de segurança e cache', async () => {
   const dist = join(pasta, 'dist'); mkdirSync(join(dist, 'assets'), { recursive: true });
-  writeFileSync(join(dist, 'index.html'), '<!doctype html>'); writeFileSync(join(dist, 'assets', 'a-123.js'), '1'); writeFileSync(join(pasta, 'fora.txt'), 'segredo');
+  writeFileSync(join(dist, 'index.html'), '<!doctype html><html lang="pt-BR" data-pagina="portfolio"></html>'); writeFileSync(join(dist, 'assets', 'a-123.js'), '1'); writeFileSync(join(pasta, 'fora.txt'), 'segredo');
   const { app } = await subir({ dist });
   const inicio = await app.inject('/');
   assert.equal(inicio.statusCode, 200);
@@ -89,7 +89,7 @@ test('site e API na mesma origem, com cabeçalhos de segurança e cache', async 
   // endereço errado: quem navega recebe a página (com 404); a API e os arquivos que faltam, não
   const navegar = (url) => app.inject({ url, headers: { accept: 'text/html,application/xhtml+xml' } });
   const errado = await navegar('/nao/existe?x=1');
-  assert.deepEqual([errado.statusCode, errado.body, errado.headers['cache-control']], [404, '<!doctype html>', 'no-cache']);
+  assert.deepEqual([errado.statusCode, errado.body, errado.headers['cache-control']], [404, inicio.body, 'no-cache']);
   assert.match(errado.headers['content-security-policy'], /default-src 'none'/);
   assert.deepEqual((await navegar('/api/nada')).json(), { erro: 'nao_encontrado' });
   assert.deepEqual((await app.inject('/assets/sumiu.js')).json(), { erro: 'nao_encontrado' });
