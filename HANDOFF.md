@@ -236,7 +236,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **`CONFIAR_PROXY` recusa `true` e números** de propósito: deixariam qualquer um forjar o IP e furar o limite.
 - **`/api/saude` responde 200 mesmo com avisos ligados**, de propósito: é por ele que o Docker sabe se o contêiner está de pé. Quem muda é o `/api/avisos`, que é público e por isso não traz números.
 - **Tabela nova com dado de visitante, senha ou chave precisa sair da cópia do banco também** (`server/copias.js`).
-- **Texto que fica sobre a cena leva `data-zona`**, para o que passa atrás dele esmaecer. Sem valor, a singularidade também sai de trás dele. `opaca` é para quem tem fundo próprio: a singularidade sai, e nada esmaece. `discreta` esmaece só atrás de cada linha, sem mudar o enquadramento.
+- **Texto que fica sobre a cena leva `data-zona`**, para o que passa atrás dele esmaecer. Sem valor, a singularidade também sai de trás dele. `opaca` é para quem tem fundo próprio: a singularidade sai, e nada esmaece. `discreta` esmaece só atrás de cada linha, sem mudar o enquadramento. Na nave também: para letra miúda, o vidro não basta.
 - **As medidas do vídeo da versão leve estão em três lugares:** `FORMATOS`, em `scripts/gravar-leve.js` e em `src/app/leve.js`, e o `object-position` de `.leve__video`, em `src/app/estilo.css`. Mudou um, mude os três, ou a singularidade volta para trás do texto.
 - **O grão de poeira tem um teto de tamanho** (`TETO_DO_GRAO`, em `src/app/palco.js`). Sem ele, o que passa rente à câmera vira um quadrado cinza na tela.
 - **É o id do objeto que decide a órbita dele.** Por isso alguns testes usam ids como `corpo469`: foram escolhidos pelo lugar por onde passam.
