@@ -279,6 +279,7 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   await servidor.criar('foguete');
   await abrir(page, '/admin#/llm');
   await expect(emUso(page)).toContainText('modo simulado');
+  await expect(botao(page, 'Voltar ao .env')).toBeHidden(); // já está nele
   await expect(doLlm(page, 'Serviço')).toHaveValue('openai');
   await botao(page, 'Buscar modelos').click();
   await expect(erroDe(page, 'Chave de API')).toHaveText('Cole a chave deste serviço.');
@@ -315,6 +316,7 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   await expect(emUso(page)).toBeInViewport();
   await page.keyboard.press('Enter');
   await expect(dizendo('Desfeito. O site usa gpt-6-luna.')).toBeVisible();
+  await expect(botao(page, 'Voltar ao .env')).toHaveAccessibleDescription('A chave sai do servidor. Volta o modo simulado.');
   await botao(page, 'Voltar ao .env').click();
   await expect(dizendo('Pronto. O site está no modo simulado.')).toBeVisible();
   await expect(page.getByText('já está guardada')).toHaveCount(0);
@@ -348,8 +350,13 @@ test('escolher o LLM: a lista se filtra ao escrever, e o preço acompanha o mode
 
 test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço não vai para outro', async ({ dono: page, servidor, servico }) => {
   await abrir(page, '/admin#/llm');
+  const sinonimos = page.getByText('Reconhecer sinônimos (opcional)');
+  await expect(sinonimos).toBeVisible();
+  await doLlm(page, 'Serviço').selectOption('anthropic');
+  await expect(sinonimos).toBeHidden(); // ela não tem um modelo para isso
   await doLlm(page, 'Chave de API').fill(CHAVE);
   await doLlm(page, 'Serviço').selectOption('ollama');
+  await expect(sinonimos).toBeVisible();
   await expect(doLlm(page, 'Chave de API')).toHaveValue('');
   await expect(doLlm(page, 'Endereço')).toHaveValue('http://localhost:11434/v1');
   servico.falha = () => Object.assign(new TypeError('x'), { cause: { code: 'ECONNREFUSED' } });
@@ -363,6 +370,11 @@ test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço nã
   await doLlm(page, 'Endereço').fill('http://192.168.0.7:1234');
   await botao(page, 'Buscar modelos').click();
   await expect(doLlm(page, 'Endereço')).toHaveValue('http://192.168.0.7:1234/v1');
+  await expect(page.getByRole('radio')).toHaveCount(2);
+  await doLlm(page, 'Endereço').fill('http://192.168.0.8:1234/v1');
+  await expect(page.getByRole('radio')).toHaveCount(0); // a lista era do outro endereço
+  await doLlm(page, 'Endereço').fill('http://192.168.0.7:1234/v1');
+  await botao(page, 'Buscar modelos').click();
   await page.getByText('gpt-6-luna').click();
   await expect(doLlm(page, 'Entrada')).toHaveValue('0,00');
   await botao(page, 'Testar e usar').click();
@@ -370,6 +382,16 @@ test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço nã
   await expect(page.locator('.numero').nth(1)).toContainText('Este LLM não pede uma.');
   expect(servidor.llm.provedor().conexao).toMatchObject({ servico: 'outro', endereco: 'http://192.168.0.7:1234/v1', chave: '' });
   expect(servico.pedidos.some((p) => p.chave)).toBe(false);
+});
+
+test('escolher o LLM: se o modelo não aceita o raciocínio pedido, a tela diz com qual ficou', async ({ dono: page, servidor, servico }) => {
+  servico.falha = (url, corpo) => (corpo?.reasoning_effort ? json(400, { error: { message: 'Unrecognized request argument: reasoning_effort' } }) : null);
+  await abrir(page, '/admin#/llm');
+  await doLlm(page, 'Chave de API').fill(CHAVE);
+  await doLlm(page, 'Raciocínio').selectOption('high');
+  await botao(page, 'Testar e usar').click();
+  await expect(page.locator('.recado', { hasText: 'Deu certo' })).toContainText('O modelo não aceita o raciocínio que você pediu: ficou “o padrão do modelo”.');
+  expect(servidor.llm.provedor().conexao.esforco).toBe('');
 });
 
 test('escolher o LLM: o que não dá certo diz por quê, com as palavras do serviço, e o de antes continua', async ({ dono: page, servico }) => {
@@ -594,6 +616,21 @@ test('IA: traduz o que mudou só em português, deixa o que foi escrito à mão,
   await expect(page.getByText('Da IA. Confira.')).toHaveCount(0);
   const site = await visitante();
   for (const [idioma, frase] of [['es', '[es] Outra frase'], ['en', 'By hand']]) { await chegar(site, `/?lang=${idioma}`); await expect(site.locator('[data-i18n="tagline"]')).toHaveText(frase); }
+});
+
+test('IA: desfazer a tradução não apaga o que outra aba escreveu depois', async ({ dono: page }) => {
+  await abrir(page, '/admin#/pagina/abertura');
+  await campo(page, 'tagline.pt').fill('Frase nova');
+  await botao(page, `Traduzir para os outros idiomas: ${APRESENTACAO}`).click();
+  await expect(faixa(page)).toContainText('traduzido para inglês, espanhol e chinês');
+  const outra = await page.context().newPage();
+  await abrir(outra, '/admin#/pagina/abertura');
+  await campo(outra, 'tagline.en').fill('By hand');
+  await expect(campo(page, 'tagline.en')).toHaveValue('By hand');
+  await page.bringToFront(); // o Firefox não desenha a aba de trás, e o clique esperaria para sempre
+  await botao(page, 'Desfazer', faixa(page)).click();
+  await expect(campo(page, 'tagline.es')).toHaveValue(textos('es').tagline);
+  await expect(campo(page, 'tagline.en')).toHaveValue('By hand');
 });
 
 test('IA: um projeto novo se escreve só em português, e um clique traduz o resto', async ({ dono: page, servidor }) => {

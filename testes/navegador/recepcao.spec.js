@@ -50,6 +50,25 @@ test('a página recebe em cada idioma, com o nome do objeto nele', async ({ visi
   }
 });
 
+test('a frase que fala do objeto usa o nome dele no idioma de quem lê', async ({ visitante, servidor }) => {
+  const { objeto } = await servidor.criar('uma melancia');
+  for (const [locale, idioma, melancia] of [['en-US', 'en', 'watermelon'], ['zh-CN', 'zh-Hans', '西瓜']]) {
+    const page = await visitante({ locale });
+    await page.context().addCookies([quemJaVeio(servidor, 2, { codigo: idioma, conceito: objeto.conceito })]);
+    await chegar(page);
+    await expect(frase(page)).toHaveText(textos(idioma).recepcao.volta[2].replace('{objeto}', melancia));
+  }
+});
+
+test('com os cookies desligados não há como contar, e a página nem tenta', async ({ page, servidor }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'cookieEnabled', { get: () => false }));
+  await chegar(page);
+  await page.waitForLoadState('networkidle');
+  expect(servidor.recebidos.filter((p) => p.startsWith('/api/visita'))).toEqual([]);
+  await expect(frase(page)).toBeHidden();
+  await expect(aviso(page)).toBeHidden();
+});
+
 test('sem resposta do servidor, a página abre sem a frase e sem o aviso, e o resto funciona', async ({ page, servidor }) => {
   await servidor.criar('uma melancia');
   await page.route('**/api/visita', (r) => r.abort());
@@ -89,6 +108,7 @@ test('o que saiu de órbita volta com um clique, e quem clicou continua onde est
   await context.addCookies([await melanciaPerdida(servidor)]);
   await chegar(page);
   await expect(meu(page)).toHaveText(`${pt.trazerDeVolta} · melancia`);
+  await expect(frase(page), 'e não que ele continua em órbita').toHaveText('Visita número 2. Sim, estou contando.');
   await expect(page.locator('#criar'), 'também dá para criar outra coisa').toBeVisible();
   expect(servidor.vivos()).toEqual([]);
 
@@ -124,6 +144,22 @@ test('se não deu para trazer de volta, a página diz o motivo, e dá para tenta
   await meu(page).click();
   await expect(meu(page)).toHaveText(`${pt.emOrbita} · melancia`);
   await expect(motivo).toBeEmpty();
+});
+
+test('clicar duas vezes seguidas não pede duas vezes', async ({ page, context, servidor }) => {
+  await context.addCookies([await melanciaPerdida(servidor)]);
+  await chegar(page);
+  const pedidos = [];
+  for (const [alvo, dito, texto] of [[meu(page), meu(page), `${pt.emOrbita} · melancia`], [botao(page), aviso(page), pt.visitas.naoConta]]) {
+    const { promise: espera, resolve: soltar } = Promise.withResolvers();
+    await page.route('**/api/visita**', async (r) => { pedidos.push(r.request().method()); await espera; await r.continue(); });
+    await alvo.dblclick();
+    await expect(alvo).toHaveAttribute('aria-busy', 'true');
+    soltar();
+    await expect(dito).toHaveText(texto);
+    await page.unroute('**/api/visita**');
+  }
+  expect(pedidos).toEqual(['POST', 'DELETE']);
 });
 
 // ── a saída ──────────────────────────────────────────────────────────────

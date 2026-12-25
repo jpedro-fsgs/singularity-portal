@@ -50,6 +50,11 @@ test.describe('na versão leve', () => {
     await expect.poll(async () => (await video(page)).arquivo).toBe('noite-retrato.mp4');
   });
 
+  test('onde já há espaço, o vídeo fica do tamanho da tela', async ({ page }) => {
+    await chegar(page);
+    await expect(page.locator('.leve__video')).toHaveAttribute('style', 'width: 100%; height: 100%;');
+  });
+
   // o vídeo não sabe do texto: quem afasta um do outro é o tamanho dele, que muda com a tela, o idioma e a frase de recepção
   for (const [nome, locale, width, height] of [['celular em pé', 'pt-BR', 360, 640], ['celular deitado', 'pt-BR', 844, 390], ['título comprido', 'zh-CN', 1280, 720]]) {
     test.describe(nome, () => {
@@ -242,6 +247,7 @@ async function leveSem3d(page) {
   await expect(page.locator('#cena canvas')).toHaveCount(0);
   await expect(page.locator('#sistema-aviso')).toHaveText(pt.sem3d);
   await expect(page.locator('#carregar')).toBeHidden();
+  await expect(page.locator('#orbita-ver'), 'sem a cena, não há o que acompanhar').toBeHidden();
 }
 
 test.describe('sem 3D nenhum', () => {

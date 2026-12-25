@@ -1,6 +1,6 @@
 // O que está em órbita: o nome ao apontar, e a câmera que acompanha quem a pessoa escolher, com mouse, dedo ou teclado.
 import { textos } from '../../src/app/i18n.js';
-import { abrir, acomodar, apontarPara, chegar, comVizinhos, demorado, desejar, esperarCriado, expect, procurar, pt, responder, test, VIZINHOS } from './apoio.js';
+import { abrir, acomodar, apontarPara, chegar, comVizinhos, demorado, desejar, esperarCriado, expect, guardarDesenho, procurar, pt, responder, test, VIZINHOS } from './apoio.js';
 
 const nome = (page) => page.locator('#mira-nome');
 const dica = (page) => page.locator('#mira-dica');
@@ -23,6 +23,10 @@ test('apontar mostra o nome do objeto, e clicar leva a câmera até ele', async 
   await expect(nome(page), 'o mouse pode ir até o nome').toHaveText('melancia');
   await expect(mira(page)).toBeVisible();
   await page.mouse.move(2, 2);
+  await expect(mira(page)).toBeHidden();
+  await page.mouse.move(x, y);
+  await expect(mira(page)).toBeVisible();
+  await page.locator('#tema').hover(); // direto para a barra, que fica fora da cena
   await expect(mira(page)).toBeHidden();
 
   await page.mouse.click(x, y);
@@ -52,7 +56,7 @@ test('a câmera chega perto: o objeto escolhido fica bem maior do que era', asyn
   expect(largura).toBeGreaterThan(antes * 1.8);
 });
 
-test('dá para seguir de um objeto a outro, e o que está atrás do texto não atende', async ({ page }) => {
+test('dá para seguir de um objeto a outro', async ({ page }) => {
   await comVizinhos(page);
   await chegar(page);
   const { x, y } = await apontarPara(page, 'relógio');
@@ -63,12 +67,41 @@ test('dá para seguir de um objeto a outro, e o que está atrás do texto não a
   const quem = await nome(page).textContent();
   await page.mouse.click(outro.x, outro.y);
   await expect(acompanhado(page)).toHaveText(chamado(quem));
+});
 
-  const texto = await page.locator('#saudacao').boundingBox();
-  for (const parte of [0.1, 0.5, 0.9]) {
-    await page.mouse.move(texto.x + texto.width * parte, texto.y + texto.height / 2);
+test('o objeto que passa atrás do texto não atende ao mouse', async ({ page }) => {
+  await comVizinhos(page, [{ ...VIZINHOS[0], id: 'corpo469' }]); // o id decide a órbita: esta passa bem atrás de "João Pedro"
+  await chegar(page);
+  expect(await procurar(page, 'farol')).toBeNull();
+  await page.locator('.sistema__texto').evaluate((e) => { e.style.display = 'none'; });
+  expect(await procurar(page, 'farol'), 'sem o texto na frente, atende').not.toBeNull();
+});
+
+test('rolar a página esconde o nome', async ({ page }) => {
+  await comVizinhos(page);
+  await chegar(page);
+  await apontarPara(page, 'melancia');
+  await page.mouse.wheel(0, 20); // pouco: o objeto quase não sai do lugar
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await expect(mira(page)).toBeHidden();
+});
+
+test.describe('com menos movimento pedido ao aparelho', () => {
+  test.use({ reducedMotion: 'reduce' }); // a câmera salta em vez de viajar: dois desenhos do mesmo lugar saem idênticos
+  test('apontar mostra também o caminho do objeto, só enquanto o mouse está nele', async ({ page }) => {
+    await guardarDesenho(page);
+    await comVizinhos(page);
+    await chegar(page);
+    const cena = async () => { await acomodar(page); return page.locator('#cena canvas').evaluate((c) => c.toDataURL()); };
+    const antes = await cena();
+    await apontarPara(page, 'melancia');
+    const apontado = await cena();
+    await page.mouse.move(2, 2);
     await expect(mira(page)).toBeHidden();
-  }
+    const depois = await cena();
+    expect(apontado === antes, 'o caminho aparece').toBe(false);
+    expect(depois === antes, 'e some').toBe(true);
+  });
 });
 
 test('o nome acompanha o objeto que anda, e some quando ele se afasta do mouse parado', async ({ page }) => {
@@ -180,8 +213,12 @@ test.describe('num celular', () => {
   test('um toque no objeto o acompanha, sem deixar o nome solto na tela', async ({ page }) => {
     await comVizinhos(page);
     await chegar(page);
-    const { x, y } = await procurar(page, 'melancia');
-    await page.touchscreen.tap(x + 12, y); // ao lado: o dedo não é a ponta de uma seta
+    const { x, y } = await apontarPara(page, 'melancia'), raio = await ladoDaMira(page) / 2 - 8; // a mira fica a 8 px do objeto
+    await page.mouse.move(2, 2);
+    await expect(mira(page)).toBeHidden();
+    await page.locator('#conteudo').dispatchEvent('pointermove', { pointerType: 'touch', clientX: x, clientY: y }); // o dedo rolando a página
+    await expect(mira(page)).toBeHidden();
+    await page.touchscreen.tap(x + raio + 12, y); // ao lado do objeto: o dedo não é a ponta de uma seta
     await expect(acompanhado(page)).toHaveText(chamado('melancia'));
     await expect(mira(page)).toBeHidden();
     await expect(painel(page)).toBeInViewport({ ratio: 1 });
@@ -232,6 +269,7 @@ test('acompanhar o objeto de outra pessoa não é interrompido quando o meu some
   await page.context().addCookies([{ name: 'sp_objeto', value: 'corpo3', url: servidor.url }]);
   await chegar(page);
   await expect(acompanhado(page)).toHaveText(chamado(`relógio · ${pt.seuObjeto}`));
+  await expect(page.locator('body'), 'a câmera vai sozinha até ele, mas o foco da pessoa não sai do lugar').toBeFocused();
   await botao(page, 'proximo').click();
   await expect(acompanhado(page)).toHaveText(chamado('melancia'));
   vivos = VIZINHOS.slice(0, 2);

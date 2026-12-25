@@ -193,6 +193,12 @@ export const acomodar = (page) => page.evaluate(() => new Promise((pronto) => {
   });
 }));
 
+/** O desenho continua no canvas depois de ir para a tela, e dá para lê-lo dali. Vale nos três navegadores: no WebKit, a foto do Playwright injeta um estilo, e a CSP reclama. */
+export const guardarDesenho = (page) => page.addInitScript(() => {
+  const original = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (tipo, opcoes) { return original.call(this, tipo, { ...opcoes, preserveDrawingBuffer: true }); };
+});
+
 /** Três objetos que já estavam em órbita. O id decide a órbita: estes ficam à vista em qualquer tamanho de tela. */
 export const VIZINHOS = [
   ['corpo38', { pt: 'farol', en: 'lighthouse', es: 'faro', 'zh-Hans': '灯塔' }],

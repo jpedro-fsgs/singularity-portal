@@ -1,6 +1,6 @@
 // Idiomas, tamanhos de tela, rolagem e movimento.
 import { textos } from '../../src/app/i18n.js';
-import { abrir, acomodar, chegar, demorado, desejar, esperarCriado, expect, pt, responder, test } from './apoio.js';
+import { abrir, acomodar, chegar, demorado, desejar, esperarCriado, expect, guardarDesenho, pt, responder, test } from './apoio.js';
 
 const rolaDeLado = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 const irPara = (page, alvo) => page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
@@ -85,28 +85,21 @@ test('um grão de poeira rente à câmera não vira um quadrado na tela', async 
       return original.call(this, alvo, dados, uso);
     };
   });
+  await guardarDesenho(page);
   await chegar(page);
   await acomodar(page);
-  expect(await page.evaluate(() => {
-    const folha = new CSSStyleSheet();
-    folha.replaceSync('main, #barra { visibility: hidden !important; }');
-    document.adoptedStyleSheets = [folha];
-    return window.__poeira;
-  })).toBe(true);
-  const area = await page.evaluate(async (src) => {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
-    const tela = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true });
+  expect(await page.evaluate(() => window.__poeira)).toBe(true);
+  const area = await page.evaluate(() => {
+    const cena = document.querySelector('#cena canvas'), tela = new OffscreenCanvas(cena.width, cena.height).getContext('2d', { willReadFrequently: true });
     tela.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--texto-3').trim();
     tela.fillRect(0, 0, 1, 1);
     const cor = tela.getImageData(0, 0, 1, 1).data;
-    tela.drawImage(img, 0, 0);
-    const { data } = tela.getImageData(0, 0, img.width, img.height);
+    tela.drawImage(cena, 0, 0);
+    const { data } = tela.getImageData(0, 0, cena.width, cena.height);
     let n = 0;
     for (let i = 0; i < data.length; i += 4) if ([0, 1, 2].every((c) => Math.abs(data[i + c] - cor[c]) < 8)) n++;
     return n;
-  }, `data:image/png;base64,${(await page.screenshot()).toString('base64')}`);
+  });
   expect(area).toBeGreaterThan(0); // o grão está lá
   expect(area).toBeLessThanOrEqual(16); // com 3 px de lado. Sem o teto, seriam 40
 });
