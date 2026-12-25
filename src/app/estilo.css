@@ -42,8 +42,8 @@ main { position: relative; z-index: 2; padding-bottom: var(--barra); }
 .orbita { position: sticky; top: var(--space-5); z-index: 1; display: flex; justify-content: flex-end; height: 0; padding: 0 var(--space-8); pointer-events: none; }
 .orbita > * { align-self: flex-start; pointer-events: auto; }
 .orbita__ver { background-color: color-mix(in srgb, var(--fundo) 80%, transparent); } /* o texto da página passa por baixo ao rolar */
-/* o painel é quase opaco: com o fundo todo opaco, o Chromium deixa um retângulo igual vazio na cena, no lado de baixo */
-.orbita__painel { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-5); padding: var(--space-1) var(--space-4); background-color: color-mix(in srgb, var(--superficie) 96%, transparent); }
+/* o fundo do painel não chega a ser opaco, embora pareça: se for, o Chromium deixa um retângulo igual vazio na cena, no lado de baixo */
+.orbita__painel { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-5); padding: var(--space-1) var(--space-4); background-color: color-mix(in srgb, var(--superficie) 99.7%, transparent); }
 .orbita__nome { padding: var(--space-2) 0; overflow-wrap: anywhere; }
 .orbita__botoes { display: flex; gap: var(--space-4); }
 .espaco { position: relative; }
