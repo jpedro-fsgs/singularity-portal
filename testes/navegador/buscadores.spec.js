@@ -8,7 +8,7 @@ const en = textos('en'), LUGARES = '[data-i18n], [data-janela], [data-bloco], [d
 test.describe('sem JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('o portfólio e o aviso se leem inteiros, e se vai de um ao outro', async ({ page }) => {
-    await page.goto('/en');
+    await abrir(page, '/en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     for (const { titulo, descricao } of en.projetos) {
       await expect(page.getByRole('heading', { level: 3, name: titulo })).toBeVisible();
@@ -22,7 +22,7 @@ test.describe('sem JavaScript', () => {
     await expect(page).toHaveURL(/\/en#projetos$/);
   });
   test('enviar o campo não põe no endereço o que a pessoa escreveu', async ({ page, servidor }) => {
-    await page.goto('/');
+    await abrir(page, '/');
     await page.locator('#desejo').fill('um segredo');
     await page.locator('#criar-botao').click();
     await expect(page).toHaveURL(/\/\?$/);

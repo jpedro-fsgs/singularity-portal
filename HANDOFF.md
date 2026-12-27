@@ -1,6 +1,6 @@
 # HANDOFF — Singularity Portal
 
-Estado em 25/12/2026. Este arquivo é para quem vai continuar o projeto, em outra sessão, em outro ambiente ou em outra máquina: onde ele está, como retomar, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
+Estado em 27/12/2026. Este arquivo é para quem vai continuar o projeto, em outra sessão, em outro ambiente ou em outra máquina: onde ele está, como retomar, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
 
 ## Onde estamos
 
@@ -17,6 +17,8 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
   ```bash
   git fetch origin main && git log --oneline FETCH_HEAD..HEAD
   ```
+
+  Em 27/12, só o texto para buscadores espera esse ok: está pronto e testado na branch de trabalho.
 
 - **Nada ficou pela metade.**
 
@@ -330,7 +332,8 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 ## Para testar à mão
 
 - Painel: com o `npm run dev` no ar, rode `npm run senha` e abra http://localhost:5173/admin.
-- `?lang=pt|en|es|zh` força o idioma.
+- `?lang=pt|en|es|zh` força o idioma. `/en`, `/es` e `/zh` são os endereços de cada um.
+- O que um buscador lê: abra o site com o JavaScript desligado, ou peça a página com o `curl`, que não diz idioma nenhum e recebe a versão em português. `hreflang` e `/sitemap.xml` só aparecem com o `URL_DO_SITE` preenchido na montagem.
 - Forçar a versão completa: `localStorage.setItem('sp:capacidade', JSON.stringify({ versao: 1, modo: 'completa', motivo: 'forcado' }))`. Com `modo: 'leve'`, a leve.
 - Recomeçar do zero: limpe o `localStorage` e os cookies `sp_objeto` e `sp_visita`.
 - Recepção: no painel, Página → Recepção mostra a frase de qualquer visita. No site, uma visita nova só conta depois de meia hora.
