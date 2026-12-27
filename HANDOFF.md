@@ -18,8 +18,6 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
   git fetch origin main && git log --oneline FETCH_HEAD..HEAD
   ```
 
-  Em 27/12, só o texto para buscadores espera esse ok: está pronto e testado na branch de trabalho.
-
 - **Nada ficou pela metade.**
 
 ## Retomar em outra sessão
