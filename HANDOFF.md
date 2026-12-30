@@ -12,7 +12,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Buscadores:** o servidor entrega cada página já escrita, num endereço por idioma (`/`, `/en`, `/es`, `/zh`), com `hreflang`, `robots.txt` e mapa do site. O que o dono publica entra na hora.
 - **Testes:** 209 automáticos e 247 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
-- **Branches:** desde 30/12/2026, o trabalho acontece na `develop`, e a `main` recebe cada etapa pronta, depois que os testes passam no GitHub e com o ok do dono. A `claude/funny-maxwell-l24ugl`, onde se trabalhava antes, parou em 27/12 e não recebe mais nada. Ela ainda é a padrão no GitHub: uma sessão nova parte dela, e precisa trocar para a `develop`. Falta o dono decidir se a `main` vira a padrão (Settings → General → Default branch) e se a antiga é apagada. Para começar, e para ver o que ainda não foi à `main`:
+- **Branches:** desde 30/12/2026, o trabalho acontece na `develop`, e a `main` recebe cada etapa pronta, depois que os testes passam no GitHub e com o ok do dono. A `main` é a padrão no GitHub: uma sessão nova parte dela, e precisa trocar para a `develop`. Para começar, e para ver o que ainda não foi à `main`:
 
   ```bash
   git fetch origin && git switch develop && git pull --ff-only
