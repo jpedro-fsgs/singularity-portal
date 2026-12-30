@@ -14,4 +14,5 @@ Interface feita com o design system **Alvorada**. Antes de criar ou alterar qual
 - CSP estrita: nada de `<script>` ou `<style>` embutido, nem recurso de outro domínio.
 - Chave de API só no `.env` (fora do git) ou no painel, que a guarda no banco: fora das cópias, do registro e das respostas da API. A senha do painel nasce no servidor (`npm run senha`). Nenhuma das duas passa pelo chat nem pelo git.
 - O repositório é público: nada de segredo, dado pessoal ou falha de segurança ainda aberta em arquivo, teste ou commit.
+- Trabalhe na `develop`. À `main` só vai o que passou nos testes do GitHub, com o ok do dono.
 - Antes de enviar: `npm test` e `npm run build`. Mudou a interface: `npm run test:navegador`. Mudou o visual da cena: `npm run gravar-leve`. Mudou as instruções ou o modelo do LLM: `npm run avaliar`.

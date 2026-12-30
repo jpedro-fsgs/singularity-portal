@@ -1,6 +1,6 @@
 # HANDOFF — Singularity Portal
 
-Estado em 27/12/2026. Este arquivo é para quem vai continuar o projeto, em outra sessão, em outro ambiente ou em outra máquina: onde ele está, como retomar, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
+Estado em 30/12/2026. Este arquivo é para quem vai continuar o projeto, em outra sessão, em outro ambiente ou em outra máquina: onde ele está, como retomar, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
 
 ## Onde estamos
 
@@ -12,10 +12,14 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Buscadores:** o servidor entrega cada página já escrita, num endereço por idioma (`/`, `/en`, `/es`, `/zh`), com `hreflang`, `robots.txt` e mapa do site. O que o dono publica entra na hora.
 - **Testes:** 209 automáticos e 247 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
-- **Branches:** o trabalho acontece na `claude/funny-maxwell-l24ugl`, e a `main` recebe cada etapa pronta, sempre com o ok do dono. A primeira ainda é a padrão no GitHub: é dela que uma sessão nova parte. Assim que o trabalho seguir em outra branch, ela fica para trás. Convém tornar a `main` a padrão (Settings → General → Default branch), também com o ok do dono. Para ver o que ainda não foi à `main`:
+- **Branches:** desde 30/12/2026, o trabalho acontece na `develop`, e a `main` recebe cada etapa pronta, depois que os testes passam no GitHub e com o ok do dono. A `claude/funny-maxwell-l24ugl`, onde se trabalhava antes, parou em 27/12 e não recebe mais nada. Ela ainda é a padrão no GitHub: uma sessão nova parte dela, e precisa trocar para a `develop`. Falta o dono decidir se a `main` vira a padrão (Settings → General → Default branch) e se a antiga é apagada. Para começar, e para ver o que ainda não foi à `main`:
 
   ```bash
-  git fetch origin main && git log --oneline FETCH_HEAD..HEAD
+  git fetch origin && git switch develop && git pull --ff-only
+  ```
+
+  ```bash
+  git log --oneline origin/main..origin/develop
   ```
 
 - **Nada ficou pela metade.**
@@ -79,7 +83,7 @@ A conversa, os rascunhos e o banco de teste das sessões anteriores não passam 
 ### Combinados com o dono
 
 - **Conversa em português do Brasil, com palavras simples:** primeiro o que a coisa faz, depois o nome técnico.
-- **Envio só para a branch de trabalho.** À `main` vai o que já passou nos testes, com o ok do dono a cada vez. Pull request, só a pedido.
+- **Envio só para a `develop`.** À `main` vai o que já passou nos testes, com o ok do dono a cada vez. Pull request, só a pedido.
 - **Chave e senha nunca passam pelo chat.** A chave entra no formulário do ambiente, no `.env` ou no painel. A senha do painel só aparece no terminal do servidor.
 - **Os textos do site são do dono.** Para mudar um que já existe, pergunte antes.
 - **O que o dono já decidiu fica decidido:** as escolhas estão na seção 4 dos próximos passos e em "Decisões".
@@ -280,6 +284,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
 - **A medição de lentidão conta todo quadro, por mais demorado que seja.** Ignorar os longos deixava sem ajuda justamente os aparelhos mais lentos. A aba escondida não engana a conta, porque ali a cena para.
 - **Three.js fixo na 0.160.0**, a versão com que a cena foi ajustada.
+- **Confira a cena em densidade 2** (`deviceScaleFactor: 2`). O three.js já multiplica o tamanho dos pontos pela densidade da tela; multiplicar de novo transformava os objetos em borrões nos celulares, e em densidade 1 nada aparecia.
 - **Texto novo no site entra também no painel** (`src/app/catalogo.js`). Se faltar, `npm test` reprova.
 - **Mudar um texto no código não muda o que o dono já publicou.** O dele vale mais, até ele voltar ao original e publicar.
 - **Mudar um texto do aviso de privacidade pede a data nova** (`PRIVACIDADE_EM`, em `src/app/config.js`). O teste reprova e diz o que trocar. Pelo painel, a data muda sozinha.
@@ -300,7 +305,6 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **O three.js só entra por `src/admin/tracos.js`**, quando há o que desenhar. Importado em outro lugar, pesa em todas as telas.
 - **A Borda some num `<details>` fechado.** Ponha-a no elemento em volta, como nas fichas do painel (`src/admin/fichas.js`).
 - **Restaurar o banco apaga a senha do painel e o LLM escolhido**, de propósito: uma cópia velha traria de volta uma senha ou uma chave já trocada.
-- **Confira a cena em densidade 2** (`deviceScaleFactor: 2`). O three.js já multiplica o tamanho dos pontos pela densidade da tela; multiplicar de novo transformava os objetos em borrões nos celulares, e em densidade 1 nada aparecia.
 
 ## Armadilhas do LLM
 
