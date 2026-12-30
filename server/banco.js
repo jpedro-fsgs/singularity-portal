@@ -58,6 +58,8 @@ const MIGRACOES = [
      conceito TEXT                   -- o último objeto que criou
    ) STRICT;
    CREATE INDEX visitantes_por_visitas ON visitantes(visitas);`,
+  // o painel já teve senha. Agora quem o protege é a rede (server/painel/porteiro.js)
+  "DROP TABLE sessoes; DELETE FROM ajustes WHERE nome = 'senha';",
 ];
 const PAGINAS_GUARDADAS = 50;
 
@@ -145,13 +147,6 @@ export function abrirBanco(caminho) {
     trocarLlm: db.prepare("INSERT OR REPLACE INTO ajustes (nome, valor) VALUES ('llm', ?)"),
     esquecerLlm: db.prepare("DELETE FROM ajustes WHERE nome = 'llm'"),
     apagarDeOrigem: db.prepare('DELETE FROM modelos WHERE origem = ? AND bloqueado = 0'),
-
-    senha: db.prepare("SELECT valor FROM ajustes WHERE nome = 'senha'"),
-    trocarSenha: db.prepare("INSERT OR REPLACE INTO ajustes (nome, valor) VALUES ('senha', ?)"),
-    abrirSessao: db.prepare('INSERT INTO sessoes (id, criada_em) VALUES (?, ?)'),
-    sessao: db.prepare('SELECT 1 FROM sessoes WHERE id = ? AND criada_em > ?'),
-    fecharSessao: db.prepare('DELETE FROM sessoes WHERE id = ?'),
-    fecharSessoes: db.prepare('DELETE FROM sessoes WHERE criada_em <= ?'),
 
     visitar: db.prepare('UPDATE visitantes SET visitas = visitas + (visto_em <= :saiuAte), visto_em = :agora WHERE id = :id RETURNING visitas, conceito'),
     chegar: db.prepare('INSERT INTO visitantes (id, visitas, visto_em) VALUES (?, 1, ?) RETURNING visitas, conceito'),
@@ -310,15 +305,6 @@ export function abrirBanco(caminho) {
     },
     /** Apaga o que um provedor desenhou, menos o que o dono bloqueou. Devolve quantos modelos eram. */
     apagarDeOrigem: (origem) => q.apagarDeOrigem.run(origem).changes,
-
-    // ── painel: quem entra ──
-    /** Resumo da senha, ou null se o dono ainda não criou uma. */
-    senha: () => q.senha.get()?.valor ?? null,
-    /** Troca a senha e fecha todas as sessões. */
-    trocarSenha: (resumo) => emTransacao(() => { q.trocarSenha.run(resumo); q.fecharSessoes.run(Number.MAX_SAFE_INTEGER); }),
-    abrirSessao: (id, agora, vencidasAte) => { q.fecharSessoes.run(vencidasAte); q.abrirSessao.run(id, agora); },
-    temSessao: (id, desde) => !!q.sessao.get(id, desde),
-    fecharSessao: (id) => { q.fecharSessao.run(id); },
 
     // ── painel: página ──
     /** As últimas publicações, da mais nova à mais antiga. A primeira está no ar. */

@@ -151,7 +151,7 @@ test('tabela ou coluna nova no banco: releia o aviso, e só então acerte esta l
     // de quem visita
     eventos_ip: 'id ip tipo em', memoria: 'chave status conceito rotulos criado_em', visitantes: 'id visitas visto_em conceito',
     // do site e do dono
-    ajustes: 'nome valor', gastos: 'dia usd chamadas', paginas: 'versao mudancas criada_em', sessoes: 'id criada_em',
+    ajustes: 'nome valor', gastos: 'dia usd chamadas', paginas: 'versao mudancas criada_em',
     modelos: 'id conceito rotulos geometria vetor vetor_modelo origem criado_em bloqueado', objetos: 'id modelo_id criado_em fixado',
   });
   db.close();
@@ -161,7 +161,7 @@ test('tudo o que o site guarda no navegador está na lista, com o prazo que tem 
   const arquivos = ['src', 'server', 'public'].flatMap((onde) => readdirSync(new URL(onde, raiz), { recursive: true }).map((f) => `${onde}/${f}`))
     .filter((f) => /\.js$/.test(f) && !/testes\/|alvorada\/|guardados\.js|catalogo\.js/.test(f)); // os dois últimos só falam deles
   const usados = new Set(arquivos.flatMap((f) => ler(f).match(/\bsp[_:][a-z]+/g) ?? []));
-  const daqui = ['sp:mudancas', 'sp:rascunho', 'sp_painel']; // o nome de um <meta>, e o que só o dono recebe, no painel
+  const daqui = ['sp:mudancas', 'sp:rascunho']; // o nome de um <meta>, e o rascunho do dono, que só o painel guarda
   assert.deepEqual([...usados].sort(), [...GUARDADOS.map((g) => g.nome), ...daqui].sort());
 
   const MS = { year: 365 * DIA, day: DIA }, prazo = (nome) => { const [quanto, unidade] = GUARDADOS.find((g) => g.nome === nome).prazo; return quanto * MS[unidade]; };
@@ -175,7 +175,7 @@ test('tudo o que o site guarda no navegador está na lista, com o prazo que tem 
 });
 
 test('mudou o texto do aviso, mude a data dele', () => {
-  const resumo = createHash('sha256').update(JSON.stringify(IDIOMAS.map((idioma) => textos(idioma).privacidade))).digest('hex').slice(0, 12);
+  const resumo = createHash('sha256').update(JSON.stringify(IDIOMAS.map((idioma) => montarConteudo({}, idioma).t.privacidade))).digest('hex').slice(0, 12);
   assert.deepEqual([resumo, new Date(PRIVACIDADE_EM).toISOString().slice(0, 10)], ['f2149d9a6cf6', '2026-12-25'], 'ponha o dia de hoje em PRIVACIDADE_EM (src/app/config.js) e, aqui, o resumo e o dia novos');
 });
 

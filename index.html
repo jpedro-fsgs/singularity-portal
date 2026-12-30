@@ -46,10 +46,10 @@
   <section class="tela tela--sistema" id="sistema" aria-labelledby="saudacao">
     <div class="sistema__texto" data-zona>
       <p class="alv-body-mono recepcao" id="recepcao"></p>
-      <div class="alv-prompt"><span class="alv-prompt__usuario">jp@singularidade</span> :~$ <span class="alv-prompt__comando">whoami</span></div>
+      <div class="alv-prompt"><span class="alv-prompt__usuario" data-bloco="noSistema"></span> :~$ <span class="alv-prompt__comando">whoami</span></div>
       <h1 class="alv-display-xl saudacao" id="saudacao">
         <span class="alv-sr-only" id="saudacao-completa" data-bloco="saudacao"></span>
-        <span aria-hidden="true"><span class="saudacao__glitch" id="saudacao-glitch"></span> <span class="saudacao__nome">João Pedro<span class="alv-ponto" data-i18n="ponto"></span></span></span>
+        <span aria-hidden="true"><span class="saudacao__glitch" id="saudacao-glitch"></span> <span class="saudacao__nome" data-bloco="nome"></span></span>
       </h1>
       <p class="alv-body-mono sistema__tagline" data-i18n="tagline"></p>
       <button class="alv-btn alv-btn--texto sessao" id="status-sessao" type="button" hidden><span class="alv-status__ponto" id="status-ponto" aria-hidden="true"></span><span id="status-texto"></span></button>
@@ -87,40 +87,44 @@
   <!-- 3ª tela: a janela da nave -->
   <div class="tela--nave" id="nave">
     <section class="nave__secao" id="projetos" aria-labelledby="projetos-titulo">
-      <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">ls ~/projetos</span></div>
+      <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario" data-bloco="naNave"></span> :~$ <span class="alv-prompt__comando">ls ~/projetos</span></div>
       <h2 class="alv-heading" id="projetos-titulo" data-zona="discreta"><span data-i18n="secoes.projetos"></span><span class="alv-ponto">.</span></h2>
       <div class="nave__grade" id="lista-projetos" data-bloco="projetos"></div>
     </section>
 
     <section class="nave__secao nave__secao--sobre" id="sobre" aria-labelledby="sobre-titulo">
       <div class="sobre__texto">
-        <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">cat sobre.md</span></div>
+        <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario" data-bloco="naNave"></span> :~$ <span class="alv-prompt__comando">cat sobre.md</span></div>
         <h2 class="alv-heading" id="sobre-titulo"><span data-i18n="secoes.sobre"></span><span class="alv-ponto">.</span></h2>
         <div class="sobre__paragrafos" id="sobre-paragrafos" data-bloco="sobre"></div>
       </div>
-      <div class="sobre__assinatura">
-        <img class="logo-noite" src="/src/alvorada/assets/logos/assinatura-empilhada-escuro.svg" alt="joão pedro gonçalves." width="716" height="197">
-        <img class="logo-dia" src="/src/alvorada/assets/logos/assinatura-empilhada-claro.svg" alt="joão pedro gonçalves." width="716" height="197">
-      </div>
+      <p class="assinatura assinatura--empilhada">
+        <img class="logo-noite" src="/src/alvorada/assets/logos/lente-escuro.svg" alt="">
+        <img class="logo-dia" src="/src/alvorada/assets/logos/lente-claro.svg" alt="">
+        <span data-bloco="empilhada"></span>
+      </p>
     </section>
 
     <section class="nave__secao" id="stack" aria-labelledby="stack-titulo">
-      <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">which --all</span></div>
+      <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario" data-bloco="naNave"></span> :~$ <span class="alv-prompt__comando">which --all</span></div>
       <h2 class="alv-heading" id="stack-titulo"><span data-i18n="secoes.stack"></span><span class="alv-ponto">.</span></h2>
       <div class="alv-tags" id="lista-stack" data-bloco="stack"></div>
     </section>
 
     <section class="nave__secao" id="contato" aria-labelledby="contato-titulo">
-      <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">./contato.sh</span></div>
+      <div class="alv-prompt" data-zona="discreta"><span class="alv-prompt__usuario" data-bloco="naNave"></span> :~$ <span class="alv-prompt__comando">./contato.sh</span></div>
       <h2 class="alv-display-l" id="contato-titulo"><span data-i18n="secoes.contato"></span><span class="alv-ponto">.</span></h2>
       <p class="alv-body-mono contato__texto" data-i18n="contatoTexto"></p>
       <div class="contato__links" id="contato-links" data-bloco="contato"></div>
     </section>
 
     <footer class="rodape alv-meta" data-zona="discreta">
-      <img class="logo-noite" src="/src/alvorada/assets/logos/jp-escuro.svg" alt="" height="20">
-      <img class="logo-dia" src="/src/alvorada/assets/logos/jp-claro.svg" alt="" height="20">
-      <span>joão pedro gonçalves<span class="alv-ponto">.</span></span>
+      <span class="assinatura assinatura--curta" aria-hidden="true">
+        <img class="logo-noite" src="/src/alvorada/assets/logos/lente-escuro.svg" alt="">
+        <img class="logo-dia" src="/src/alvorada/assets/logos/lente-claro.svg" alt="">
+        <span data-bloco="forma"></span>
+      </span>
+      <span data-bloco="assinatura"></span>
       <a class="alv-btn alv-btn--texto" href="/privacidade" data-i18n="privacidade.link"></a>
       <div class="rodape__visitas" id="visitas" hidden>
         <p id="visitas-aviso"></p>
@@ -139,7 +143,7 @@
 </div>
 
 <nav class="alv-barra barra" data-i18n-rotulo="secoesRotulo" id="barra">
-  <a class="alv-barra__chip" href="#sistema">[jp]</a>
+  <a class="alv-barra__chip" href="#sistema" data-bloco="chip"></a>
   <a class="alv-barra__janela" href="#sistema" data-janela="0"></a>
   <a class="alv-barra__janela" href="#que-haja" data-janela="1"></a>
   <a class="alv-barra__janela" href="#projetos" data-janela="2"></a>

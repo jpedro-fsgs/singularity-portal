@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { PAGINA } from '../../src/app/config.js';
-import { projetosOriginais } from '../../src/app/conteudo.js';
+import { montarConteudo, projetosOriginais } from '../../src/app/conteudo.js';
 import { ENDERECOS, IDIOMAS, textos } from '../../src/app/i18n.js';
 import { criarApp } from '../app.js';
 import { el, escapar, idiomaDoPedido } from '../html.js';
@@ -34,7 +34,7 @@ const link = (html, resto) => new RegExp(`<link rel="${resto}" href="([^"]*)">`)
 test('cada idioma tem as duas páginas inteiras no HTML', async () => {
   const { ler } = await subir();
   for (const idioma of IDIOMAS) {
-    const t = textos(idioma), inicio = await ler(ENDERECOS[idioma] || '/'), aviso = await ler(`${ENDERECOS[idioma]}/privacidade`);
+    const { t } = montarConteudo({}, idioma), inicio = await ler(ENDERECOS[idioma] || '/'), aviso = await ler(`${ENDERECOS[idioma]}/privacidade`);
     for (const html of [inicio, aviso]) {
       assert.ok(html.includes(`<html lang="${t.htmlLang}" data-idioma="${idioma}"`), idioma);
       assert.doesNotMatch(html, /undefined|\[object|\{servico\}|\{dias\}/);

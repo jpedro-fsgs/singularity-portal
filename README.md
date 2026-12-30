@@ -4,7 +4,7 @@
 
 Portfólio de **joão pedro gonçalves.**: um sistema 3D com uma singularidade carmesim no centro e sólidos em wireframe em órbita. O visitante completa a frase **"Que haja…"**, responde a um CAPTCHA existencial (que é o loading disfarçado) e o objeto pedido, gerado por um LLM, entra em órbita. Dá para ver o nome de cada objeto, ir até ele e acompanhar a órbita. Quem volta é recebido conforme o número de visitas, e o site lembra o que a pessoa criou. Um aviso de privacidade, em `/privacidade`, conta o que fica guardado e deixa apagar. A identidade visual é o design system **Alvorada** (`src/alvorada/`).
 
-Um processo só: Fastify serve a API e o site na mesma porta, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo. O dono cuida dos objetos, dos textos e do LLM em `/admin`, sem mexer no código.
+Um processo só: Fastify serve a API e o site numa porta, e o painel do dono em outra, que não é pública, com SQLite num arquivo. Precisa de Node 22.13 ou mais novo. O dono cuida dos objetos, do nome, dos textos e do LLM pelo painel, sem mexer no código.
 
 **Situação:** pronto e testado, ainda fora do ar. O que falta, as decisões e as armadilhas estão no [HANDOFF.md](HANDOFF.md). O [relatório](relatorio/README.md) detalha as lacunas e as ideias de novas funcionalidades.
 
@@ -22,7 +22,7 @@ Abre em http://localhost:5173, e a API reinicia ao salvar. O painel fica em http
 
 Para usar um LLM de verdade, há dois caminhos:
 
-- **Pelo painel:** crie a senha com `npm run senha`, entre em `/admin` e abra "llm". Ver "Escolher o LLM", mais abaixo.
+- **Pelo painel:** abra "llm". Ver "Escolher o LLM", mais abaixo.
 - **Pelo `.env`:** copie o exemplo e preencha `LLM_API_KEY`.
 
 ```bash
@@ -31,8 +31,7 @@ cp .env.example .env
 
 | Comando | O que faz |
 |---|---|
-| `npm run build` e depois `npm start` | monta o site e serve tudo em http://localhost:3000 |
-| `npm run senha` | cria a senha do painel, ou troca a que se perdeu |
+| `npm run build` e depois `npm start` | monta o site e o serve em http://localhost:3000, com o painel em http://localhost:3001/admin |
 | `npm run moderar` | lista, bloqueia ou apaga conceitos |
 | `npm run copiar` | copia o banco na hora, com o site no ar. A cópia diária é automática |
 | `npm run gravar-leve` | refaz o vídeo da versão leve e a prévia de link (pede ffmpeg e o Chromium do Playwright) |
@@ -76,7 +75,7 @@ No `.env`: `URL_DO_SITE` (o endereço público, para os buscadores e as prévias
 docker compose up -d --build
 ```
 
-O contêiner só escuta em `127.0.0.1:3000`. O HTTPS fica com o proxy da frente. Com o Caddy, por exemplo, basta:
+O site só escuta em `127.0.0.1:3000`, e o painel, em `127.0.0.1:3001`. O HTTPS fica com o proxy da frente. Com o Caddy, por exemplo, basta:
 
 ```
 exemplo.com {
@@ -84,6 +83,7 @@ exemplo.com {
 }
 ```
 
+- **O proxy só aponta para a porta 3000.** A 3001 é a do painel, que não tem senha.
 - **Sem `CONFIAR_PROXY`, todos os visitantes parecem ter o mesmo IP** e dividem as 3 criações por hora.
 - **O HTTPS é obrigatório.** O Caddy redireciona quem chega sem ele, e o site avisa o navegador para só voltar por HTTPS, durante um ano (HSTS). Outro proxy precisa redirecionar e mandar `X-Forwarded-For` e `X-Forwarded-Proto`.
 - **O aviso de privacidade promete que o IP dos visitantes não vai para registro nenhum.** Com o Caddy, como está acima, é verdade. O Nginx anota cada acesso (`access_log off;` desliga), e a Cloudflare tem os registros dela. Com um deles na frente, desligue o registro ou corrija a seção "Seu endereço IP" do aviso, pelo painel.
@@ -92,19 +92,36 @@ exemplo.com {
 - Mudou o `URL_DO_SITE`? Rode o comando acima de novo, porque o endereço entra na montagem do site.
 - **Avise o Google:** com o site no ar, cadastre o domínio no [Search Console](https://search.google.com/search-console) e envie `/sitemap.xml`. Sem isso ele também acha o site, só que mais devagar. O mapa só existe com o `URL_DO_SITE` preenchido.
 
-### Entrar no painel
+### Abrir o painel
 
-Em `/admin` dá para ver como o site está, cuidar dos objetos em órbita, escolher o LLM e mudar os textos, os projetos e os contatos. A senha nasce no servidor, que a mostra uma vez só:
+No painel dá para ver como o site está, cuidar dos objetos em órbita, escolher o LLM e mudar o seu nome, os textos, os projetos e os contatos. **Ele não tem senha: quem o protege é a rede.** Fica numa porta só dele, que não aparece no endereço público: lá, `/admin` não existe.
+
+**No próprio servidor,** abra http://localhost:3001/admin.
+
+**De outro aparelho, com o [Tailscale](https://tailscale.com/docs/features/tailscale-serve),** rode uma vez no servidor:
 
 ```bash
-docker compose exec portal node server/senha.js
+tailscale serve --bg 3001
 ```
 
-Perdeu a senha? Rode de novo: sai outra, e a antiga deixa de valer, junto com as sessões abertas. Fora do Docker, o comando é `npm run senha`.
+O comando mostra o endereço, parecido com `https://servidor.sua-rede.ts.net`. O painel fica nele, em `/admin`, só para quem está na sua rede do Tailscale. **Nunca use `tailscale funnel` nessa porta:** ele abre para a internet inteira. O painel recusa o que chega por um Funnel de HTTPS, mas não tem como reconhecer um de TCP.
+
+**Sem o Tailscale,** um túnel de SSH faz o mesmo. Com ele aberto, use http://localhost:3001/admin no seu computador:
+
+```bash
+ssh -N -L 3001:127.0.0.1:3001 servidor
+```
+
+- **Quem chega à porta manda no site.** Isso vale para quem tem conta no servidor e para quem está na sua rede do Tailscale. Se você a divide com alguém, limite a porta nas regras de acesso dela.
+- **Há uma segunda tranca,** para um descuido na configuração não abrir o painel a todos. Ele recusa quem não vem desta máquina nem do Tailscale, e também quem o chama por um nome de fora, como o domínio do site.
+- **Recusou você?** A resposta diz o motivo e a variável que resolve: `PAINEL_REDES` ou `PAINEL_NOMES`. As duas estão em `.env.example`, com as que mudam a porta e o endereço.
+
+O que há nele:
 
 - **Órbitas:** criar, fixar (o objeto fica sem prazo; cabe até metade da órbita), tirar, bloquear, trocar os nomes e apagar. Vale na hora, e um clique desfaz a última mudança de cada objeto.
 - **LLM:** o serviço, a chave e o modelo que desenham os objetos. Ver "Escolher o LLM", logo abaixo.
 - **Página:** o que você escreve é rascunho, guardado no seu navegador, até clicar em "Publicar". "Ver prévia" abre o site com o rascunho, que só você vê. O histórico guarda as 50 últimas versões, e qualquer uma volta para o rascunho.
+- **Nome** (em Página): o da saudação, o completo e a forma curta. O completo vira a assinatura e entra nos textos que têm `{nome}` ou `{assinatura}`. A imagem da prévia de link tem a assinatura original desenhada: se trocar o nome, ponha o endereço de outra em "Busca e prévia".
 - **Traduzir:** mudou o português? Um clique traduz para os outros três idiomas o que ficou para trás. O que você escreveu à mão não é tocado, e o que veio da IA fica marcado até alguém mexer.
 - **Sugerir:** ao lado de cada texto, a IA propõe três jeitos de dizer, a partir do que você pedir. O escolhido entra no rascunho já traduzido.
 - **Recepção** (em Página): as frases que recebem quem chega, uma lista para cada caso. `{n}` vira o número de visitas e `{objeto}`, o nome do que a pessoa criou. A prévia mostra a frase de qualquer visita.
@@ -166,7 +183,7 @@ Para aceitar ou recusar um assunto inteiro, mude a tabela `ASSUNTOS` em `server/
 
 ### Copiar e restaurar o banco
 
-O banco guarda os objetos, **a lista de bloqueios**, **o que você publicou na página**, o LLM escolhido no painel, as visitas, os limites e o gasto do dia. O servidor faz uma cópia por dia, com o site no ar, confere se ela abre e guarda as 7 últimas em `dados/copias/`. Nela não vai nada sobre visitantes, nem a senha do painel, nem o LLM com a chave dele.
+O banco guarda os objetos, **a lista de bloqueios**, **o que você publicou na página**, o LLM escolhido no painel, as visitas, os limites e o gasto do dia. O servidor faz uma cópia por dia, com o site no ar, confere se ela abre e guarda as 7 últimas em `dados/copias/`. Nela não vai nada sobre visitantes, nem o LLM com a chave dele.
 
 Essas cópias moram no mesmo volume do banco: se ele se perder, elas vão junto. Traga-as para fora:
 
@@ -195,7 +212,7 @@ docker compose stop && \
   docker compose up -d
 ```
 
-- **Depois de restaurar, crie a senha do painel de novo** ("Entrar no painel", acima) e, se o LLM veio de lá, escolha-o de novo. As visitas recomeçam do zero.
+- **Depois de restaurar, escolha o LLM de novo,** se ele veio do painel. As visitas recomeçam do zero.
 - **Não copie o `portal.db` direto com o servidor no ar.** Os dados recentes ficam em outro arquivo, o `portal.db-wal`, e a cópia sai incompleta.
 - **Não restaure com `docker compose cp`.** O arquivo volta pertencendo ao root: o site abre, mas ninguém consegue criar nada.
 
@@ -228,7 +245,7 @@ src/app/
   estilo.css · privacidade.css   o layout de cada página, só com tokens do Alvorada
   base.js · geist.css · moldura.css · tema.js · dom.js   o que todas as páginas dividem: fontes, barra, tema, elementos
 src/admin/              o painel (só em português), que o site não carrega
-  main.js · api.js      entrada, telas por endereço · cliente de /api/admin
+  main.js · api.js      telas por endereço · cliente de /api/admin
   geral.js · orbitas.js · llm.js · pagina.js   as telas
   fichas.js             uma lista de fichas que abrem e fecham: criar, esconder, remover, mudar a ordem
   projetos.js · partes.js   as duas que existem: os cartões de projeto e as seções do aviso
@@ -247,8 +264,7 @@ server/
   banco.js              SQLite: modelos, órbitas, memória, limites, visitas
   copias.js             cópia diária do banco, conferida e sem dados de visitantes
   vigia.js              o que roda sozinho a cada 15 minutos, e os avisos para o dono
-  painel/               o painel: senha e sessão, órbitas com desfazer, escolha do LLM, textos com IA, publicação e rotas
-  senha.js              cria a senha do painel, pelo terminal
+  painel/               o painel: quem pode chegar a ele (porteiro.js), órbitas com desfazer, escolha do LLM, textos com IA, publicação e rotas
   moderar.js            moderação pelo terminal
   copiar.js             cópia do banco na hora, pelo terminal
   llm/                  os quatro formatos de API, os serviços e seus preços, o cliente HTTP, as instruções,
@@ -299,12 +315,9 @@ O esquema de `partes` está no topo de `src/app/geometria.js`. O LLM pode usar o
 
 ### Do painel
 
-Tudo em `/api/admin`. Fora `/sessao`, só responde a quem entrou, e mudanças só valem vindas do próprio site.
+Tudo em `/api/admin`, só na porta do painel: na pública, responde 404. Quem não pode chegar recebe 403, com o motivo em texto. Mudanças só valem vindas do próprio painel.
 
 ```
-GET    /sessao                 → { dentro, temSenha }
-POST   /sessao {senha}         → { dentro, temSenha } e o cookie sp_painel, de 30 dias | 401 senha_errada
-DELETE /sessao                 → sai
 GET    /resumo                 → { avisos, orbitas, visitantes, gasto, llm, copiadoEm, pagina }
 
 GET    /orbitas?busca&situacao&em&conceito   → { itens: Item[], mais, contagem }   de 24 em 24, do mais novo ao mais antigo
@@ -340,7 +353,7 @@ PUT    /pagina {base, mudancas}   → o mesmo | 409 conflito, com o mesmo | 422 
                       as listas, "projetos" e "privacidade.partes", vão inteiras, na ordem em que aparecem
 
 Item  = { conceito, rotulos, geometria, situacao, fixado, criadoEm, entrouEm, saiEm }
-Erros = 401 sem_sessao · 403 outro_site
+Erros = 403 outro_site
         502 { erro: "llm", porque, dito }   o LLM falhou: o motivo, e o que o serviço disse · 409 teto, sem_llm
 ```
 

@@ -12,15 +12,16 @@
 </head>
 <body>
 <header class="cabeca">
-  <a class="cabeca__assinatura" href="/">
-    <img class="logo-noite" src="/src/alvorada/assets/logos/assinatura-linha-escuro.svg" alt="joão pedro gonçalves." height="24">
-    <img class="logo-dia" src="/src/alvorada/assets/logos/assinatura-linha-claro.svg" alt="joão pedro gonçalves." height="24">
+  <a class="cabeca__assinatura assinatura" href="/">
+    <img class="logo-noite" src="/src/alvorada/assets/logos/lente-escuro.svg" alt="">
+    <img class="logo-dia" src="/src/alvorada/assets/logos/lente-claro.svg" alt="">
+    <span data-bloco="assinatura"></span>
   </a>
 </header>
 
 <main class="folha" id="conteudo">
   <div class="folha__abertura">
-    <div class="alv-prompt"><span class="alv-prompt__usuario">jp@nave</span> :~$ <span class="alv-prompt__comando">cat privacidade.md</span></div>
+    <div class="alv-prompt"><span class="alv-prompt__usuario" data-bloco="naNave"></span> :~$ <span class="alv-prompt__comando">cat privacidade.md</span></div>
     <h1 class="alv-display-l"><span data-i18n="privacidade.titulo"></span><span class="alv-ponto">.</span></h1>
     <p class="alv-ui-body" data-i18n="privacidade.abertura"></p>
     <p class="alv-meta folha__data" id="atualizada" data-bloco="atualizada"></p>
@@ -29,7 +30,7 @@
 </main>
 
 <nav class="alv-barra barra" data-i18n-rotulo="secoesRotulo" id="barra">
-  <a class="alv-barra__chip" href="/">[jp]</a>
+  <a class="alv-barra__chip" href="/" data-bloco="chip"></a>
   <a class="alv-barra__janela" href="/#sistema" data-janela="0"></a>
   <a class="alv-barra__janela" href="/#que-haja" data-janela="1"></a>
   <a class="alv-barra__janela" href="/#projetos" data-janela="2"></a>

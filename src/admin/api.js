@@ -1,7 +1,5 @@
 // Cliente de /api/admin (contrato no README). O que não dá certo vira uma Recusa, que já traz a explicação para a tela.
 const MOTIVOS = {
-  sem_sessao: 'A sessão acabou. Entre de novo.',
-  senha_errada: 'A senha não confere. Copie de novo do gerenciador de senhas ou crie outra no servidor.',
   nao_encontrado: 'Este objeto não existe mais.',
   bloqueado: 'Este objeto está bloqueado. Libere antes.',
   muitos_fixados: 'Metade da órbita já está fixada, e a outra metade é dos visitantes. Solte um objeto antes.',
@@ -13,7 +11,6 @@ const MOTIVOS = {
   // ao escolher o LLM
   falta_chave: 'Cole a chave deste serviço.',
   chave_estranha: 'Isto não parece uma chave: tem acento ou espaço no meio.',
-  chave_e_senha: 'Isto é uma senha do painel, não a chave do serviço. O navegador pode ter preenchido sozinho.',
   endereco_invalido: 'Escreva o endereço inteiro, como https://exemplo.com/v1.',
   endereco_sem_https: 'Fora da sua rede, só com https: por http, a chave e os pedidos passariam abertos.',
   endereco_proibido: 'Este endereço é reservado, e nenhum LLM mora nele.',
@@ -47,9 +44,6 @@ export class Recusa extends Error {
   }
 }
 
-let aoPerderSessao = () => {};
-export const quandoPerderSessao = (f) => { aoPerderSessao = f; };
-
 /** `prazo`, em ms: quanto esperar pela resposta. */
 export async function pedir(method, caminho, corpo, prazo = 90_000) {
   let r;
@@ -58,6 +52,5 @@ export async function pedir(method, caminho, corpo, prazo = 90_000) {
   } catch { throw new Recusa(0); }
   const resposta = await r.json().catch(() => null);
   if (r.ok) return resposta;
-  if (resposta?.erro === 'sem_sessao') aoPerderSessao();
   throw new Recusa(r.status, resposta);
 }

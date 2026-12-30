@@ -3,7 +3,7 @@ import './app/base.js';
 import './app/estilo.css';
 
 import { observarBordas } from './alvorada/js/alvorada.js';
-import { idioma, previa, t } from './app/abrir.js';
+import { idioma, identidade, previa, t } from './app/abrir.js';
 import { ligarTema } from './app/tema.js';
 import { glitch } from './app/glitch.js';
 import { LIMIARES, decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
@@ -322,7 +322,7 @@ form.addEventListener('submit', async (ev) => {
   if (r.status !== 'ok') { ocupado(false); mostrarPropaganda(r.status in t.propaganda ? r.status : 'gibberish'); return; }
 
   const pronto = api.gerar(r.pedido);
-  const captcha = abrirCaptcha({ dialogo: $('#captcha'), t, pronto, rotuloObjeto: r.rotulos[idioma] });
+  const captcha = abrirCaptcha({ dialogo: $('#captcha'), t, curto: identidade.curto, pronto, rotuloObjeto: r.rotulos[idioma] });
   const [resultado] = await Promise.allSettled([pronto, captcha]);
   if (resultado.status === 'rejected') { falhou(); return; }
   ocupado(false);

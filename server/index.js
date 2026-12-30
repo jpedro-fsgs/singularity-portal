@@ -32,7 +32,8 @@ const visitantes = criarVisitantes({ banco, limites, desejos });
 const copias = criarCopias({ banco, caminho });
 const vigia = criarVigia({ desejos, limites, visitantes, provedor, copias, provar: config.producao, log });
 const painel = criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, log });
-const app = await criarApp({ config, llm, desejos, visitantes, vigia, painel, dist: resolve(raiz, 'dist'), logger: { level: config.nivelLog } });
+const pecas = { config, llm, desejos, visitantes, vigia, painel, dist: resolve(raiz, 'dist'), logger: { level: config.nivelLog } };
+const app = await criarApp(pecas), doDono = await criarApp({ ...pecas, comPainel: true }); // o site, para todos, e o painel, que não pode ficar público
 repasse.log = app.log;
 
 if (config.aviso && llm.origem() !== 'painel') app.log.warn(config.aviso);
@@ -47,7 +48,7 @@ for (const sinal of ['SIGTERM', 'SIGINT']) {
     if (saindo) return;
     saindo = true;
     clearInterval(rondas);
-    await app.close();
+    await Promise.all([app.close(), doDono.close()]);
     await desejos.pendentes(); // geração já paga termina e vai para o cache
     banco.fechar();
     process.exit(0);
@@ -55,4 +56,7 @@ for (const sinal of ['SIGTERM', 'SIGINT']) {
 }
 
 await app.listen({ port: config.porta, host: config.endereco });
+try { await doDono.listen({ port: config.painel.porta, host: config.painel.endereco }); } catch (e) { // porta ocupada, ou um endereço que esta máquina não tem: o site não cai por isso
+  app.log.error({ erro: e.message }, 'o painel não abriu: confira PAINEL_PORTA e PAINEL_ENDERECO e reinicie');
+}
 vigia.ronda();

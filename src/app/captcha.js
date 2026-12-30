@@ -117,7 +117,7 @@ function montarInteracao(tipo, item, t, rotuloObjeto) {
  * Abre o CAPTCHA. `pronto` é a promessa da geração do modelo.
  * Resolve quando o diálogo fecha (resposta dada e modelo pronto, ou Escape).
  */
-export function abrirCaptcha({ dialogo, t, pronto, rotuloObjeto }) {
+export function abrirCaptcha({ dialogo, t, curto, pronto, rotuloObjeto }) {
   const indice = Math.floor(Math.random() * TIPOS_CAPTCHA.length);
   const tipo = TIPOS_CAPTCHA[indice];
   const item = t.captcha[indice];
@@ -155,7 +155,7 @@ export function abrirCaptcha({ dialogo, t, pronto, rotuloObjeto }) {
       espera.hidden = false;
       let i = Math.floor(Math.random() * t.espera.length);
       const mostrar = () => {
-        espera.replaceChildren(el('span', { class: 'alv-prompt__usuario', text: 'jp@singularidade' }), ' :~$ ',
+        espera.replaceChildren(el('span', { class: 'alv-prompt__usuario', text: `${curto}@singularidade` }), ' :~$ ',
           el('span', { class: 'alv-prompt__comando', text: t.espera[i % t.espera.length] }), el('span', { class: 'captcha__cursor', 'aria-hidden': 'true', text: '▍' }));
         i++;
       };

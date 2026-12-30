@@ -1,5 +1,4 @@
-// O painel do dono (/admin): quem entra, as órbitas, o que está na página e um resumo de como vai o site.
-import { criarAcesso } from './acesso.js';
+// O painel do dono (/admin): as órbitas, o que está na página e um resumo de como vai o site.
 import { criarAssistente } from './assistente.js';
 import { criarEscolha } from './llm.js';
 import { criarOrbitas } from './orbitas.js';
@@ -9,7 +8,6 @@ export function criarPainel({ config, banco, limites, desejos, visitantes, vigia
   const orbitas = criarOrbitas({ banco, desejos, limites: config.limites, agora, log });
   const pagina = criarPagina({ banco, agora });
   return {
-    acesso: criarAcesso({ banco, agora }),
     orbitas,
     pagina,
     llm: criarEscolha({ llm, config, banco, desejos, vigia, agora, deps }),

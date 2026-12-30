@@ -5,7 +5,8 @@ import { PRIVACIDADE_EM } from '../src/app/config.js';
 import { quemLe } from './llm/servicos.js';
 
 const DIA = 24 * 3600 * 1000;
-const doAviso = ({ mudancas }) => Object.entries(mudancas).filter(([chave]) => chave.startsWith('privacidade.')).sort(([a], [b]) => (a < b ? -1 : 1));
+/** O que muda o aviso: os textos dele e o nome de quem responde pelo site. */
+const doAviso = ({ mudancas }) => Object.entries(mudancas).filter(([chave]) => chave.startsWith('privacidade.') || chave === 'identidade.completo').sort(([a], [b]) => (a < b ? -1 : 1));
 
 /** Quando os textos ficaram como estão: na publicação que mexeu neles por último ou, se ele é mais novo, no código. O painel guarda 50 versões: se a da mudança já saiu, vale a mais antiga que sobrou. */
 function ultimaMudanca(pagina) {

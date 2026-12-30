@@ -3,10 +3,11 @@ import Fastify, { LogController } from 'fastify';
 import compress from '@fastify/compress';
 import estatico from '@fastify/static';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { gravarCookie, lerCookie } from './cookies.js';
 import { falhaDoLlm, IDIOMAS } from './desejos.js';
 import { idiomaDoPedido, lerSite, mapaDoSite, robots } from './html.js';
+import { criarPorteiro } from './painel/porteiro.js';
 import { rotasDoPainel } from './painel/rotas.js';
 import { ENDERECOS } from '../src/app/i18n.js';
 import { criarPrivacidade } from './privacidade.js';
@@ -42,14 +43,26 @@ const VISITA = 'sp_visita'; // o código do visitante, ou NAO_CONTAR
 const codigoDe = (req) => lerCookie(req, VISITA);
 const guardarCodigo = (req, resposta, valor) => gravarCookie(req, resposta, { nome: VISITA, valor, caminho: '/api', segundos: LEMBRAR_MS / 1000 });
 
-export async function criarApp({ config, llm, desejos, visitantes, vigia, painel, dist, logger = false }) {
+/**
+ * O site, para todos, ou com `comPainel` o site e o painel do dono, para a porta que só ele alcança (ver server/index.js).
+ * O site vai junto lá porque a prévia lê o rascunho que o painel deixou no navegador, e isso só se vê na mesma origem.
+ */
+export async function criarApp({ config, llm, desejos, visitantes, vigia, painel, dist, comPainel = false, logger = false }) {
   const privacidade = criarPrivacidade({ config, llm, visitantes, pagina: painel.pagina });
   const app = Fastify({
     logger,
-    trustProxy: config.confiarProxy,
+    trustProxy: comPainel ? false : config.confiarProxy,
     bodyLimit: 2048,
     logController: new LogController({ disableRequestLogging: true }), // o log padrão grava o IP de cada visitante
   });
+
+  if (comPainel) {
+    const barrar = criarPorteiro(config.painel);
+    app.addHook('onRequest', async (req, resposta) => { // antes de qualquer rota, e antes de ler o corpo do pedido
+      const motivo = barrar(req.raw);
+      if (motivo) return resposta.code(403).type('text/plain; charset=utf-8').send(motivo);
+    });
+  }
 
   app.addHook('onSend', async (req, resposta) => {
     for (const [k, v] of Object.entries(CABECALHOS)) resposta.header(k, v);
@@ -130,7 +143,7 @@ export async function criarApp({ config, llm, desejos, visitantes, vigia, painel
     // no npm run dev, quem entrega o HTML é o Vite, e o site busca aqui o que está publicado
     if (!config.producao) api.get('/mudancas', async () => painel.pagina.publicas());
 
-    await api.register(rotasDoPainel(painel), { prefix: '/admin' });
+    if (comPainel) await api.register(rotasDoPainel(painel), { prefix: '/admin' });
   }, { prefix: '/api' });
 
   if (temSite) {
@@ -144,10 +157,11 @@ export async function criarApp({ config, llm, desejos, visitantes, vigia, painel
     const site = () => lerSite(readFileSync(join(dist, 'index.html'), 'utf8'));
     app.get('/robots.txt', (_req, resposta) => resposta.type('text/plain; charset=utf-8').send(robots(site())));
     app.get('/sitemap.xml', (_req, resposta) => (site() ? resposta.type('application/xml; charset=utf-8').send(mapaDoSite(site())) : resposta.callNotFound())); // só vale com o endereço completo
-    for (const url of ['/admin', '/admin/']) app.get(url, (_req, resposta) => resposta.sendFile('admin.html'));
+    if (comPainel) for (const url of comBarra('/admin')) app.get(url, (_req, resposta) => resposta.sendFile('admin.html'));
     await app.register(estatico, {
       root: dist,
       cacheControl: false,
+      allowedPath: (caminho) => comPainel || basename(caminho) !== 'admin.html', // na porta pública, nem a casca do painel
       setHeaders(resposta, caminho) {
         const relativo = caminho.slice(dist.length).replaceAll('\\', '/');
         const valor = relativo.startsWith('/assets/') ? 'public, max-age=31536000, immutable' // nome com hash

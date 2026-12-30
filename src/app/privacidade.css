@@ -2,7 +2,6 @@
 
 .cabeca, .folha { max-width: 1100px; margin: 0 auto; padding-inline: var(--space-8); }
 .cabeca { padding-top: var(--space-6); }
-.cabeca__assinatura { display: inline-block; }
 .previa ~ .cabeca { padding-top: calc(var(--barra) + var(--space-6)); } /* a faixa da prévia do dono fica presa no alto */
 
 .folha { display: flex; flex-direction: column; gap: var(--space-7); padding-block: var(--space-8) calc(var(--barra) + var(--space-8)); }

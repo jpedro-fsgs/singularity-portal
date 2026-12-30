@@ -1,5 +1,12 @@
 // O que vale enquanto o dono não muda nada pelo painel (/admin). Lá, tudo isto se edita sem mexer no código.
 
+// Quem é o dono do site.
+export const IDENTIDADE = {
+  nome: 'João Pedro',                          // depois de "Oi, sou"
+  completo: 'João Pedro Gonçalves',            // em minúsculas e com o ponto, é a assinatura
+  curto: 'jp',                                 // [jp] na barra, jp@nave nos comandos
+};
+
 // Links de contato. Só os preenchidos aparecem.
 export const CONTATO = {
   email: '',                                   // ex.: 'voce@dominio.com'
@@ -19,9 +26,10 @@ export const LINKS_PROJETOS = {
 // (um teste cobra). O que o dono publica pelo painel conta sozinho.
 export const PRIVACIDADE_EM = Date.UTC(2026, 11, 25, 12); // meio-dia: o mesmo dia em quase todo fuso
 
-// Aba do navegador e prévia de link. Iguais aos do index.html, porque as redes sociais só leem o HTML.
+// Aba do navegador e prévia de link. {nome} e {assinatura} vêm da IDENTIDADE (ver montarConteudo, em conteudo.js). Trocadas, ficam iguais às do index.html.
 export const PAGINA = {
-  titulo: 'joão pedro gonçalves. · Singularity Portal',
-  previaTitulo: 'joão pedro gonçalves.',
+  titulo: '{assinatura}. · Singularity Portal',
+  previaTitulo: '{assinatura}.',
   previaDescricao: 'IA, ML e MLOps, do modelo ao contêiner. E um universo onde você cria alguma coisa.',
+  previaImagem: '',                            // vazia: a do site, public/og/singularity-portal.jpg
 };

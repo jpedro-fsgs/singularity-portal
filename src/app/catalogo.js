@@ -1,7 +1,7 @@
 // O que o dono pode mudar na página: cada campo, como se chama, onde aparece e quanto cabe nele.
 // O painel usa para montar os formulários, e o servidor, para conferir antes de publicar. A página não carrega este módulo.
-import { CONTATO, PAGINA } from './config.js';
-import { PARTES, partesOriginais, projetosOriginais } from './conteudo.js';
+import { CONTATO, IDENTIDADE, PAGINA } from './config.js';
+import { DO_NOME, PARTES, partesOriginais, projetosOriginais } from './conteudo.js';
 import { IDIOMAS, textos } from './i18n.js';
 
 // ── campos ───────────────────────────────────────────────────────────────
@@ -13,6 +13,9 @@ const lista = (id, tipo, rotulo, max, itens, ajuda) => ({ id, tipo, rotulo, max,
 const frases = (id, rotulo, ajuda) => lista(id, 'frases', rotulo, 160, 12, ajuda);
 /** Um texto com lugares que o site preenche: sem uma das marcas, a página deixaria de dizer aquilo. */
 const comMarcas = (campo, ...marcas) => ({ ...campo, marcas });
+/** Um texto que pode citar o dono pelas marcas, em vez de repetir o nome dele. */
+const citando = (campo) => ({ ...campo, podem: DO_NOME });
+const DO_DONO = '{nome} vira o nome completo, e {assinatura}, ele em minúsculas.';
 /** Os parágrafos de uma seção do aviso de privacidade, que é leitura longa. */
 const doAviso = (id) => lista(id, 'paragrafos', 'Parágrafos', 600, 8, 'Uma linha em branco separa um do outro.');
 /** O mesmo em qualquer idioma. */
@@ -21,6 +24,13 @@ const unico = (id, tipo, rotulo, max, ajuda) => ({ id, tipo, rotulo, max, ajuda,
 const PERGUNTAS = ['qualia', 'experiência subjetiva', 'sonho', 'Navio de Teseu', 'monte de areia', 'morcego', 'Quarto Chinês', 'Berkeley', 'alavanca', 'Russell'];
 
 export const GRUPOS = [
+  { id: 'identidade', titulo: 'Nome', secoes: [
+    { ajuda: 'O nome que o site mostra. Os textos que falam de você, como a descrição nos buscadores, usam o daqui.', campos: [
+      unico('identidade.nome', 'nome', 'Nome na saudação', 40, 'Depois de “Oi, sou”.'),
+      unico('identidade.completo', 'nome', 'Nome completo', 60, 'Em minúsculas, vira a assinatura: em Sobre, no rodapé e no alto do aviso de privacidade.'),
+      unico('identidade.curto', 'nome', 'Forma curta', 12, 'Na barra, no rodapé e nos comandos, como em jp@nave.'),
+    ] },
+  ] },
   { id: 'contato', titulo: 'Contato', secoes: [
     { titulo: 'Endereços', ajuda: 'Só os preenchidos viram botão. O primeiro deles é o botão principal.', campos: [
       unico('contato.email', 'email', 'E-mail', 100),
@@ -51,7 +61,7 @@ export const GRUPOS = [
   ] },
   { id: 'abertura', titulo: 'Primeira tela', secoes: [
     { campos: [
-      texto('saudacao', 'Saudação', 20, 'Vem antes de “João Pedro”.'),
+      texto('saudacao', 'Saudação', 20, 'Vem antes do seu nome.'),
       texto('tagline', 'Apresentação', 160, 'Abaixo do nome.'),
       texto('rolar', 'Convite para rolar', 40, 'No canto de baixo. A seta entra sozinha.'),
       texto('emOrbita', 'Aviso para quem já criou', 30, 'O nome do objeto vem depois: “em órbita · melancia”.'),
@@ -191,9 +201,9 @@ export const GRUPOS = [
       texto('privacidade.ausentes.titulo', 'Título', 60),
       doAviso('privacidade.ausentes.texto'),
     ] },
-    { parte: 'direitos', titulo: 'Quem responde', ajuda: 'Os endereços de Contato vêm logo depois.', campos: [
+    { parte: 'direitos', titulo: 'Quem responde', ajuda: `Os endereços de Contato vêm logo depois. ${DO_DONO}`, campos: [
       texto('privacidade.direitos.titulo', 'Título', 60),
-      doAviso('privacidade.direitos.texto'),
+      citando(doAviso('privacidade.direitos.texto')),
     ] },
     { titulo: 'No portfólio', campos: [
       texto('privacidade.link', 'Link para a página', 24, 'No rodapé, abaixo do “Que haja…” e na barra dela.'),
@@ -217,13 +227,14 @@ export const GRUPOS = [
     ] },
   ] },
   { id: 'busca', titulo: 'Busca e prévia', secoes: [
-    { titulo: 'No Google e na aba do navegador', campos: [
-      unico('pagina.titulo', 'texto', 'Título', 70),
-      texto('descricaoPagina', 'Descrição', 200, 'Cada idioma tem o seu endereço, e o buscador mostra a do idioma de quem procura.'),
+    { titulo: 'No Google e na aba do navegador', ajuda: DO_DONO, campos: [
+      citando(unico('pagina.titulo', 'texto', 'Título', 70)),
+      citando(texto('descricaoPagina', 'Descrição', 200, 'Cada idioma tem o seu endereço, e o buscador mostra a do idioma de quem procura.')),
     ] },
     { titulo: 'No link colado numa conversa', ajuda: 'WhatsApp, LinkedIn e outras redes guardam a prévia por alguns dias.', campos: [
-      unico('pagina.previaTitulo', 'texto', 'Título', 70),
+      citando(unico('pagina.previaTitulo', 'texto', 'Título', 70)),
       unico('pagina.previaDescricao', 'texto', 'Descrição', 160),
+      unico('pagina.previaImagem', 'link', 'Endereço da imagem', 300, 'Vazio, vale a do site, que tem a assinatura original desenhada: trocou o nome, ponha outra. O tamanho que as redes esperam é 1200 × 630.'),
     ] },
   ] },
 ];
@@ -249,7 +260,7 @@ export const chavesDe = ({ id, traduz }) => (traduz ? IDIOMAS.map((idioma) => `$
 /** chave → { campo, idioma } */
 export const CHAVES = new Map(CAMPOS.flatMap((campo) => chavesDe(campo).map((chave, i) => [chave, { campo, idioma: campo.traduz ? IDIOMAS[i] : null }])));
 /** id → campo, de tudo o que se escreve, inclusive dentro das listas: é com o que a IA pode ajudar. */
-export const TEXTOS = new Map([...CAMPOS.filter((c) => !['email', 'link'].includes(c.tipo) && !(c.id in LISTAS)), ...Object.values(LISTAS).flatMap((l) => l.escritos)].map((c) => [c.id, c]));
+export const TEXTOS = new Map([...CAMPOS.filter((c) => !['email', 'link', 'nome'].includes(c.tipo) && !(c.id in LISTAS)), ...Object.values(LISTAS).flatMap((l) => l.escritos)].map((c) => [c.id, c]));
 
 /** Onde o campo aparece: a parte da página, a seção e a lista, se houver, e o nome dele. */
 export function lugarDoCampo(campo) {
@@ -263,7 +274,7 @@ export const nomeDoCampo = (campo) => lugarDoCampo(campo).slice(-2).join(': ');
 export function original(chave) {
   if (chave in LISTAS) return LISTAS[chave].originais();
   const { campo, idioma } = CHAVES.get(chave);
-  const raiz = idioma ? textos(idioma) : { contato: CONTATO, pagina: PAGINA };
+  const raiz = idioma ? textos(idioma) : { identidade: IDENTIDADE, contato: CONTATO, pagina: PAGINA };
   return campo.id.split('.').reduce((o, nome) => o[nome], raiz);
 }
 export const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -360,11 +371,17 @@ function lerPartes(bruto) {
     ({ slug: p.slug, visivel: p.visivel !== false, ...(!PARTES.includes(p.slug) && lerEscritos('privacidade.partes', p, ler)) }));
 }
 
+/** Num texto que pode citar o dono, uma marca escrita errada iria crua para o site. */
+function comAsQuePodem(lido, podem) {
+  const errada = podem && lido.valor && marcaErrada([lido.valor].flat(), podem);
+  return errada ? soAsMarcas(podem, errada) : lido;
+}
 /** Lê o valor de um campo vindo do formulário: { valor } já limpo, ou { erros } com a mensagem de cada lugar. */
 export function lerCampo(campo, bruto) {
   switch (campo?.tipo) {
-    case 'texto': return lerTexto(bruto, campo.max);
-    case 'paragrafos': return lerParagrafos(bruto, campo);
+    case 'nome': return lerTexto(bruto, campo.max);
+    case 'texto': return comAsQuePodem(lerTexto(bruto, campo.max), campo.podem);
+    case 'paragrafos': return comAsQuePodem(lerParagrafos(bruto, campo), campo.podem);
     case 'etiquetas': return lerLista(bruto, campo.max, campo.itens, 'etiquetas');
     case 'frases': return lerFrases(bruto, campo.max, campo.itens);
     case 'email': return lerEmail(bruto, campo.max);

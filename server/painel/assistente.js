@@ -8,10 +8,11 @@ const PRAZO = 60_000, PRAZO_LENTO = 85_000; // para tudo, com as correções. H�
 const MINIMO = 8000; // com menos tempo que isto, nem vale a pena pedir a correção
 
 // ── o que o LLM recebe ───────────────────────────────────────────────────
-const SITE = 'the Singularity Portal, the personal website and portfolio of João Pedro Gonçalves. In a 3D scene, visitors complete the sentence "Let there be ___", and what they asked for starts to orbit a crimson singularity';
+/** `quem`: a identidade no ar (ver src/app/config.js). */
+const sobreOSite = ({ completo }) => `the Singularity Portal, the personal website and portfolio of ${completo}. In a 3D scene, visitors complete the sentence "Let there be ___", and what they asked for starts to orbit a crimson singularity`;
 const VOZ = 'direct and technical, in short sentences, in the first person, with some dry humour. No marketing talk, exclamation marks, emoji or dashes between clauses';
 
-const SISTEMA_TRADUZIR = `You translate the texts of ${SITE}.
+const sistemaDeTraduzir = (quem) => `You translate the texts of ${sobreOSite(quem)}.
 
 You receive {"to","reference","texts"}. "to" is the language to write in. "reference" has texts of the site already translated from Brazilian Portuguese ("pt") to it ("to"). "texts" are the ones to translate, always from Brazilian Portuguese: "id"; "label", what the admin panel calls that field, in Portuguese; "max", the most characters each line can have; and "lines". Some have "context": texts that appear next to it on the page, with their labels. Some have "before": the same text as it used to be, and the translation it had. Some have "problem": what was wrong with your previous answer, "yours".
 
@@ -33,7 +34,7 @@ Languages:
 - es: neutral Latin American Spanish, talking to the visitor as "tú".
 - zh-Hans: Simplified Chinese as written in mainland China, talking to the visitor as "你", with full-width punctuation, and a space between Chinese characters and Latin words or digits.`;
 
-const SISTEMA_SUGERIR = `You write the texts of ${SITE}.
+const sistemaDeSugerir = (quem) => `You write the texts of ${sobreOSite(quem)}.
 
 You receive {"label","kind","max","maxLines","current","request","neighbours","voice","facts"}. What the admin panel calls the field ("label"); what it is ("kind"); how it is now ("current", which can be empty); what the owner of the site asked for ("request", which can be empty); the texts next to it, each one with its own label ("neighbours"); samples of how the owner writes ("voice"); and what the site says about him and his work ("facts"). Sometimes there is also "reader", who is going to read the text, and "rejected", options you gave before and why they cannot be used.
 
@@ -42,7 +43,7 @@ Reply with one JSON object {"options":[{"lines":[…]},{"lines":[…]},{"lines":
 - "request" comes first. Without one, look for better ways to say the same thing.
 - Labels are notes to the owner, and visitors never see them: a text never starts with its label, nor quotes one.
 - "lines": one, when "kind" is "text". When it is "paragraphs", "tags" or "greetings", one of them in each: about as many as in "current", or 3 if it is empty, unless "request" wants more. Never more than "maxLines".
-- "greetings" welcome whoever arrives. The page shows only one of them at each visit, right above "Oi, sou João Pedro.", so each one stands on its own, and every one has to be true for its "reader".
+- "greetings" welcome whoever arrives. The page shows only one of them at each visit, right above "${quem.saudacao} ${quem.nome}.", so each one stands on its own, and every one has to be true for its "reader".
 - In "greetings", the page puts how many times the person has been here where it finds {n}, and the name of what they created where it finds {objeto}. Write the mark itself, never an example in its place. Nothing else goes in braces. That name can be of any gender: no article or possessive goes before {objeto}, nor anything that has to agree with it.
 - Not everyone has created something, and the page shows the greetings with {objeto} only to those who have. So a greeting that speaks of their creation always has {objeto}, and in every option at least one speaks of something else, even if "request" is about it.
 - Each line has at most "max" characters, and shorter is better. A button stays as short as a button, and a title stays a title. Same capitalisation as "current".
@@ -91,6 +92,7 @@ function lerTraducao({ campo, linhas: originais }, devolvidas) {
 /** @param {{ llm: () => object, limites: object, pagina: { noAr: () => { mudancas: object } } }} o `llm`: o que está em uso */
 export function criarAssistente({ llm, limites, pagina }) {
   const noAr = (chave) => pagina.noAr().mudancas[chave] ?? original(chave);
+  const quem = () => ({ nome: noAr('identidade.nome'), completo: noAr('identidade.completo'), saudacao: noAr('saudacao.pt') });
   /** Um texto de um projeto ou de uma seção do aviso, pelo `slug` (`item`), ou um campo da página. undefined se ele ainda não foi publicado. */
   function publicado({ campo, item }, idioma) {
     return campo.em ? noAr(campo.em).find((p) => p.slug === item)?.[campo.nome]?.[idioma] : noAr(campo.traduz ? `${campo.id}.${idioma}` : campo.id);
@@ -126,7 +128,7 @@ export function criarAssistente({ llm, limites, pagina }) {
         ...(t.antes && { before: t.antes }), ...(t.problema && { problem: t.problema, yours: t.dele }),
       })) };
       let r;
-      try { r = await perguntar(modelo, { sistema: SISTEMA_TRADUZIR, dados, esquema: ESQUEMA_TRADUZIR, nome: 'traducao', ate, letrasDeVolta: faltam.reduce((n, t) => n + 40 + letras(t.linhas.join('')) + 8 * t.linhas.length, 0) }); }
+      try { r = await perguntar(modelo, { sistema: sistemaDeTraduzir(quem()), dados, esquema: ESQUEMA_TRADUZIR, nome: 'traducao', ate, letrasDeVolta: faltam.reduce((n, t) => n + 40 + letras(t.linhas.join('')) + 8 * t.linhas.length, 0) }); }
       catch (e) { erro = motivo(e); break; }
       custo += r.custo;
       if (r.recusa) { erro = { erro: 'llm', porque: 'nao_quis', dito: '' }; break; }
@@ -172,7 +174,7 @@ export function criarAssistente({ llm, limites, pagina }) {
       let custo = 0;
       for (let vez = 1; vez <= 2 && opcoes.size < 2 && (vez === 1 || ate - Date.now() > MINIMO); vez++) {
         let r;
-        try { r = await perguntar(modelo, { sistema: SISTEMA_SUGERIR, dados, esquema: ESQUEMA_SUGERIR, nome: 'sugestao', ate, letrasDeVolta: 3 * itens * (campo.max + 8) / 2 }); }
+        try { r = await perguntar(modelo, { sistema: sistemaDeSugerir(quem()), dados, esquema: ESQUEMA_SUGERIR, nome: 'sugestao', ate, letrasDeVolta: 3 * itens * (campo.max + 8) / 2 }); }
         catch (e) { if (opcoes.size) break; return motivo(e); }
         custo += r.custo;
         if (r.recusa) return { erro: 'llm', porque: 'nao_quis', dito: '' };

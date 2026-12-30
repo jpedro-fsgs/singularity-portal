@@ -1,10 +1,19 @@
 import { defineConfig, loadEnv } from 'vite';
+import { criarPorteiro } from './server/painel/porteiro.js';
 
 const ENDERECOS = { '/index.html': '/', '/privacidade.html': '/privacidade' }; // o painel fica fora dos buscadores
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const api = { '/api': `http://127.0.0.1:${env.PORTA || 3000}` };
+  const PAINEL = '/api/admin', api = { [PAINEL]: `http://127.0.0.1:${env.PAINEL_PORTA || 3001}`, '/api': `http://127.0.0.1:${env.PORTA || 3000}` }; // vale o primeiro que servir
+  // visto da porta do painel, o pedido repassado vem sempre desta máquina. Com `npm run dev -- --host`, quem confere de onde ele veio de verdade é o Vite
+  const barrar = criarPorteiro();
+  const guardar = ({ middlewares }) => {
+    middlewares.use((req, res, seguir) => {
+      const motivo = req.url.startsWith(PAINEL) && barrar(req);
+      if (motivo) res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end(motivo); else seguir();
+    });
+  };
   const site = (env.URL_DO_SITE || '').replace(/\/+$/, ''); // ex.: https://exemplo.com
 
   return {
@@ -17,8 +26,11 @@ export default defineConfig(({ mode }) => {
           { tag: 'meta', attrs: { property: 'og:url', content: site + ENDERECOS[path] } },
         ] : [],
       }),
-      configureServer: ({ middlewares }) => { // no ar, quem conhece /en/privacidade é o servidor
-        middlewares.use((req, _res, seguir) => { req.url = req.url.replace(/^\/(?:en|es|zh)(?=\/privacidade)/, ''); seguir(); });
+      configurePreviewServer: guardar,
+      configureServer(servidor) {
+        guardar(servidor);
+        // no ar, quem conhece /en/privacidade é o servidor
+        servidor.middlewares.use((req, _res, seguir) => { req.url = req.url.replace(/^\/(?:en|es|zh)(?=\/privacidade)/, ''); seguir(); });
       },
     }],
     server: { proxy: api },

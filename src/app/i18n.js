@@ -39,8 +39,8 @@ const T = {
     botaoContato: 'Fale comigo',
     carregarMesmoAssim: 'Carregar mesmo assim',
     captchaTitulo: 'Prove que você não é um zumbi filosófico',
-    // extra
-    descricaoPagina: 'Portfólio de João Pedro Gonçalves: IA, ML e MLOps. Um sistema 3D onde você cria objetos em órbita de uma singularidade.',
+    // extra. {nome}: o nome completo do dono
+    descricaoPagina: 'Portfólio de {nome}: IA, ML e MLOps. Um sistema 3D onde você cria objetos em órbita de uma singularidade.',
     secoesRotulo: 'Seções',
     tagline: 'IA, ML e MLOps, do modelo ao contêiner. Aqui embaixo você cria alguma coisa.',
     rolar: 'role para criar',
@@ -149,7 +149,7 @@ const T = {
       direitos: {
         titulo: 'Quem responde e o que você pode pedir',
         texto: [
-          'Quem responde por este site sou eu, João Pedro Gonçalves. A LGPD, a lei brasileira de proteção de dados, garante no artigo 18 que você possa saber o que o site guarda sobre você e com quem foi dividido, corrigir, apagar e reclamar à ANPD, a agência que cuida do assunto.',
+          'Quem responde por este site sou eu, {nome}. A LGPD, a lei brasileira de proteção de dados, garante no artigo 18 que você possa saber o que o site guarda sobre você e com quem foi dividido, corrigir, apagar e reclamar à ANPD, a agência que cuida do assunto.',
           'O quadro lá em cima já mostra e apaga o que está ligado a você. Se um objeto em órbita fala de você, me avise, e eu tiro. Para isso e para o resto:',
         ],
       },
@@ -164,7 +164,7 @@ const T = {
     carregarMesmoAssim: 'Load anyway',
     captchaTitulo: 'Prove you\'re not a philosophical zombie',
     // extra
-    descricaoPagina: 'Portfolio of João Pedro Gonçalves: AI, ML and MLOps. A 3D system where you create objects in orbit around a singularity.',
+    descricaoPagina: 'Portfolio of {nome}: AI, ML and MLOps. A 3D system where you create objects in orbit around a singularity.',
     secoesRotulo: 'Sections',
     tagline: 'AI, ML and MLOps, from model to container. Down below, you get to create something.',
     rolar: 'scroll to create',
@@ -273,7 +273,7 @@ const T = {
       direitos: {
         titulo: 'Who answers for it and what you can ask',
         texto: [
-          'The person behind this site is me, João Pedro Gonçalves. Article 18 of the LGPD, Brazil\'s data protection law, gives you the right to know what the site keeps about you and who it was shared with, to correct it, to delete it and to complain to the ANPD, the agency in charge.',
+          'The person behind this site is me, {nome}. Article 18 of the LGPD, Brazil\'s data protection law, gives you the right to know what the site keeps about you and who it was shared with, to correct it, to delete it and to complain to the ANPD, the agency in charge.',
           'The box above already shows and deletes what\'s tied to you. If an object in orbit is about you, tell me and I\'ll take it down. For that and anything else:',
         ],
       },
@@ -288,7 +288,7 @@ const T = {
     carregarMesmoAssim: 'Cargar de todos modos',
     captchaTitulo: 'Demuestra que no eres un zombi filosófico',
     // extra
-    descricaoPagina: 'Portafolio de João Pedro Gonçalves: IA, ML y MLOps. Un sistema 3D donde creas objetos en órbita alrededor de una singularidad.',
+    descricaoPagina: 'Portafolio de {nome}: IA, ML y MLOps. Un sistema 3D donde creas objetos en órbita alrededor de una singularidad.',
     secoesRotulo: 'Secciones',
     tagline: 'IA, ML y MLOps, del modelo al contenedor. Aquí abajo puedes crear algo.',
     rolar: 'desplázate para crear',
@@ -397,7 +397,7 @@ const T = {
       direitos: {
         titulo: 'Quién responde y qué puedes pedir',
         texto: [
-          'Quien responde por este sitio soy yo, João Pedro Gonçalves. La LGPD, la ley brasileña de protección de datos, te garantiza en su artículo 18 saber qué guarda el sitio sobre ti y con quién se compartió, corregirlo, borrarlo y reclamar ante la ANPD, la agencia que se encarga del tema.',
+          'Quien responde por este sitio soy yo, {nome}. La LGPD, la ley brasileña de protección de datos, te garantiza en su artículo 18 saber qué guarda el sitio sobre ti y con quién se compartió, corregirlo, borrarlo y reclamar ante la ANPD, la agencia que se encarga del tema.',
           'El recuadro de arriba ya muestra y borra lo que está ligado a ti. Si un objeto en órbita habla de ti, avísame y lo quito. Para eso y para lo demás:',
         ],
       },
@@ -412,7 +412,7 @@ const T = {
     carregarMesmoAssim: '仍然加载',
     captchaTitulo: '证明你不是哲学僵尸',
     // extra
-    descricaoPagina: 'João Pedro Gonçalves 的作品集：AI、机器学习与 MLOps。在这个 3D 系统里，你可以创造围绕奇点运行的物体。',
+    descricaoPagina: '{nome} 的作品集：AI、机器学习与 MLOps。在这个 3D 系统里，你可以创造围绕奇点运行的物体。',
     secoesRotulo: '页面导航',
     tagline: 'AI、机器学习与 MLOps，从模型到容器。往下滑，你可以创造点什么。',
     rolar: '向下滑动来创造',
@@ -521,7 +521,7 @@ const T = {
       direitos: {
         titulo: '谁负责，以及你可以要求什么',
         texto: [
-          '负责这个网站的人是我，João Pedro Gonçalves。巴西的数据保护法 LGPD 第 18 条保障你有权知道本站保存了关于你的什么、与谁共享过，有权更正、删除，也有权向主管机构 ANPD 投诉。',
+          '负责这个网站的人是我，{nome}。巴西的数据保护法 LGPD 第 18 条保障你有权知道本站保存了关于你的什么、与谁共享过，有权更正、删除，也有权向主管机构 ANPD 投诉。',
           '上面的方框已经可以显示并删除与你相关的内容。如果轨道上有物体涉及你，告诉我，我会把它撤下来。这件事和其他事情，都可以联系我：',
         ],
       },

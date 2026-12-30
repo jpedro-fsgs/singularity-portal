@@ -1,17 +1,10 @@
-// O painel do dono (/admin): entrar, cuidar das órbitas, editar a página, conferir a prévia e publicar.
+// O painel do dono (/admin): cuidar das órbitas, editar a página, conferir a prévia e publicar.
 import { CAIXA, json, provedorFalso } from '../../server/testes/apoio.js';
 import { original } from '../../src/app/catalogo.js';
 import { textos } from '../../src/app/i18n.js';
-import { abrir, chegar, comBorda, demorado, expect, percorrerFoco, pt, quemJaVeio, recarregar, semViolacoes, test as base } from './apoio.js';
+import { abrir, chegar, comBorda, demorado, expect, percorrerFoco, pt, quemJaVeio, recarregar, semViolacoes, test } from './apoio.js';
 
-const test = base.extend({
-  /** A página, com o dono já dentro do painel. */
-  dono: async ({ context, page, servidor }, use) => {
-    const { acesso } = servidor.painel;
-    await context.addCookies([{ name: 'sp_painel', value: acesso.entrar(acesso.trocarSenha()), domain: '127.0.0.1', path: '/api/admin', httpOnly: true, sameSite: 'Strict' }]);
-    await use(page);
-  },
-});
+test.use({ comPainel: true });
 test.use({ modo: 'leve' }); // o site só aparece aqui para mostrar o que foi publicado
 
 const titulo = (page) => page.getByRole('heading', { level: 1 });
@@ -21,44 +14,27 @@ const faixa = (page) => page.getByRole('region', { name: 'Publicação' });
 const detalhe = (page) => page.getByRole('complementary');
 const cartoes = (page) => page.locator('.cartao__nome');
 
-// ── entrar ───────────────────────────────────────────────────────────────
-test('sem senha criada, ensina a criar; com ela, entra onde o endereço pedia, e sair fecha', async ({ page, servidor }) => {
+// ── chegar ───────────────────────────────────────────────────────────────
+test('o painel abre direto onde o endereço pedia, sem pedir senha', async ({ page }) => {
   await abrir(page, '/admin#/orbitas');
-  await expect(page.getByText('npm run senha')).toBeVisible();
-  const senha = servidor.painel.acesso.trocarSenha(), entrada = page.getByLabel('Senha', { exact: true });
-  await expect(entrada).toBeFocused();
-  await entrada.fill('errada');
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('A senha não confere')).toBeVisible();
-  await expect(entrada).toBeFocused();
-  await botao(page, 'Mostrar senha').click();
-  await entrada.fill(senha);
-  await expect(entrada).toHaveAttribute('type', 'text');
-  await botao(page, 'Entrar no painel').click();
   await expect(titulo(page)).toHaveText('Órbitas.');
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await page.getByRole('link', { name: '2:página' }).click();
   await expect(titulo(page)).toBeFocused();
-
-  await recarregar(page);
-  await expect(titulo(page)).toHaveText('Órbitas.');
-  await botao(page, 'sair').click();
-  await expect(entrada).toBeFocused();
-  await expect(page.getByRole('navigation')).toHaveCount(0);
 });
 
-test('se a sessão acaba no meio, pede a senha e volta ao mesmo lugar, com o rascunho', async ({ dono: page, servidor }) => {
-  await abrir(page, '/admin#/pagina/abertura');
-  await campo(page, 'tagline.pt').fill('Quase perdida');
-  const senha = servidor.painel.acesso.trocarSenha(); // fecha todas as sessões
-  await botao(page, 'Publicar').click();
-  await page.getByLabel('Senha', { exact: true }).fill(senha);
-  await page.keyboard.press('Enter');
-  await expect(campo(page, 'tagline.pt')).toHaveValue('Quase perdida');
-  await botao(page, 'Publicar').click();
-  await expect(faixa(page)).toContainText('Versão 1 no ar.');
+test.describe('na porta pública', () => {
+  test.use({ comPainel: false });
+  test('/admin é um endereço que não existe', async ({ page, erros }) => {
+    const resposta = await abrir(page, '/admin');
+    expect(resposta.status()).toBe(404);
+    await expect(page.locator('#saudacao-completa')).toContainText('João Pedro');
+    erros.length = 0; // o navegador anota o 404
+  });
 });
 
 // ── visão geral ──────────────────────────────────────────────────────────
-test('a visão geral mostra como vai o site e leva aos objetos mais novos', async ({ dono: page, servidor }) => {
+test('a visão geral mostra como vai o site e leva aos objetos mais novos', async ({ page, servidor }) => {
   for (const nome of ['melancia', 'carro']) { await servidor.criar(nome); servidor.relogio.t += 1000; }
   for (const [codigo, visitas] of [['a', 2], ['b', 2], ['c', 4]]) quemJaVeio(servidor, visitas, { codigo }); // vieram 1, 1 e 3 vezes
   const numero = (nome) => page.locator('.numero').filter({ has: page.locator('dt', { hasText: nome }) });
@@ -71,7 +47,7 @@ test('a visão geral mostra como vai o site e leva aos objetos mais novos', asyn
   await expect(detalhe(page).getByRole('heading', { name: 'carro' })).toBeFocused();
 });
 
-test('a visão geral diz se o LLM respondeu ao teste, ou se ali não há teste', async ({ dono: page, servidor }) => {
+test('a visão geral diz se o LLM respondeu ao teste, ou se ali não há teste', async ({ page, servidor }) => {
   const llm = page.locator('.numero').filter({ hasText: 'LLM' });
   await abrir(page, '/admin');
   await expect(llm).toContainText('Ainda não respondeu ao teste desde que o servidor subiu.');
@@ -85,7 +61,7 @@ test('a visão geral diz se o LLM respondeu ao teste, ou se ali não há teste',
 
 test.describe('no servidor publicado, sem chave', () => {
   test.use({ env: { NODE_ENV: 'production', PROVEDOR: undefined } });
-  test('a visão geral diz que falta escolher o LLM e leva até lá', async ({ dono: page }) => {
+  test('a visão geral diz que falta escolher o LLM e leva até lá', async ({ page }) => {
     await abrir(page, '/admin');
     await expect(page.locator('.avisos')).toContainText('Falta escolher o LLM.');
     await page.getByRole('link', { name: 'Escolher o LLM →' }).click();
@@ -97,7 +73,7 @@ test.describe('no servidor publicado, sem chave', () => {
 
 test.describe('quando falta dinheiro para o LLM', () => {
   test.use({ env: { TETO_DIARIO_USD: '0' }, provedor: async ({}, use) => { await use(provedorFalso()); } }); // o simulado é de graça, e o teto não o pega
-  test('o pedido não se perde, e a visão geral avisa e diz o que fazer', async ({ dono: page }) => {
+  test('o pedido não se perde, e a visão geral avisa e diz o que fazer', async ({ page }) => {
     await abrir(page, '/admin#/orbitas');
     await page.getByLabel('Que haja…').fill('farol');
     await botao(page, 'Criar objeto').click();
@@ -109,7 +85,7 @@ test.describe('quando falta dinheiro para o LLM', () => {
 });
 
 // ── órbitas ──────────────────────────────────────────────────────────────
-test('criar, tirar de órbita, desfazer e bloquear valem na hora no site', async ({ dono: page, servidor }) => {
+test('criar, tirar de órbita, desfazer e bloquear valem na hora no site', async ({ page, servidor }) => {
   const noSite = () => servidor.vivos().map((o) => o.conceito);
   await abrir(page, '/admin#/orbitas');
   await expect(page.getByText('Ninguém criou nada ainda.')).toBeVisible();
@@ -145,7 +121,7 @@ test('criar, tirar de órbita, desfazer e bloquear valem na hora no site', async
   await expect(botao(page, 'Liberar', lado)).toBeVisible();
 });
 
-test('os nomes mudam nos 4 idiomas, e um nome em branco não passa', async ({ dono: page, servidor }) => {
+test('os nomes mudam nos 4 idiomas, e um nome em branco não passa', async ({ page, servidor }) => {
   await servidor.criar('melancia');
   await abrir(page, '/admin#/orbitas?item=watermelon');
   const nomes = page.getByRole('group', { name: 'Nomes no site' });
@@ -166,7 +142,7 @@ test('os nomes mudam nos 4 idiomas, e um nome em branco não passa', async ({ do
 
 test.describe('com muitos objetos', () => {
   test.use({ provedor: async ({}, use) => { await use(provedorFalso()); } }); // o simulado junta nomes parecidos
-  test('achar um: por partes, pelo nome e pela situação', async ({ dono: page, servidor }) => {
+  test('achar um: por partes, pelo nome e pela situação', async ({ page, servidor }) => {
     for (let i = 1; i <= 26; i++) { await servidor.criar(`coisa ${i}`, `203.0.113.${i}`); servidor.relogio.t += 1000; }
     servidor.painel.orbitas.agir('coisa 7', 'bloquear');
     await abrir(page, '/admin#/orbitas');
@@ -209,7 +185,7 @@ test.describe('com muitos objetos', () => {
 
 test.describe('com o LLM devagar', () => {
   test.use({ provedor: async ({}, use) => { await use(provedorFalso({ gerar: () => new Promise((r) => { setTimeout(r, 400, CAIXA); }) })); } });
-  test('clicar duas vezes cria uma vez só, e o botão diz o que está acontecendo', async ({ dono: page, servidor }) => {
+  test('clicar duas vezes cria uma vez só, e o botão diz o que está acontecendo', async ({ page, servidor }) => {
     await abrir(page, '/admin#/orbitas');
     await page.getByLabel('Que haja…').fill('farol');
     await botao(page, 'Criar objeto').dblclick();
@@ -223,7 +199,7 @@ test.describe('com o LLM devagar', () => {
 for (const width of [1280, 375]) {
   test.describe(`em ${width} px`, () => {
     test.use({ viewport: { width, height: 700 } });
-    test('com o teclado: abrir um objeto, girar, fechar e voltar ao mesmo cartão', async ({ dono: page, servidor }) => {
+    test('com o teclado: abrir um objeto, girar, fechar e voltar ao mesmo cartão', async ({ page, servidor }) => {
       const nomes = ['melancia', 'livro', 'cadeira', 'estrela', 'casa', 'foguete', 'planeta', 'carro'];
       for (const [i, nome] of nomes.entries()) { await servidor.criar(nome, `203.0.113.${i}`); servidor.relogio.t += 1000; }
       await abrir(page, '/admin#/orbitas');
@@ -250,7 +226,7 @@ for (const width of [1280, 375]) {
   });
 }
 
-test('o que não dá para fazer é explicado no lugar, com os botões que cabem agora', async ({ dono: page, servidor }) => {
+test('o que não dá para fazer é explicado no lugar, com os botões que cabem agora', async ({ page, servidor }) => {
   await servidor.criar('melancia');
   await abrir(page, '/admin#/orbitas?item=watermelon');
   await expect(botao(page, 'Fixar em órbita')).toBeVisible();
@@ -276,7 +252,7 @@ const doLlm = (page, nome) => page.getByLabel(nome, { exact: true });
 const emUso = (page) => page.locator('.numero').first();
 const erroDe = (page, nome) => doLlm(page, nome).locator('xpath=ancestor::div[contains(@class, "alv-campo")][1]').locator('.alv-campo__ajuda');
 
-test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', async ({ dono: page, servidor, servico }) => {
+test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', async ({ page, servidor, servico }) => {
   await servidor.criar('foguete');
   await abrir(page, '/admin#/llm');
   await expect(emUso(page)).toContainText('modo simulado');
@@ -324,7 +300,7 @@ test('escolher o LLM: a chave, a lista, o teste e o desenho; depois, desfazer', 
   expect(await page.content()).not.toContain(CHAVE);
 });
 
-test('escolher o LLM: a lista se filtra ao escrever, e o preço acompanha o modelo', async ({ dono: page, servidor, servico }) => {
+test('escolher o LLM: a lista se filtra ao escrever, e o preço acompanha o modelo', async ({ page, servidor, servico }) => {
   await abrir(page, '/admin#/llm');
   await doLlm(page, 'Chave de API').fill(CHAVE);
   const nomes = page.getByRole('radio'), modelo = doLlm(page, 'Modelo'), { promise: escreveu, resolve: responder } = Promise.withResolvers();
@@ -349,7 +325,7 @@ test('escolher o LLM: a lista se filtra ao escrever, e o preço acompanha o mode
   expect(servidor.llm.provedor().conexao.precos).toEqual({ entrada: 0.5, saida: 1.5, vetor: 0.02 });
 });
 
-test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço não vai para outro', async ({ dono: page, servidor, servico }) => {
+test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço não vai para outro', async ({ page, servidor, servico }) => {
   await abrir(page, '/admin#/llm');
   const sinonimos = page.getByText('Reconhecer sinônimos (opcional)');
   await expect(sinonimos).toBeVisible();
@@ -385,7 +361,7 @@ test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço nã
   expect(servico.pedidos.some((p) => p.chave)).toBe(false);
 });
 
-test('escolher o LLM: se o modelo não aceita o raciocínio pedido, a tela diz com qual ficou', async ({ dono: page, servidor, servico }) => {
+test('escolher o LLM: se o modelo não aceita o raciocínio pedido, a tela diz com qual ficou', async ({ page, servidor, servico }) => {
   servico.falha = (url, corpo) => (corpo?.reasoning_effort ? json(400, { error: { message: 'Unrecognized request argument: reasoning_effort' } }) : null);
   await abrir(page, '/admin#/llm');
   await doLlm(page, 'Chave de API').fill(CHAVE);
@@ -395,7 +371,7 @@ test('escolher o LLM: se o modelo não aceita o raciocínio pedido, a tela diz c
   expect(servidor.llm.provedor().conexao.esforco).toBe('');
 });
 
-test('escolher o LLM: o que não dá certo diz por quê, com as palavras do serviço, e o de antes continua', async ({ dono: page, servico }) => {
+test('escolher o LLM: o que não dá certo diz por quê, com as palavras do serviço, e o de antes continua', async ({ page, servico }) => {
   await abrir(page, '/admin#/llm');
   await doLlm(page, 'Chave de API').fill(CHAVE);
   servico.falha = () => json(401, { error: { message: 'Incorrect API key' } });
@@ -412,7 +388,7 @@ test('escolher o LLM: o que não dá certo diz por quê, com as palavras do serv
 });
 
 // ── página ───────────────────────────────────────────────────────────────
-test('escrever, conferir a prévia e publicar: só então o visitante vê', async ({ dono: page, visitante }) => {
+test('escrever, conferir a prévia e publicar: só então o visitante vê', async ({ page, visitante }) => {
   const site = await visitante(), tagline = site.locator('[data-i18n="tagline"]');
   await abrir(page, '/admin#/pagina/abertura');
   await campo(page, 'tagline.pt').fill('');
@@ -446,7 +422,31 @@ test('escrever, conferir a prévia e publicar: só então o visitante vê', asyn
   await expect(tagline).toHaveText(pt.tagline);
 });
 
-test('com um campo errado, nada vai ao ar, e o foco vai até ele', async ({ dono: page, servidor }) => {
+test('o nome trocado no painel aparece na prévia e, publicado, em todo o site', async ({ page, visitante }) => {
+  await abrir(page, '/admin#/pagina/identidade');
+  await campo(page, 'identidade.nome').fill('Zoé');
+  await campo(page, 'identidade.completo').fill('Zoé Ávila');
+  await campo(page, 'identidade.curto').fill('zé');
+  const site = await visitante(), conferir = async (onde, busca) => {
+    await abrir(onde, `/${busca}`);
+    await expect(onde.locator('.saudacao__nome')).toHaveText('Zoé.');
+    await expect(onde.locator('.assinatura--empilhada')).toHaveText('zoé ávila.');
+    await expect(onde.locator('.rodape')).toContainText('zoé ávila.');
+    await expect(onde.locator('.alv-barra__chip')).toHaveText('[zé]');
+    await expect(onde).toHaveTitle('zoé ávila. · Singularity Portal');
+    await abrir(onde, `/privacidade${busca}`);
+    await expect(onde.locator('.cabeca__assinatura')).toHaveText('zoé ávila.');
+    await expect(onde.locator('#direitos + .parte__texto')).toContainText('Zoé Ávila');
+  };
+  const previa = await page.context().newPage();
+  await conferir(previa, '?previa');
+  await page.bringToFront();
+  await botao(page, 'Publicar').click();
+  await expect(faixa(page)).toContainText('Versão 1 no ar.');
+  await conferir(site, '');
+});
+
+test('com um campo errado, nada vai ao ar, e o foco vai até ele', async ({ page, servidor }) => {
   await abrir(page, '/admin#/pagina/contato');
   await campo(page, 'contato.email').fill('sem arroba');
   await page.keyboard.press('Tab');
@@ -473,7 +473,7 @@ test('com um campo errado, nada vai ao ar, e o foco vai até ele', async ({ dono
 const PROJETOS = original('projetos').map((p) => p.titulo.pt);
 const fichas = (page) => page.locator('.ficha'), resumo = (ficha) => ficha.locator('summary'), nomesDasFichas = (page) => page.locator('.ficha summary .alv-title');
 
-test('projetos: criar, mudar a ordem e esconder', async ({ dono: page, visitante }) => {
+test('projetos: criar, mudar a ordem e esconder', async ({ page, visitante }) => {
   await abrir(page, '/admin#/pagina/projetos');
   await expect(nomesDasFichas(page)).toHaveText(PROJETOS);
 
@@ -508,7 +508,7 @@ test('projetos: criar, mudar a ordem e esconder', async ({ dono: page, visitante
   expect(await site.content()).not.toContain(`"titulo":{"pt":"${PROJETOS[0]}"`);
 });
 
-test('projetos: remover e voltar atrás, de um em um ou todos de uma vez', async ({ dono: page }) => {
+test('projetos: remover e voltar atrás, de um em um ou todos de uma vez', async ({ page }) => {
   await abrir(page, '/admin#/pagina/projetos');
   const segundo = fichas(page).nth(1);
   await resumo(segundo).click();
@@ -530,7 +530,7 @@ test('projetos: remover e voltar atrás, de um em um ou todos de uma vez', async
 
 const SECOES = original('privacidade.partes').map(({ slug }) => pt.privacidade[slug].titulo);
 
-test('aviso de privacidade: mudar uma seção, esconder outra e criar uma, só em português; publicado, o visitante lê no idioma dele', async ({ dono: page, visitante }) => {
+test('aviso de privacidade: mudar uma seção, esconder outra e criar uma, só em português; publicado, o visitante lê no idioma dele', async ({ page, visitante }) => {
   await abrir(page, '/admin#/pagina/privacidade');
   await expect(nomesDasFichas(page)).toHaveText(SECOES);
   await expect(campo(page, 'privacidade.ip.texto.pt'), 'fechadas, cabem todas na tela').toBeHidden();
@@ -566,7 +566,7 @@ test('aviso de privacidade: mudar uma seção, esconder outra e criar uma, só e
   await expect(secao('[en] Onde o site mora').locator('p').first()).toHaveText('[en] Num servidor alugado.');
 });
 
-test('aviso de privacidade: um erro abre a seção em que está, e a que foi removida volta com um clique', async ({ dono: page, servidor }) => {
+test('aviso de privacidade: um erro abre a seção em que está, e a que foi removida volta com um clique', async ({ page, servidor }) => {
   await abrir(page, '/admin#/pagina/privacidade');
   const ultima = fichas(page).nth(5), nova = fichas(page).nth(6), errado = campo(page, 'privacidade.direitos.titulo.en'), daNova = doTexto(nova, 'Título').getByLabel('português');
   await resumo(ultima).click();
@@ -598,7 +598,7 @@ test('aviso de privacidade: um erro abre a seção em que está, e a que foi rem
   await expect(nomesDasFichas(page)).toHaveText(SECOES);
 });
 
-test('outra aba publicou antes: nada se perde, e o painel mostra o que mudou nos dois lugares', async ({ dono: page, servidor }) => {
+test('outra aba publicou antes: nada se perde, e o painel mostra o que mudou nos dois lugares', async ({ page, servidor }) => {
   await abrir(page, '/admin#/pagina/abertura');
   await campo(page, 'tagline.pt').fill('Desta aba');
   await campo(page, 'saudacao.pt').fill('Olá, sou');
@@ -626,14 +626,14 @@ test('outra aba publicou antes: nada se perde, e o painel mostra o que mudou nos
   expect(servidor.painel.pagina.noAr().mudancas).toEqual({ 'tagline.pt': 'Da outra aba' });
 });
 
-test('procurar um texto leva ao campo, em qualquer parte da página', async ({ dono: page }) => {
+test('procurar um texto leva ao campo, em qualquer parte da página', async ({ page }) => {
   await abrir(page, '/admin#/pagina');
   await page.getByLabel('Procurar um texto').fill(textos('es').erroVazio.slice(0, 20));
   await botao(page, 'Que haja…: Aviso de campo vazio').click();
   await expect(campo(page, 'erroVazio.es')).toBeFocused();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Que haja….');
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Contato.');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Nome.');
 
   // o que está numa ficha fechada também se acha
   await page.getByLabel('Procurar um texto').fill(textos('en').privacidade.ip.texto[0].slice(0, 20));
@@ -647,7 +647,7 @@ test('procurar um texto leva ao campo, em qualquer parte da página', async ({ d
   await expect(resumo(fichas(page).nth(1))).toBeFocused();
 });
 
-test('a prévia e o site abrem na página em que o texto está', async ({ dono: page, visitante }) => {
+test('a prévia e o site abrem na página em que o texto está', async ({ page, visitante }) => {
   const seguir = async (nome) => { const [aberta] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('link', { name: nome }).click()]); return aberta; };
   await abrir(page, '/admin#/pagina/privacidade');
   await campo(page, 'privacidade.titulo.pt').fill('Seus dados');
@@ -672,7 +672,7 @@ test('a prévia e o site abrem na página em que o texto está', async ({ dono: 
   await expect(visita.getByRole('link', { name: 'email.sh' }), 'os contatos são os mesmos nas duas páginas').toHaveAttribute('href', 'mailto:eu@exemplo.com');
 });
 
-test('duas abas abertas: o que se escreve ou publica numa aparece na outra', async ({ dono: page }) => {
+test('duas abas abertas: o que se escreve ou publica numa aparece na outra', async ({ page }) => {
   await abrir(page, '/admin#/pagina/abertura');
   const outra = await page.context().newPage();
   await abrir(outra, '/admin#/pagina/abertura');
@@ -692,7 +692,7 @@ test('duas abas abertas: o que se escreve ou publica numa aparece na outra', asy
 const APRESENTACAO = 'Primeira tela: Apresentação';
 const doTexto = (page, nome = 'Apresentação') => page.getByRole('group', { name: nome, exact: true });
 
-test('IA: traduz o que mudou só em português, deixa o que foi escrito à mão, e só vai ao ar ao publicar', async ({ dono: page, visitante }) => {
+test('IA: traduz o que mudou só em português, deixa o que foi escrito à mão, e só vai ao ar ao publicar', async ({ page, visitante }) => {
   await abrir(page, '/admin#/pagina/abertura');
   await expect(botao(page, 'Traduzir')).toBeHidden();
   await campo(page, 'tagline.pt').fill('Frase nova');
@@ -727,7 +727,7 @@ test('IA: traduz o que mudou só em português, deixa o que foi escrito à mão,
   for (const [idioma, frase] of [['es', '[es] Outra frase'], ['en', 'By hand']]) { await chegar(site, `/?lang=${idioma}`); await expect(site.locator('[data-i18n="tagline"]')).toHaveText(frase); }
 });
 
-test('IA: desfazer a tradução não apaga o que outra aba escreveu depois', async ({ dono: page }) => {
+test('IA: desfazer a tradução não apaga o que outra aba escreveu depois', async ({ page }) => {
   await abrir(page, '/admin#/pagina/abertura');
   await campo(page, 'tagline.pt').fill('Frase nova');
   await botao(page, `Traduzir para os outros idiomas: ${APRESENTACAO}`).click();
@@ -742,7 +742,7 @@ test('IA: desfazer a tradução não apaga o que outra aba escreveu depois', asy
   await expect(campo(page, 'tagline.en')).toHaveValue('By hand');
 });
 
-test('IA: um projeto novo se escreve só em português, e um clique traduz o resto', async ({ dono: page, servidor }) => {
+test('IA: um projeto novo se escreve só em português, e um clique traduz o resto', async ({ page, servidor }) => {
   await abrir(page, '/admin#/pagina/projetos');
   await botao(page, 'Novo projeto').click();
   const novo = fichas(page).last(), noNovo = (nome, idioma) => doTexto(novo, nome).getByLabel(idioma);
@@ -759,7 +759,7 @@ test('IA: um projeto novo se escreve só em português, e um clique traduz o res
   expect(servidor.painel.pagina.noAr().mudancas.projetos.at(-1).titulo).toEqual({ pt: 'Átomo', en: '[en] Átomo', es: '[es] Átomo', 'zh-Hans': '[zh-Hans] Átomo' });
 });
 
-test('IA: sugere três textos, e o escolhido entra no rascunho já traduzido', async ({ dono: page }) => {
+test('IA: sugere três textos, e o escolhido entra no rascunho já traduzido', async ({ page }) => {
   await abrir(page, '/admin#/pagina/abertura');
   const sugerir = botao(page, `Sugerir: ${APRESENTACAO}`), pedido = page.getByLabel('O que você quer?').filter({ visible: true });
   await sugerir.click();
@@ -794,7 +794,7 @@ test('IA: sugere três textos, e o escolhido entra no rascunho já traduzido', a
   await expect(faixa(page)).toContainText('Título: a sugestão está no rascunho.');
 });
 
-test('IA: o que passa do tamanho aparece como erro, com um atalho', async ({ dono: page }) => {
+test('IA: o que passa do tamanho aparece como erro, com um atalho', async ({ page }) => {
   await page.route('**/api/admin/textos/traduzir', (rota) => rota.fulfill({ json: { textos: [{ n: 0, idioma: 'es', linhas: ['x'.repeat(163)] }], custo: 0.00031, falha: { erro: 'llm', porque: 'limite', dito: '' } } }));
   await abrir(page, '/admin#/pagina/abertura');
   await campo(page, 'tagline.pt').fill('Frase nova');
@@ -808,7 +808,7 @@ test('IA: o que passa do tamanho aparece como erro, com um atalho', async ({ don
 
 test.describe('IA sem dinheiro no dia', () => {
   test.use({ env: { TETO_DIARIO_USD: '0' }, provedor: async ({}, use) => { await use(provedorFalso()); } });
-  test('diz por quê, e o rascunho fica como estava', async ({ dono: page }) => {
+  test('diz por quê, e o rascunho fica como estava', async ({ page }) => {
     await abrir(page, '/admin#/pagina/abertura');
     await campo(page, 'tagline.pt').fill('Frase nova');
     await botao(page, `Traduzir para os outros idiomas: ${APRESENTACAO}`).click();
@@ -822,7 +822,7 @@ test.describe('IA sem dinheiro no dia', () => {
 
 test.describe('IA devagar', () => {
   test.use({ provedor: demorado('escrever') });
-  test('quem escreve enquanto a IA responde fica com o que escreveu', async ({ dono: page, provedor }) => {
+  test('quem escreve enquanto a IA responde fica com o que escreveu', async ({ page, provedor }) => {
     await abrir(page, '/admin#/pagina/abertura');
     await campo(page, 'tagline.pt').fill('Frase nova');
     await campo(page, 'rolar.pt').fill('desça');
@@ -841,7 +841,7 @@ test.describe('IA devagar', () => {
 for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['dia', 320, 640]]) {
   test.describe(`tema ${tema} em ${width} px`, () => {
     test.use({ tema, viewport: { width, height } });
-    test('todas as telas passam nas regras de acessibilidade e cabem na largura', async ({ dono: page, servidor }) => {
+    test('todas as telas passam nas regras de acessibilidade e cabem na largura', async ({ page, servidor }) => {
       for (const nome of ['melancia', 'carro']) await servidor.criar(nome);
       servidor.painel.orbitas.agir('car', 'tirar');
       servidor.painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'No ar' } });
@@ -851,7 +851,7 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
         const baixos = await page.locator('main button').filter({ visible: true }).evaluateAll((todos) => todos.filter((b) => b.offsetHeight < 24).map((b) => b.getAttribute('aria-label') ?? b.textContent));
         expect(baixos, `${onde}: baixos demais para o dedo, se a linha quebrar`).toEqual([]);
       };
-      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', 'Pergunta 1: qualia'], ['#/pagina/privacidade', 'Seções'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
+      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/identidade', 'Nome completo'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', 'Pergunta 1: qualia'], ['#/pagina/privacidade', 'Seções'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
         await abrir(page, `/admin${endereco}`);
         await expect(page.getByText(pronto, { exact: true }).filter({ visible: true }).first()).toBeVisible();
         await conferir(endereco);
@@ -888,10 +888,6 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
       await doLlm(page, 'Entrada').fill('');
       await botao(page, 'Testar e usar').click();
       await conferir('LLM com erro');
-      await botao(page, 'sair').click();
-      await expect(page.getByLabel('Senha', { exact: true })).toBeVisible();
-      await page.getByText('Perdeu a senha?').click();
-      await conferir('entrada');
     });
   });
 }
@@ -900,7 +896,7 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
   test.describe(`foco visível, ${nome}`, () => {
     test.skip(({ browserName }) => browserName !== 'chromium', 'compara fotos: um motor basta');
     test.use({ tema, forcedColors, colorScheme: 'dark', reducedMotion: 'reduce' });
-    test('todo tipo de controle muda de aparência ao receber o foco', async ({ dono: page, servidor }) => {
+    test('todo tipo de controle muda de aparência ao receber o foco', async ({ page, servidor }) => {
       for (const nome of ['melancia', 'carro']) await servidor.criar(nome);
       const conferir = async (minimo) => {
         const { paradas, semFoco } = await percorrerFoco(page, { umDeCada: true });
@@ -924,9 +920,6 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
       await expect(page.locator('.recado', { hasText: '2 modelos para escolher.' })).toBeVisible();
       await expect(botao(page, 'Buscar modelos')).not.toHaveClass(/alv-ativo/); // por 1 s depois do clique, a Borda fica cheia com ou sem o foco
       await conferir(18);
-      await botao(page, 'sair').click();
-      await page.getByText('Perdeu a senha?').click();
-      await conferir(4);
     });
   });
 }
@@ -934,7 +927,7 @@ for (const [nome, tema, forcedColors] of [['tema noite', 'noite', 'none'], ['tem
 test.describe('alto contraste', () => {
   test.skip(({ browserName }) => browserName === 'webkit', 'o Safari não tem esse modo');
   test.use({ forcedColors: 'active', colorScheme: 'light', tema: 'dia', reducedMotion: 'reduce' }); // o claro, que é o único que o Firefox simula
-  test('campos, botões, cartões e versões têm borda, e dá para ver o que está escolhido', async ({ dono: page, servidor }) => {
+  test('campos, botões, cartões e versões têm borda, e dá para ver o que está escolhido', async ({ page, servidor }) => {
     for (const nome of ['melancia', 'carro']) await servidor.criar(nome);
     servidor.painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'No ar' } });
     /** Não escolhido num endereço, escolhido no outro: a foto muda. O mouse fica onde está. */

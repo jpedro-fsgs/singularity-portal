@@ -80,20 +80,13 @@ export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanc
   return { config, banco, limites, llm, desejos, visitantes, vigia, painel, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
 }
 
-/** O servidor, com o dono já dentro do painel. `pedir` devolve [código, resposta, resposta inteira]. */
+/** O servidor na porta do dono, com o painel. `pedir` devolve [código, resposta, resposta inteira]. */
 export async function subirPainel(opcoes) {
-  const s = montar(opcoes), app = await criarApp(s);
-  let cookie = '';
+  const s = montar(opcoes), app = await criarApp({ ...s, comPainel: true });
   const pedir = async (method, url, payload, headers = {}) => {
-    const r = await app.inject({ method, url: `/api/admin${url}`, payload, headers: { cookie, ...headers } });
+    const r = await app.inject({ method, url: `/api/admin${url}`, payload, headers });
     return [r.statusCode, r.body && r.json(), r];
   };
-  const entrar = async (senha = s.painel.acesso.trocarSenha()) => {
-    const [, , r] = await pedir('POST', '/sessao', { senha });
-    cookie = r.headers['set-cookie']?.split(';')[0] ?? '';
-    return senha;
-  };
-  await entrar();
   const situacao = async (conceito) => (await pedir('GET', '/orbitas'))[1].itens.find((i) => i.conceito === conceito)?.situacao;
-  return { ...s, app, pedir, entrar, situacao, noSite: () => s.vivos().map((o) => o.conceito) };
+  return { ...s, app, pedir, situacao, noSite: () => s.vivos().map((o) => o.conceito) };
 }

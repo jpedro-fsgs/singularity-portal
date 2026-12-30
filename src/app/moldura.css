@@ -10,6 +10,15 @@ html { --barra: 40px; /* altura de .alv-barra */ scroll-padding-bottom: var(--ba
 [data-theme="dia"] .logo-noite { display: none; } [data-theme="dia"] .logo-dia { display: block; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .logo-noite { display: none; } :root:not([data-theme]) .logo-dia { display: block; } }
 
+/* a assinatura: a Lente e o nome, na letra e nas proporções dos desenhos de alvorada/assets/logos/ */
+.assinatura { display: inline-flex; align-items: center; gap: 0.19em; font-family: var(--font-display); font-weight: 800; font-size: 22px; line-height: 0.95; color: var(--texto); text-decoration: none; }
+.assinatura img { flex: none; width: 1.25em; height: 1.25em; }
+.assinatura > span { min-width: 0; overflow-wrap: anywhere; }
+.assinatura--empilhada { max-width: 100%; margin: 0; font-size: 32px; }
+.assinatura--empilhada img { width: 1.77em; height: 1.77em; }
+.assinatura__ultimo { display: block; }
+.assinatura--curta { font-size: 18px; }
+
 @media (max-width: 640px), (max-height: 480px) { .alv-display-l { font-size: 36px; } } /* celular em pé ou deitado */
 
 /* ── barra de status fixa no pé, como no tmux ─────────────────────── */

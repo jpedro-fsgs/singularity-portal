@@ -1,17 +1,14 @@
-// Painel do dono (/admin) — ponto de entrada. Só em português, com os textos aqui mesmo. O site não carrega nada daqui.
+// Painel do dono (/admin, na porta que só ele alcança) — ponto de entrada. Só em português, com os textos aqui mesmo. O site não carrega nada daqui.
 import '../app/base.js';
 import './estilo.css';
 
 import { observarBordas } from '../alvorada/js/alvorada.js';
 import { textos } from '../app/i18n.js';
 import { ligarTema } from '../app/tema.js';
-import { pedir, quandoPerderSessao } from './api.js';
-import { telaEntrar } from './entrar.js';
 import { telaGeral } from './geral.js';
 import { telaLlm } from './llm.js';
 import { telaOrbitas } from './orbitas.js';
 import { telaPagina } from './pagina.js';
-import { naoCarregou } from './pecas.js';
 
 const $ = (s) => document.querySelector(s);
 const conteudo = $('#conteudo'), barra = $('#barra');
@@ -44,28 +41,8 @@ function mostrar({ focar = true } = {}) {
   if (focar) conteudo.querySelector('h1').focus({ preventScroll: true });
 }
 
-function moldura(dentro) { barra.hidden = $('#pular').hidden = !dentro; atual?.sair?.(); atual = null; }
-
-function pedirSenha({ temSenha }) {
-  moldura(false);
-  document.title = 'painel · Singularity Portal';
-  conteudo.replaceChildren(telaEntrar({ temSenha, aoEntrar() { moldura(true); mostrar(); } }));
-  conteudo.querySelector('#senha').focus();
-}
-
-async function comecar() {
-  try {
-    const sessao = await pedir('GET', '/sessao');
-    if (!sessao.dentro) { pedirSenha(sessao); return; }
-    moldura(true);
-    mostrar({ focar: false });
-  } catch (e) { conteudo.replaceChildren(naoCarregou(e, comecar)); }
-}
-
 observarBordas();
 ligarTema($('#tema'), textos('pt').tema);
 $('#pular').addEventListener('click', () => conteudo.querySelector('h1').focus());
-$('#sair').addEventListener('click', async () => { await pedir('DELETE', '/sessao').catch(() => {}); comecar(); });
-quandoPerderSessao(() => { if (!barra.hidden) pedirSenha({ temSenha: true }); });
-addEventListener('hashchange', () => { if (!barra.hidden) mostrar(); });
-comecar();
+addEventListener('hashchange', () => mostrar());
+mostrar({ focar: false });

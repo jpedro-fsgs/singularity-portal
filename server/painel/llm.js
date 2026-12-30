@@ -7,7 +7,6 @@ import { lerEndereco } from '../llm/endereco.js';
 import { jeitoInicial, PROTOCOLOS } from '../llm/protocolos.js';
 import { criarProvedor } from '../llm/provedores.js';
 import { MODELO, precoDe, SERVICOS } from '../llm/servicos.js';
-import { pareceSenha } from './acesso.js';
 
 export const OUTRO = 'outro'; // qualquer serviço que fale um dos formatos, pelo endereço dele
 export const ESFORCOS = ['none', 'low', 'medium', 'high', '']; // '': o padrão do modelo
@@ -57,7 +56,6 @@ export function criarEscolha({ llm, config, banco, desejos, vigia, agora = Date.
     if (lido.erro) return { erro: `endereco_${lido.erro}` };
     const chave = digitada.trim().replace(/^Bearer\s+/i, '');
     if (!/^[\x21-\x7e]*$/.test(chave)) return { erro: 'chave_estranha' };
-    if (pareceSenha(chave)) return { erro: 'chave_e_senha' }; // há navegador que preenche sozinho todo campo de senha, e ela iria para o serviço
     const comQual = chave ? { chave } : chaveGuardada(lido.endereco) ?? (proprio ? { chave: '' } : null);
     if (!comQual) return { erro: 'falta_chave' };
     return { conexao: { servico, protocolo, endereco: lido.endereco, ...comQual, jeito: jeitoInicial(protocolo, limite), ...(sessao && { sessao }), ...(bearer && { bearer }) } };

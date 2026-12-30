@@ -1,4 +1,4 @@
-# cp .env.example .env e rode: docker compose up -d --build. A chave do LLM vai no .env ou, depois, no painel (/admin)
+# cp .env.example .env e rode: docker compose up -d --build. A chave do LLM vai no .env ou, depois, no painel (http://localhost:3001/admin)
 services:
   portal:
     build:
@@ -10,12 +10,18 @@ services:
     # Só nesta máquina: quem fala com a internet é o proxy com HTTPS (Caddy, Nginx, Cloudflare Tunnel).
     ports:
       - "127.0.0.1:${PORTA_LOCAL:-3000}:3000"
+      # O painel não tem senha: nunca troque este 127.0.0.1, nem aponte o proxy para cá. De outro aparelho, use o Tailscale (ver README).
+      - "127.0.0.1:${PAINEL_PORTA_LOCAL:-3001}:3001"
     volumes:
       - dados:/app/dados # o banco: objetos, bloqueios e limites
     # Um LLM que rode nesta máquina (Ollama, LM Studio) fica em http://host.docker.internal:porta
     extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       PORTA: 3000
+      PAINEL_PORTA: 3001
+      PAINEL_ENDERECO: 0.0.0.0 # dentro do contêiner: quem deixa só esta máquina chegar é o 127.0.0.1 ali de cima
+      # As redes em que o Docker põe o contêiner: é por elas que o pedido desta máquina chega. A segunda é a do Docker Desktop.
+      PAINEL_REDES: ${PAINEL_REDES:-172.16.0.0/12,192.168.65.0/24}
       BANCO: dados/portal.db
     restart: unless-stopped
     init: true

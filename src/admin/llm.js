@@ -98,7 +98,7 @@ export function telaLlm() {
   const servico = campoDeEscolha({ id: 'servico', rotulo: 'Serviço', onchange: () => trocarServico() });
   const protocolo = campoDeEscolha({ id: 'protocolo', rotulo: 'Formato da API', onchange() { esquecerLista(); atualizarConexao(); } });
   const endereco = campoDeTexto({ id: 'endereco', rotulo: 'Endereço', inputmode: 'url', maxlength: '300', ...semCorretor, oninput() { endereco.errar(''); esquecerLista(); atualizarConexao(); } });
-  const chave = campoDeTexto({ id: 'chave', rotulo: 'Chave de API', type: 'password', maxlength: '4000', ...semCorretor, 'data-1p-ignore': true, 'data-bwignore': true, 'data-lpignore': 'true', // não é a senha do painel, e os gerenciadores não têm o que preencher
+  const chave = campoDeTexto({ id: 'chave', rotulo: 'Chave de API', type: 'password', maxlength: '4000', ...semCorretor, 'data-1p-ignore': true, 'data-bwignore': true, 'data-lpignore': 'true', // não é uma senha, e os gerenciadores não têm o que preencher
     oninput() { chave.errar(''); } });
   const buscar = secundario('Buscar modelos', { type: 'submit' }), recadoDaLista = criarRecado();
 
@@ -265,7 +265,7 @@ export function telaLlm() {
   function falhar(e, recado) {
     const { erro, porque, dito } = e.corpo, noDocker = porque === 'sem_resposta' && /\/\/(localhost|127\.)/.test(enderecoAtual());
     const texto = [PORQUES[porque] ?? e.message, noDocker && NO_DOCKER].filter(Boolean).join(' '), resposta = dito && `O serviço disse: “${dito}”`;
-    const campo = erro?.startsWith('endereco_') ? endereco : { falta_chave: chave, chave_estranha: chave, chave_e_senha: chave, modelo_estranho: modelo, vetor_estranho: vetor }[porque === 'chave' ? 'falta_chave' : erro];
+    const campo = erro?.startsWith('endereco_') ? endereco : { falta_chave: chave, chave_estranha: chave, modelo_estranho: modelo, vetor_estranho: vetor }[porque === 'chave' ? 'falta_chave' : erro];
     if (!campo) { recado.dizer(texto, { erro: true, tambem: [resposta && el('p', { class: 'alv-code', text: resposta })] }); return; }
     recado.calar();
     campo.errar([texto, resposta].filter(Boolean).join(' '));

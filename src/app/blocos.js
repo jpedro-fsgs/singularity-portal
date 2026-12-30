@@ -1,10 +1,8 @@
 // Os pedaços da página feitos a partir do conteúdo: cartões, parágrafos, etiquetas, contatos e as seções do aviso.
 // O servidor escreve com eles o HTML que os buscadores leem (server/html.js), e o navegador, a prévia do dono e o `npm run dev`.
 // Por isso nada daqui toca em `document`: `el` é a de dom.js ou a do servidor, que devolve HTML.
-import { contatos } from './conteudo.js';
+import { assinaturaDe, contatos } from './conteudo.js';
 import { GUARDADOS } from './guardados.js';
-
-export const ASSINATURA = 'joão pedro gonçalves.';
 
 // ── datas e prazos, como se escrevem em cada idioma ──────────────────────
 /** Nos textos em chinês, algarismos e letras têm um espaço entre si, que o Intl não põe. */
@@ -35,10 +33,26 @@ const falar = (el, { contato }) => el('div', { class: 'parte__contatos' }, ...co
   el('a', { class: 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': 'acao', ...attrs, text: rotulo })));
 const EMBAIXO = { visitas: quadro, navegador: lista, direitos: falar }; // o que algumas seções têm depois do texto
 
+const ponto = (el) => el('span', { class: 'alv-ponto', text: '.' });
+/** O nome completo, em minúsculas e com o ponto. É texto, na letra da marca, e não um desenho: assim o dono muda o nome pelo painel. */
+const assinatura = (el, { identidade }) => [assinaturaDe(identidade), ponto(el)];
+/** A de duas linhas: o último nome vai embaixo dos outros. */
+function empilhada(el, { identidade }) {
+  const nomes = assinaturaDe(identidade).split(' '), ultimo = nomes.pop();
+  return nomes.length ? [`${nomes.join(' ')} `, el('span', { class: 'assinatura__ultimo' }, ultimo, ponto(el))] : [ultimo, ponto(el)];
+}
+
 // ── cada `data-bloco` do HTML ────────────────────────────────────────────
 /** `conteudo`: o de montarConteudo, com { idioma, fatos }. Cada bloco devolve o que vai dentro dele. */
 export const BLOCOS = {
-  saudacao: (el, { t }) => [`${t.saudacao} João Pedro${t.ponto}`],
+  saudacao: (el, { t, identidade }) => [`${t.saudacao} ${identidade.nome}${t.ponto}`],
+  nome: (el, { t, identidade }) => [identidade.nome, el('span', { class: 'alv-ponto', text: t.ponto })],
+  assinatura,
+  empilhada,
+  forma: (el, { identidade }) => [identidade.curto, ponto(el)],
+  chip: (el, { identidade }) => [`[${identidade.curto}]`],
+  noSistema: (el, { identidade }) => [`${identidade.curto}@singularidade`],
+  naNave: (el, { identidade }) => [`${identidade.curto}@nave`],
   projetos: (el, { projetos }) => projetos.map((p, i) =>
     el(p.link ? 'a' : 'article', { class: 'alv-card alv-borda', href: p.link || null, target: p.link ? '_blank' : null, rel: p.link ? 'noopener' : null },
       el('div', { class: 'alv-card__cabecalho' }, el('span', { text: `~/projetos/${p.slug}` }), el('span', { text: 'zsh' })),
@@ -62,5 +76,5 @@ export const BLOCOS = {
 /** O que vai no cabeçalho de cada página, pelo `data-pagina` do HTML. */
 export const CABECAS = {
   portfolio: ({ t, pagina }) => ({ titulo: pagina.titulo, descricao: t.descricaoPagina }),
-  privacidade: ({ t }) => ({ titulo: `${t.privacidade.titulo} · ${ASSINATURA}`, descricao: t.privacidade.abertura }),
+  privacidade: ({ t, identidade }) => ({ titulo: `${t.privacidade.titulo} · ${assinaturaDe(identidade)}.`, descricao: t.privacidade.abertura }),
 };

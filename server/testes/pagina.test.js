@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { CHAVES, conferir, GRUPOS, igual, LISTAS, original } from '../../src/app/catalogo.js';
-import { PAGINA } from '../../src/app/config.js';
+import { IDENTIDADE, PAGINA } from '../../src/app/config.js';
 import { montarConteudo, projetosOriginais } from '../../src/app/conteudo.js';
 import { IDIOMAS, textos } from '../../src/app/i18n.js';
 import { criarApp } from '../app.js';
@@ -17,11 +17,10 @@ writeFileSync(join(dist, 'index.html'), HTML);
 writeFileSync(join(dist, 'admin.html'), readFileSync(new URL('../../admin.html', import.meta.url)));
 test.after(() => rmSync(dist, { recursive: true, force: true }));
 
-/** O servidor com o site, o dono já dentro e um jeito de publicar por cima do que está no ar. */
+/** O servidor com o site e o painel, e um jeito de publicar por cima do que está no ar. */
 async function subir() {
-  const s = montar(), app = await criarApp({ ...s, dist });
-  const cookie = `sp_painel=${s.painel.acesso.entrar(s.painel.acesso.trocarSenha())}`;
-  const put = async (payload) => { const r = await app.inject({ method: 'PUT', url: '/api/admin/pagina', payload, headers: { cookie } }); return [r.statusCode, r.json()]; };
+  const s = montar(), app = await criarApp({ ...s, dist, comPainel: true });
+  const put = async (payload) => { const r = await app.inject({ method: 'PUT', url: '/api/admin/pagina', payload }); return [r.statusCode, r.json()]; };
   const publicar = (mudancas, base = s.painel.pagina.noAr().versao) => put({ base, mudancas });
   const html = async (headers = {}) => app.inject({ url: '/', headers: { accept: 'text/html', ...headers } });
   /** O conteúdo, como o site o lê do <meta>. */
@@ -47,10 +46,11 @@ test('o que está no código cabe nos limites do painel, e voltar a ele não mud
 });
 
 test('título e prévia de link são os mesmos no código e no HTML que os robôs leem', () => {
-  assert.ok(HTML.includes(`<title>${PAGINA.titulo}</title>`));
-  assert.ok(HTML.includes(`<meta property="og:title" content="${PAGINA.previaTitulo}">`));
+  const { t, pagina } = montarConteudo({}, 'pt');
+  assert.ok(HTML.includes(`<title>${pagina.titulo}</title>`));
+  assert.ok(HTML.includes(`<meta property="og:title" content="${pagina.previaTitulo}">`));
   assert.ok(HTML.includes(`<meta property="og:description" content="${PAGINA.previaDescricao}">`));
-  assert.ok(HTML.includes(`<meta name="description" content="${textos('pt').descricaoPagina}">`));
+  assert.ok(HTML.includes(`<meta name="description" content="${t.descricaoPagina}">`));
 });
 
 test('cada campo é limpo e conferido', () => {
@@ -104,7 +104,7 @@ test('cada idioma mostra só as mudanças dele, e os textos do código não muda
   assert.deepEqual([en.t.nav.length, 'sumiu' in en.t], [5, false]);
   assert.deepEqual(en.projetos.map((p) => p.titulo), ['New', textos('en').projetos[1].titulo, textos('en').projetos[0].titulo]);
   assert.equal(en.contato.email, 'a@b.co');
-  assert.deepEqual(pt.t, textos('pt'));
+  assert.deepEqual(pt.t, montarConteudo({}, 'pt').t);
   assert.equal(textos('en').nav[0], 'system');
   for (const idioma of IDIOMAS) assert.deepEqual(montarConteudo({}, idioma).projetos.map(({ link, ...p }) => p), textos(idioma).projetos, idioma);
 });
@@ -118,7 +118,43 @@ test('o painel abre em /admin com as travas do site, fora dos buscadores, e nada
     assert.match(headers['content-security-policy'], /default-src 'none'.*frame-ancestors 'none'/);
     assert.match(body, /<meta name="robots" content="noindex/);
   }
-  assert.equal((await app.inject('/api/admin/sessao')).headers['cache-control'], 'no-store');
+  assert.equal((await app.inject('/api/admin/pagina')).headers['cache-control'], 'no-store');
+});
+
+test('na porta pública, o painel não abre por nenhum endereço', async () => {
+  const s = montar(), app = await criarApp({ ...s, dist });
+  for (const url of ['/admin', '/admin/', '/admin.html', '/%61dmin.html', '/admin%2ehtml', '//admin.html', '/./admin.html', '/x/../admin.html', '/x/%2e%2e/admin.html', '/ADMIN.html']) {
+    const r = await app.inject({ url, headers: { accept: 'text/html' } });
+    assert.ok(r.statusCode >= 400 && !r.body.includes('class="painel"'), `${url}: ${r.statusCode}`);
+  }
+});
+
+test('trocar o nome muda a saudação, a assinatura, a barra, os comandos e os textos que citam o dono, nas duas páginas', async () => {
+  const s = montar(), site = mkdtempSync(join(tmpdir(), 'portal-nome-'));
+  for (const pagina of ['index.html', 'privacidade.html']) writeFileSync(join(site, pagina), readFileSync(new URL(`../../${pagina}`, import.meta.url)));
+  test.after(() => rmSync(site, { recursive: true, force: true }));
+  const app = await criarApp({ ...s, dist: site }), ler = async (url) => (await app.inject(url)).body;
+  const visivel = (html) => html.replace(/<meta name="sp:mudancas"[^>]*>/, '');
+  assert.match(await ler('/'), /Oi, sou João Pedro\./);
+  assert.equal(s.painel.pagina.publicar({ base: 0, mudancas: { 'identidade.nome': 'Zoé', 'identidade.completo': 'Zoé $& Ávila', 'identidade.curto': 'zé', 'pagina.previaImagem': 'https://exemplo.com/zoe.png' } }).versao, 1);
+  for (const [url, saudacao] of [['/', 'Oi, sou Zoé.'], ['/en', 'Zoé.'], ['/es', 'Zoé.'], ['/zh', 'Zoé。'], ['/privacidade', null], ['/en/privacidade', null], ['/es/privacidade', null], ['/zh/privacidade', null]]) {
+    const html = visivel(await ler(url));
+    assert.doesNotMatch(html, /joão|gonçalves|\bjp\b(?!-)|\{nome\}|\{assinatura\}/i, url);
+    for (const texto of [saudacao, 'zoé $&amp; ávila<span class="alv-ponto">.</span>', '[zé]', 'zé@nave', 'Zoé $&amp; Ávila']) if (texto) assert.ok(html.includes(texto), `${url}: ${texto}`);
+  }
+  const inicio = visivel(await ler('/')), aviso = visivel(await ler('/privacidade'));
+  assert.ok(inicio.includes('<title>zoé $&amp; ávila. · Singularity Portal</title>') && inicio.includes('zé@singularidade'));
+  assert.ok(aviso.includes('· zoé $&amp; ávila.</title>'));
+  assert.ok(inicio.includes('<meta property="og:image" content="https://exemplo.com/zoe.png">') && !inicio.includes('og:image:width'));
+});
+
+test('uma marca do nome escrita errada não vai para o site', () => {
+  for (const chave of ['descricaoPagina.pt', 'pagina.titulo', 'pagina.previaTitulo']) {
+    assert.match(conferir(chave, 'Site de {nom}').erros[''], /\{nome\} e \{assinatura\}/, chave);
+    assert.deepEqual(conferir(chave, 'Site de {nome}, {assinatura}'), { valor: 'Site de {nome}, {assinatura}' });
+  }
+  assert.ok(conferir('privacidade.direitos.texto.pt', ['Sou {eu}.']).erros);
+  assert.equal(IDENTIDADE.completo.startsWith(IDENTIDADE.nome), true);
 });
 
 test('publicar muda o site na hora, no HTML que os robôs leem e no que o site mostra', async () => {
@@ -201,5 +237,5 @@ test('mudança que uma versão nova do código não conhece mais fica de fora, s
   const s = montar();
   s.banco.publicar({ 'tagline.pt': 'segue', 'botaoAntigo.pt': 'x', 'saudacao.pt': 'x'.repeat(500), projetos: [{ slug: 'velho' }] }, 1);
   assert.deepEqual(s.painel.pagina.publicas(), { 'tagline.pt': 'segue' });
-  assert.ok(igual(montarConteudo(s.painel.pagina.publicas(), 'en').t, textos('en')));
+  assert.ok(igual(montarConteudo(s.painel.pagina.publicas(), 'en').t, montarConteudo({}, 'en').t));
 });

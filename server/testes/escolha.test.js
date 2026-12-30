@@ -135,7 +135,7 @@ test('o que não dá certo diz por quê, e o LLM em uso continua o mesmo', async
 
   const nenhuma = () => null, corpos = [
     [{ modelo: 'a b' }, 'modelo_estranho'], [{ modelo: '../../x' }, 'modelo_estranho'], [{ vetorModelo: '?x=1' }, 'vetor_estranho'], [{ protocolo: 'gemini' }, 'protocolo'],
-    [{ chave: 'com\nquebra' }, 'chave_estranha'], [{ chave: 'açaí' }, 'chave_estranha'], [{ chave: '' }, 'falta_chave'], [{ chave: 'abcd-1234-efgh-5678-jkmn' }, 'chave_e_senha'],
+    [{ chave: 'com\nquebra' }, 'chave_estranha'], [{ chave: 'açaí' }, 'chave_estranha'], [{ chave: '' }, 'falta_chave'],
     [proprio('exemplo.com'), 'endereco_invalido'], [proprio('http://exemplo.com/v1'), 'endereco_sem_https'], [proprio('http://169.254.169.254/v1'), 'endereco_proibido'],
   ];
   const antes = s.servico.pedidos.length;

@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -116,6 +115,18 @@ test('com o banco quebrado, a ronda não derruba o servidor e o monitor vê a fa
   assert.equal((await s.app.inject('/api/saude')).statusCode, 200);
 });
 
+test('um banco de quando o painel tinha senha abre sem ela, e sem perder o resto', () => {
+  const caminho = join(raiz, 'antigo.db'), novo = abrirBanco(caminho);
+  novo.bloquear('fulano', 1); novo.fechar();
+  const db = new DatabaseSync(caminho);
+  db.exec("CREATE TABLE sessoes (id TEXT PRIMARY KEY, criada_em INTEGER NOT NULL) STRICT; INSERT INTO sessoes VALUES ('x', 1); INSERT INTO ajustes VALUES ('senha', 'resumo-da-senha'); PRAGMA user_version = 4;");
+  db.close();
+  const banco = abrirBanco(caminho);
+  assert.deepEqual(banco.listarModelos().map((m) => m.conceito), ['fulano']);
+  banco.fechar();
+  assert.ok(!readFileSync(caminho).includes('resumo-da-senha'));
+});
+
 // ── cópia do banco ──────────────────────────────────────────────────────
 test('uma cópia por dia, com o site no ar, e ficam as 7 últimas', async () => {
   const s = await subir({ nome: 'dias' });
@@ -141,7 +152,6 @@ test('perdeu o banco: a cópia traz os objetos, os bloqueios e a página de volt
   const r = montar({ banco: abrirBanco(novo) });
   assert.deepEqual(r.vivos(), antes);
   assert.deepEqual(r.painel.pagina.publicas(), { 'tagline.pt': 'Outra apresentação.' });
-  assert.equal(r.painel.acesso.temSenha(), false, 'uma cópia velha traria de volta uma senha já trocada');
   assert.deepEqual(await r.criar('fulano'), { status: 'obsceno' });
   assert.equal((await r.criar('melancia')).status, 'cache');
   assert.equal((await r.criar('um gato')).status, 'ok');
@@ -149,13 +159,12 @@ test('perdeu o banco: a cópia traz os objetos, os bloqueios e a página de volt
   r.banco.fechar();
 });
 
-test('a cópia não leva nada sobre visitantes, nem a chave que protege os endereços, nem quem entra no painel', async () => {
+test('a cópia não leva nada sobre visitantes, nem a chave que protege os endereços, nem a do LLM', async () => {
   const s = await subir({ nome: 'privada' });
   await s.criar('melancia', '203.0.113.7'); await s.criar('foguete', '2001:db8:1:2::3');
   const { codigo } = s.visitantes.chegou({ ip: '203.0.113.7' });
-  const sessao = createHash('sha256').update(s.painel.acesso.entrar(s.painel.acesso.trocarSenha())).digest('base64url');
   s.banco.trocarLlm({ modelo: 'm', endereco: 'https://llm.exemplo', chave: 'sk-a-chave-do-llm' });
-  const marcas = ['sk-a-chave-do-llm', s.banco.senha(), sessao, s.banco.segredo, s.limites.anonimo(codigo), s.limites.anonimo('203.0.113.7'), s.limites.anonimo('2001:db8:1:2::/64'), s.limites.anonimo('2001:db8:1::/48'), s.limites.anonimo('v1\npt\nmelancia')];
+  const marcas = ['sk-a-chave-do-llm', s.banco.segredo, s.limites.anonimo(codigo), s.limites.anonimo('203.0.113.7'), s.limites.anonimo('2001:db8:1:2::/64'), s.limites.anonimo('2001:db8:1::/48'), s.limites.anonimo('v1\npt\nmelancia')];
   const tem = (arquivo) => { const bytes = readFileSync(arquivo); return marcas.map((m) => bytes.includes(m)); };
   const copia = s.copias.copiar();
   s.banco.fechar(); // junta o -wal no arquivo principal

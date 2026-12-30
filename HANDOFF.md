@@ -7,10 +7,10 @@ Estado em 30/12/2026. Este arquivo é para quem vai continuar o projeto, em outr
 O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **ainda não está no ar**. O que falta para publicar depende quase todo do dono do projeto: contato, textos, chave do LLM, servidor e domínio.
 
 - **Site:** dá para ver o nome de cada objeto, ir até ele e acompanhar a órbita. Quem volta é recebido conforme o número de visitas, e o site lembra o objeto da pessoa.
-- **Painel do dono:** pronto, em `/admin`. Cuida dos objetos em órbita, escolhe o LLM (serviço, chave e modelo) e muda os textos, os projetos e os contatos sem mexer no código. Nos textos, a IA sugere o que dizer e traduz para os outros idiomas. O README explica em "Entrar no painel".
+- **Painel do dono:** pronto, numa porta só dele, sem senha: só abre na própria máquina e pelo Tailscale. Cuida dos objetos em órbita, escolhe o LLM (serviço, chave e modelo) e muda o nome do dono, os textos, os projetos e os contatos sem mexer no código. Nos textos, a IA sugere o que dizer e traduz para os outros idiomas. O README explica em "Abrir o painel".
 - **Aviso de privacidade:** pronto, em `/privacidade`, nos 4 idiomas. Diz o que o site guarda, por quanto tempo e para onde vai, e mostra e apaga o que ele lembra de quem está lendo. No painel, o dono muda os textos e a ordem, esconde seções e cria outras. Falta ele ler e decidir três coisas, listadas em "Conteúdo".
 - **Buscadores:** o servidor entrega cada página já escrita, num endereço por idioma (`/`, `/en`, `/es`, `/zh`), com `hreflang`, `robots.txt` e mapa do site. O que o dono publica entra na hora.
-- **Testes:** 209 automáticos e 247 de navegador, todos passando no GitHub.
+- **Testes:** 212 automáticos e 248 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
 - **Branches:** desde 30/12/2026, o trabalho acontece na `develop`, e a `main` recebe cada etapa pronta, depois que os testes passam no GitHub e com o ok do dono. A `main` é a padrão no GitHub: uma sessão nova parte dela, e precisa trocar para a `develop`. Para começar, e para ver o que ainda não foi à `main`:
 
@@ -84,7 +84,7 @@ A conversa, os rascunhos e o banco de teste das sessões anteriores não passam 
 
 - **Conversa em português do Brasil, com palavras simples:** primeiro o que a coisa faz, depois o nome técnico.
 - **Envio só para a `develop`.** À `main` vai o que já passou nos testes, com o ok do dono a cada vez. Pull request, só a pedido.
-- **Chave e senha nunca passam pelo chat.** A chave entra no formulário do ambiente, no `.env` ou no painel. A senha do painel só aparece no terminal do servidor.
+- **Chave nunca passa pelo chat.** Ela entra no formulário do ambiente, no `.env` ou no painel.
 - **Os textos do site são do dono.** Para mudar um que já existe, pergunte antes.
 - **O que o dono já decidiu fica decidido:** as escolhas estão na seção 4 dos próximos passos e em "Decisões".
 
@@ -92,7 +92,7 @@ A conversa, os rascunhos e o banco de teste das sessões anteriores não passam 
 
 ### 1. Conteúdo (depende do dono)
 
-Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso no código (`src/app/config.js` e `src/app/i18n.js`) serve para o site já estrear com eles.
+Nome, contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso no código (`src/app/config.js` e `src/app/i18n.js`) serve para o site já estrear com eles.
 
 - **Contato:** e-mail e LinkedIn. Hoje todo "Fale comigo" leva a uma seção que só tem o GitHub.
 - **Projetos:** um link para cada card e uma frase que diga sobre o que são os artigos do NexoLab.
@@ -109,7 +109,7 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
 ### 2. Publicar (com o dono)
 
 - Seguir "Publicar", no README. A chave do LLM entra no `.env` ou, com o site já de pé, pelo painel. O site foi ajustado com o `gpt-6-luna`, da OpenAI. Convém pôr um limite de gasto também no site do serviço.
-- Criar a senha do painel (README, "Entrar no painel") e guardá-la num gerenciador de senhas.
+- Ligar o painel ao Tailscale (README, "Abrir o painel") e conferir de fora da rede que `/admin`, no domínio do site, responde 404. O proxy só aponta para a porta 3000.
 - Conferir se o que fica na frente do site (Nginx, Cloudflare) não anota o IP de quem visita, ou contar isso no aviso de privacidade (README, "Publicar"). O Caddy, como está lá, não anota.
 - Rodar `npm run avaliar` com essa chave, num computador, porque a imagem do site não leva os testes. Os que já foram feitos com LLM de verdade passaram pelo OpenCode.
 - **Ligar o e-mail de aviso:** cadastrar `/api/avisos` num serviço de monitoramento (README, "Receber avisos").
@@ -157,7 +157,7 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
 
 - **O repositório é público, com o relatório junto.** O dono pensou em fechá-lo e preferiu deixar aberto. O [relatório](relatorio/README.md) está sem os números dos testes de ataque, que só entram com o ok dele. Se um dia o repositório for fechado, os testes no GitHub passam a ter [cota](https://docs.github.com/en/billing/concepts/product-billing/github-actions), de 2.000 minutos por mês no plano grátis (cada envio gasta uns 25), e máquinas com metade dos processadores, onde já passaram.
 - **Backend em Node + SQLite, num contêiner só.** Um processo, um arquivo de banco, sem fila nem Redis. Escolha do dono.
-- **A cópia do banco sai sem nada sobre visitantes**, nem a chave dos HMACs, nem a senha do painel, nem a chave do LLM, porque vai ser guardada fora do servidor. Quem restaura cria a senha e escolhe o LLM de novo. A contagem das visitas recomeça; o resto se renova sozinho.
+- **A cópia do banco sai sem nada sobre visitantes**, nem a chave dos HMACs, nem a chave do LLM, porque vai ser guardada fora do servidor. Quem restaura escolhe o LLM de novo. A contagem das visitas recomeça; o resto se renova sozinho.
 
 ### Painel
 
@@ -165,14 +165,19 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
   - Directus e Strapi são outro serviço para manter no ar. Payload e Keystone trazem outro aplicativo, em Next.js. AdminJS está sem versão nova desde julho de 2025 e não tem adaptador oficial para SQLite. Somariam de 400 a 1.600 pacotes; o painel não somou nenhum.
   - Sveltia e Decap editam arquivos no GitHub: cada texto seria um commit e uma publicação nova. A Sveltia, a mais leve, também abre sem estilo com a CSP do site.
 - **O painel só existe em português**, com os textos no próprio código: quem usa é o dono.
-- **A senha do painel é sorteada pelo servidor** e aparece uma vez, no terminal. São 100 bits: não há o que adivinhar. Por isso não existe limite de tentativas, que só serviria para outra pessoa deixar o dono do lado de fora.
+- **O painel não tem senha, por decisão do dono em 30/12/2026.** Quem o protege é a rede: uma porta só dele, que por padrão escuta em `127.0.0.1`, e o Tailscale para os outros aparelhos. A porta pública nem registra as rotas dele. O porteiro (`server/painel/porteiro.js`) é a segunda tranca:
+  - confere o IP da conexão, e não o que um cabeçalho diz;
+  - confere o nome pelo qual o painel foi chamado. Sem isso, um site qualquer apontaria um domínio dele para `127.0.0.1` e leria o painel pelo navegador do dono (DNS rebinding);
+  - recusa o Tailscale Funnel, pelo cabeçalho `Tailscale-Funnel-Request`, que está no código-fonte do Tailscale. Um Funnel de TCP não traz esse cabeçalho e não dá para reconhecer.
+- **A porta do painel serve o site também.** A prévia lê o rascunho do navegador, que só existe na mesma origem.
+- **O nome do dono é um dado, não um desenho.** A assinatura do site é texto, em Funnel Display 800 e nas proporções dos SVG do Alvorada, que ficaram para as imagens. Só a Lente continua sendo imagem (`lente-*.svg`).
 - **Nada no painel pergunta "tem certeza?".** Nas órbitas, a mudança vale na hora e se desfaz com um clique. Na página, tudo é rascunho até "Publicar", e as 50 últimas versões ficam guardadas.
 - **O rascunho mora no navegador do dono.** Fechar a aba não perde nada, mas outro computador não o vê.
 - **O banco guarda só o que difere do código.** Um texto em que o dono não mexeu acompanha as versões novas do site.
 - **Os objetos fixados ocupam no máximo metade da órbita.** A outra metade é sempre dos visitantes.
 - **Traduzir é um clique, e não acontece sozinho.** Cada tradução custa, e no meio de uma frase sairia pela metade. A IA só mexe no que ficou para trás: o que o dono escreveu à mão em outro idioma fica como está.
 - **Nada que a IA escreve vai ao ar sozinho.** Entra no rascunho, e quem publica é o dono.
-- **A tradução promete tanto quanto o português, nem mais nem menos.** Sem uma regra para isso, "não lê o banco" virava "can't read the database" em quase toda tradução, e num aviso de privacidade é promessa demais. A regra (`SISTEMA_TRADUZIR`, em `server/painel/assistente.js`) cita os verbos em português de propósito: das sete redações medidas, só essa acertou nos dois sentidos, 16 vezes em cada uma das 12 frases. Em chinês, "não vê" continua saindo 看不到, que é o jeito natural de dizer.
+- **A tradução promete tanto quanto o português, nem mais nem menos.** Sem uma regra para isso, "não lê o banco" virava "can't read the database" em quase toda tradução, e num aviso de privacidade é promessa demais. A regra (`sistemaDeTraduzir`, em `server/painel/assistente.js`) cita os verbos em português de propósito: das sete redações medidas, só essa acertou nos dois sentidos, 16 vezes em cada uma das 12 frases. Em chinês, "não vê" continua saindo 看不到, que é o jeito natural de dizer.
 
 ### LLM
 
@@ -217,7 +222,7 @@ Contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer isso 
 - **O navegador não refaz a página.** O servidor diz no `<html data-idioma>` o idioma que escolheu, e o navegador o segue. Só preenche tudo de novo na prévia do dono e no `npm run dev`.
 - **Na raiz vale o idioma do navegador, sem redirecionar.** Ela é o endereço da versão em português, que é a que um robô lê, e indica as outras. Quem a lê em inglês recebe a mesma página de `/en`, com `/en` como endereço oficial.
 - **Sem dados estruturados (JSON-LD):** pedem um `<script>` no HTML, que as regras do projeto não aceitam.
-- **O `robots.txt` só fecha `/api/`**, para o robô que roda JavaScript não contar visita. O painel já pede, na própria página, para não aparecer.
+- **O `robots.txt` só fecha `/api/`**, para o robô que roda JavaScript não contar visita. O painel nem existe na porta que os robôs veem.
 
 ### Aviso de privacidade
 
@@ -245,9 +250,9 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 12 minutos.
 
-- **209 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API, textos, o aviso de privacidade e o que os buscadores leem.
-- **247 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado, o aviso de privacidade, o painel e as páginas sem JavaScript. O Chromium roda todos. O Firefox pula 43 e o WebKit, 49: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
-- **Painel:** entrar e sair, sessão que acaba no meio, criar e cuidar dos objetos, escolher o LLM, traduzir e sugerir textos, rascunho, prévia, publicação, histórico, projetos, duas abas ao mesmo tempo, os dois temas e telas de 320 px. Foi conferido ao contrário também: 131 defeitos postos de propósito, 131 acusados.
+- **212 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API, textos, o aviso de privacidade e o que os buscadores leem.
+- **248 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado, o aviso de privacidade, o painel e as páginas sem JavaScript. O Chromium roda todos. O Firefox pula 43 e o WebKit, 49: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **Painel:** quem pode chegar a ele, a porta pública sem ele, criar e cuidar dos objetos, escolher o LLM, traduzir e sugerir textos, rascunho, prévia, publicação, histórico, projetos, duas abas ao mesmo tempo, os dois temas e telas de 320 px. Foi conferido ao contrário também: 131 defeitos postos de propósito, 131 acusados.
 - **Novidades de 25/12** (LLM e IA no painel, nomes e órbitas, recepção e visitas): mais 194 defeitos postos de propósito, 194 acusados. Na primeira rodada, 15 passaram sem ninguém perceber, e cada um ganhou o seu teste.
 - **Aviso de privacidade:** 104 defeitos postos de propósito, 104 acusados: prazo que não bate, dado a mais no pedido ao LLM, cookie fora da lista, olhar que conta visita, botão que não apaga, seção escondida que vaza no código da página. Na primeira rodada, 4 passaram sem ninguém perceber, e cada um ganhou o seu teste. O WebKit do GitHub ainda achou um defeito de verdade, já corrigido: quem voltava do aviso pela barra não chegava à parte escolhida do site.
 - **Buscadores:** 38 defeitos postos de propósito, 38 acusados: texto sem escape, idioma errado, cache que não percebe a publicação, projeto escondido que vaza, link que sai de `/en`. Na primeira rodada, 3 passaram, e cada um ganhou o seu teste.
@@ -257,7 +262,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **Docker:** imagem, compose, volume, parada no meio de uma geração e a receita com Caddy do README, com HTTPS obrigatório e com IP forjado, que não fura o limite. O CI perde o volume de propósito e volta pela cópia, com os comandos do README.
 - **Proteção:** 40 redes do mesmo bloco criavam 120 objetos em segundos; agora param em 24. Numa simulação com dezenas de redes insistindo o dia inteiro, todo visitante ainda criou ao menos 1 objeto. Com a chave recusada, `/api/avisos` acusa assim que o servidor sobe. Cada parte foi conferida ao contrário: 38 defeitos postos de propósito, 38 acusados.
 
-**Nunca testado:** celular de verdade, nem para o painel; placa de vídeo real, nem a escolha de versão que o `detect-gpu` faz a partir dela; o Safari em si, porque o WebKit dos testes roda no Linux; leitor de tela; alto contraste num Windows de verdade, porque o dos testes é simulado; os serviços de LLM direto na fonte (OpenAI, Anthropic, Google e os outros que o painel traz prontos), porque os quatro formatos passaram todos pelo OpenCode Go; um LLM em casa, com o Ollama ou o LM Studio; a prévia de link nas redes, que pede o domínio; e o servidor no ar por vários dias.
+**Nunca testado:** o painel pelo Tailscale de verdade, que os testes só simulam; celular de verdade, nem para o painel; placa de vídeo real, nem a escolha de versão que o `detect-gpu` faz a partir dela; o Safari em si, porque o WebKit dos testes roda no Linux; leitor de tela; alto contraste num Windows de verdade, porque o dos testes é simulado; os serviços de LLM direto na fonte (OpenAI, Anthropic, Google e os outros que o painel traz prontos), porque os quatro formatos passaram todos pelo OpenCode Go; um LLM em casa, com o Ollama ou o LM Studio; a prévia de link nas redes, que pede o domínio; e o servidor no ar por vários dias.
 
 ## Defeitos conhecidos
 
@@ -274,7 +279,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **A CSP só aceita arquivos do próprio site:** nada de `<script>` ou `<style>` embutido, nem fonte em `data:`. O tema é aplicado antes da pintura por `public/tema.js`.
 - **`CONFIAR_PROXY` recusa `true` e números** de propósito: deixariam qualquer um forjar o IP e furar o limite.
 - **`/api/saude` responde 200 mesmo com avisos ligados**, de propósito: é por ele que o Docker sabe se o contêiner está de pé. Quem muda é o `/api/avisos`, que é público e por isso não traz números.
-- **Tabela nova com dado de visitante, senha ou chave precisa sair da cópia do banco também** (`server/copias.js`).
+- **Tabela nova com dado de visitante ou chave precisa sair da cópia do banco também** (`server/copias.js`).
 - **Texto que fica sobre a cena leva `data-zona`**, para o que passa atrás dele esmaecer. Sem valor, a singularidade também sai de trás dele. `opaca` é para quem tem fundo próprio: a singularidade sai, e nada esmaece. `discreta` esmaece só atrás de cada linha, sem mudar o enquadramento. Na nave também: para letra miúda, o vidro não basta.
 - **As medidas do vídeo da versão leve estão em três lugares:** `FORMATOS`, em `scripts/gravar-leve.js` e em `src/app/leve.js`, e o `object-position` de `.leve__video`, em `src/app/estilo.css`. Mudou um, mude os três, ou a singularidade volta para trás do texto.
 - **O grão de poeira tem um teto de tamanho** (`TETO_DO_GRAO`, em `src/app/palco.js`). Sem ele, o que passa rente à câmera vira um quadrado cinza na tela.
@@ -304,7 +309,10 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **O rascunho se grava uma vez por mudança, no fim** (`guardar()`, em `src/admin/rascunho.js`). Com duas abas abertas, gravar um meio-termo acorda a outra, que acorda esta, sem parar.
 - **O three.js só entra por `src/admin/tracos.js`**, quando há o que desenhar. Importado em outro lugar, pesa em todas as telas.
 - **A Borda some num `<details>` fechado.** Ponha-a no elemento em volta, como nas fichas do painel (`src/admin/fichas.js`).
-- **Restaurar o banco apaga a senha do painel e o LLM escolhido**, de propósito: uma cópia velha traria de volta uma senha ou uma chave já trocada.
+- **Restaurar o banco apaga o LLM escolhido**, de propósito: uma cópia velha traria de volta uma chave já trocada.
+- **Rota do painel só entra em `rotasDoPainel`.** Fora dali, ela ficaria na porta pública, e sem senha.
+- **O `npm run dev` também tem o porteiro**, em `vite.config.js`: o Vite repassa os pedidos, e para a porta do painel todos pareceriam vir desta máquina.
+- **O nome do dono não se escreve em texto nem em HTML:** use um `data-bloco` (`assinatura`, `nome`, `chip`…) ou as marcas `{nome}` e `{assinatura}`, que só valem nos campos com `podem`, em `src/app/catalogo.js`. Ficaram com o nome fixo, de propósito, o `<title>` e as metas dos `.html`, que o servidor troca, e as imagens já gravadas: a prévia de link e as do Alvorada.
 
 ## Armadilhas do LLM
 
@@ -320,7 +328,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 
 - **O `@playwright/test` fica na versão exata 1.63.0**, a do Chromium que já vem nas sessões na nuvem do Claude Code. Se um dia a nuvem trocar de versão, os testes acusam "Executable doesn't exist": ponha no `package.json` a versão que `cd / && node -p "require('playwright/package.json').version"` responder. Num computador, qualquer versão serve, com `npx playwright install` depois de trocar.
 - **Abra páginas com `chegar`, `abrir` e `recarregar`** (`testes/navegador/apoio.js`), nunca com `page.goto`. O Playwright perde algumas navegações do Firefox com a página já pronta na tela, e essas funções tentam de novo depois de 10 s. Quem confere algo sem esperar por elas precisa de um prazo maior.
-- **O teste do painel começa com `dono`**, em `painel.spec.js`: a página já vem com a sessão aberta. Para muitos objetos, ou para o teto do dia, troque o LLM por `provedorFalso()`: o simulado junta nomes parecidos e não gasta nada.
+- **O teste do painel usa `comPainel: true`**, que sobe o servidor da porta do dono. Sem isso, é o público. Para muitos objetos, ou para o teto do dia, troque o LLM por `provedorFalso()`: o simulado junta nomes parecidos e não gasta nada.
 - **Peça objetos com `desejar`.** A página rola macio: um clique no meio do caminho aperta o botão e solta fora dele, e nada acontece. Essa função chega ao campo antes de digitar.
 - **Pedidos se contam no servidor** (`servidor.recebidos`), não no navegador: o WebKit anuncia vídeos que não chega a baixar.
 - **Não conte com o relógio.** Numa máquina lenta, um prazo fixo acaba antes de o teste olhar. Com `demorado('gerar')`, o LLM simulado só responde quando o teste chama `provedor.terminar()`. Antes de fotografar a cena pausada, `acomodar(page)` espera ela parar de desenhar. E, com menos movimento, uma animação de 0,01 ms ainda aparece como `running` até o quadro seguinte.
@@ -333,7 +341,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 
 ## Para testar à mão
 
-- Painel: com o `npm run dev` no ar, rode `npm run senha` e abra http://localhost:5173/admin.
+- Painel: com o `npm run dev` no ar, abra http://localhost:5173/admin.
 - `?lang=pt|en|es|zh` força o idioma. `/en`, `/es` e `/zh` são os endereços de cada um.
 - O que um buscador lê: abra o site com o JavaScript desligado, ou peça a página com o `curl`, que não diz idioma nenhum e recebe a versão em português. `hreflang` e `/sitemap.xml` só aparecem com o `URL_DO_SITE` preenchido na montagem.
 - Forçar a versão completa: `localStorage.setItem('sp:capacidade', JSON.stringify({ versao: 1, modo: 'completa', motivo: 'forcado' }))`. Com `modo: 'leve'`, a leve.

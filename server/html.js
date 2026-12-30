@@ -40,7 +40,7 @@ const VAZIO = (atributo) => new RegExp(`(<[a-z0-9]+\\b[^>]*\\s${atributo}="([^"]
 
 /** `mudancas`: as que o visitante pode ver. `fatos`: só na de privacidade (ver server/privacidade.js). */
 export function preencher(html, { mudancas, idioma, prefixo, fatos }) {
-  const conteudo = { ...montarConteudo(mudancas, idioma), idioma, fatos }, { t, pagina } = conteudo;
+  const conteudo = { ...montarConteudo(mudancas, idioma), idioma, fatos }, { t, identidade, pagina } = conteudo;
   const qual = /<html[^>]* data-pagina="([^"]+)"/.exec(html)[1], { titulo, descricao } = CABECAS[qual](conteudo), site = lerSite(html);
   const pegar = (chave) => chave.split('.').reduce((o, k) => o?.[k], t);
   const noMeta = (nome, valor) => [new RegExp(`(<meta (?:name|property)="${nome}" content=")[^"]*`), (_, antes) => antes + escapar(valor)];
@@ -50,6 +50,9 @@ export function preencher(html, { mudancas, idioma, prefixo, fatos }) {
     noMeta('description', descricao),
     noMeta('og:title', pagina.previaTitulo),
     noMeta('og:description', idioma === 'pt' ? pagina.previaDescricao : descricao), // a da prévia só existe em português
+    ...(pagina.previaImagem ? [ // a do dono pode ter outro tamanho, e o texto da original fala dela
+      noMeta('og:image', pagina.previaImagem), noMeta('og:image:alt', identidade.completo), [/<meta property="og:image:(?:width|height)"[^>]*>\n/g, () => ''],
+    ] : []),
     noMeta('og:url', site + enderecoDe(qual, idioma)),
     [/<link rel="canonical"[^>]*>/, () => [`<link rel="canonical" href="${escapar(site + enderecoDe(qual, idioma))}">`,
       ...versoes(site, qual).map(([lingua, href]) => `<link rel="alternate" hreflang="${lingua}" href="${escapar(href)}">`)].join('\n')],
@@ -65,7 +68,7 @@ export function preencher(html, { mudancas, idioma, prefixo, fatos }) {
 }
 
 // ── o que se diz aos buscadores ──────────────────────────────────────────
-/** Só a API fica de fora: um robô que roda o site contaria visitas. O painel não entra aqui, porque ele mesmo pede para não aparecer, e para ler o pedido o robô precisa entrar. */
+/** Só a API fica de fora: um robô que roda o site contaria visitas. O painel nem existe na porta que eles veem. */
 export const robots = (site) => ['User-agent: *', 'Disallow: /api/', ...(site ? ['', `Sitemap: ${site}/sitemap.xml`] : []), ''].join('\n');
 
 export const mapaDoSite = (site) => `<?xml version="1.0" encoding="UTF-8"?>

@@ -2,6 +2,7 @@
 import { SERVICOS } from '../../server/llm/servicos.js';
 import { GUARDADOS } from '../../src/app/guardados.js';
 import { textos } from '../../src/app/i18n.js';
+import { IDENTIDADE } from '../../src/app/config.js';
 import { abrir, chegar, comBorda, cookies, desejar, esperarCriado, expect, percorrerFoco, pt, quemJaVeio, responder, semViolacoes, test } from './apoio.js';
 
 test.use({ timezoneId: 'America/Sao_Paulo' });
@@ -80,7 +81,7 @@ for (const [locale, idioma, dias, ano, dia] of [
       await expect(page.locator('html')).toHaveAttribute('lang', t.htmlLang);
       await expect(page.locator('#atualizada')).toHaveText(dia);
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([escrita, visitas, ip, navegador, ausentes, direitos].map((x) => x.titulo));
-      for (const [parte, { texto }] of Object.entries({ visitas, ip, navegador, ausentes, direitos })) await expect(paragrafos(page, parte)).toHaveText(texto);
+      for (const [parte, { texto }] of Object.entries({ visitas, ip, navegador, ausentes, direitos })) await expect(paragrafos(page, parte)).toHaveText(texto.map((x) => x.replace('{nome}', IDENTIDADE.completo)));
       await expect(paragrafos(page, 'escrita')).toHaveText(escrita.texto.map((x) => x.replace('{servico}', servico.ninguem).replace('{dias}', dias)));
       await expect(page.locator('.guardados code')).toHaveText(GUARDADOS.map((g) => g.nome));
       await expect(page.locator('.guardados dt .alv-meta')).toHaveText([`cookie · ${ano}`, `cookie · ${dias}`, ...Array(3).fill(`localStorage · ${navegador.semPrazo}`)]);

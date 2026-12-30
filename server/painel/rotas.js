@@ -1,14 +1,9 @@
-// As rotas de /api/admin. Sem sessão, só dá para perguntar se há uma, entrar e sair.
+// As rotas de /api/admin, que só existem na porta do painel. Quem pode chegar a ela é com o porteiro (porteiro.js).
 import { TEXTOS } from '../../src/app/catalogo.js';
-import { gravarCookie, lerCookie } from '../cookies.js';
 import { IDIOMAS } from '../desejos.js';
 import { PROTOCOLOS } from '../llm/protocolos.js';
 import { SERVICOS } from '../llm/servicos.js';
-import { SESSAO_MS } from './acesso.js';
 import { ESFORCOS, OUTRO } from './llm.js';
-
-const COOKIE = 'sp_painel';
-const chave = (req) => lerCookie(req, COOKIE);
 
 /** Só o próprio site muda alguma coisa aqui: outro que a pessoa tenha aberto não faz pedidos em nome dela. */
 function deOutroSite({ method, headers, host }) {
@@ -46,26 +41,9 @@ const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, tarde
 const responder = (resposta, r) => (r.erro ? resposta.code(STATUS[r.erro] ?? 400).send(r) : r);
 
 /** @param {ReturnType<import('./index.js').criarPainel>} painel */
-export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, assistente, resumo }) => async (api) => {
-  const aberta = { config: { aberta: true } };
-
+export const rotasDoPainel = ({ orbitas, pagina, llm, assistente, resumo }) => async (api) => {
   api.addHook('onRequest', async (req, resposta) => { // antes de ler o corpo do pedido
     if (deOutroSite(req)) return resposta.code(403).send({ erro: 'outro_site' });
-    if (!req.routeOptions.config.aberta && !acesso.vale(chave(req))) return resposta.code(401).send({ erro: 'sem_sessao' });
-  });
-  const guardar = (req, resposta, valor, segundos) => gravarCookie(req, resposta, { nome: COOKIE, valor, caminho: '/api/admin', segundos });
-
-  api.get('/sessao', aberta, async (req) => ({ dentro: acesso.vale(chave(req)), temSenha: acesso.temSenha() }));
-  api.post('/sessao', { ...aberta, schema: corpo({ senha: texto(100) }) }, async (req, resposta) => {
-    const nova = acesso.entrar(req.body.senha);
-    if (!nova) return resposta.code(401).send({ erro: 'senha_errada' });
-    guardar(req, resposta, nova, SESSAO_MS / 1000);
-    return { dentro: true, temSenha: true };
-  });
-  api.delete('/sessao', aberta, async (req, resposta) => {
-    acesso.sair(chave(req));
-    guardar(req, resposta, '', 0);
-    return { dentro: false, temSenha: acesso.temSenha() };
   });
 
   api.get('/resumo', async () => resumo());
@@ -92,7 +70,7 @@ export const rotasDoPainel = ({ acesso, orbitas, pagina, llm, assistente, resumo
   // ── página ──
   const verPagina = () => ({ ...pagina.noAr(), versoes: pagina.versoes() });
   api.get('/pagina', async () => verPagina());
-  const inteira = 2 * 1024 * 1024; // com tudo no limite, em chinês, passa de 1 MB. Só chega aqui quem entrou no painel
+  const inteira = 2 * 1024 * 1024; // com tudo no limite, em chinês, passa de 1 MB. Só o dono chega aqui
   api.put('/pagina', { bodyLimit: inteira, schema: corpo({ base: { type: 'integer', minimum: 0 }, mudancas: { type: 'object' } }) }, async (req, resposta) => {
     const r = pagina.publicar(req.body);
     if (r.conflito) return resposta.code(409).send({ erro: 'conflito', ...verPagina() });

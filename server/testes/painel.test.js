@@ -1,8 +1,9 @@
-// O painel do dono (/admin): quem entra, e o que se faz com as órbitas.
+// O painel do dono (/admin): quem chega a ele, e o que se faz com as órbitas.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { criarApp } from '../app.js';
-import { pareceSenha } from '../painel/acesso.js';
+import { ErroDeConfig, lerConfig } from '../config.js';
+import { criarPorteiro } from '../painel/porteiro.js';
 import { DIA, HORA, montar, ok, provedorFalso, subirPainel as subir } from './apoio.js';
 
 const LLM = { servico: 'openai', protocolo: 'chat', chave: 'sk-x' };
@@ -11,61 +12,54 @@ const ROTAS = [['GET', '/resumo'], ['GET', '/orbitas'], ['GET', '/orbitas/manga'
   ['GET', '/llm'], ['DELETE', '/llm'], ['POST', '/llm/modelos', LLM], ['POST', '/llm/testar', { ...LLM, modelo: 'm', esforco: 'none', precos: { entrada: 1, saida: 1, vetor: 0 } }], ['POST', '/llm/desfazer', { id: 'x'.repeat(36) }],
   ['POST', '/textos/traduzir', { textos: [{ campo: 'tagline', linhas: ['x'], para: ['en'] }] }], ['POST', '/textos/sugerir', { campo: 'tagline', linhas: ['x'] }]];
 
-// ── quem entra ──────────────────────────────────────────────────────────
-test('a senha sai do servidor, entra como foi copiada ou digitada, e trocá-la fecha quem estava dentro', async () => {
-  const { app, pedir, entrar, painel, banco } = await subir();
-  const senha = await entrar();
-  assert.match(senha, /^([0-9a-hjkmnp-tv-z]{4}-){4}[0-9a-hjkmnp-tv-z]{4}$/);
-  assert.ok(pareceSenha(senha), 'colada no lugar da chave do LLM, é reconhecida e não sai do servidor');
-  assert.ok(!banco.senha().includes(senha), 'o banco só guarda o resumo');
-  for (const jeito of [senha, ` ${senha.toUpperCase()} `, senha.replaceAll('-', ' '), senha.replaceAll('0', 'O').replaceAll('1', 'l')]) assert.equal((await pedir('POST', '/sessao', { senha: jeito }))[0], 200, jeito);
-  for (const errada of ['', 'x', senha.slice(1), `${senha}0`]) assert.deepEqual((await pedir('POST', '/sessao', { senha: errada })).slice(0, 2), [401, { erro: 'senha_errada' }]);
-
-  assert.equal((await pedir('GET', '/resumo'))[0], 200);
-  painel.acesso.trocarSenha();
-  assert.equal((await pedir('GET', '/resumo'))[0], 401, 'a sessão de antes não vale mais');
-  assert.equal((await pedir('POST', '/sessao', { senha }))[0], 401, 'nem a senha');
-  assert.deepEqual((await app.inject('/api/admin/sessao')).json(), { dentro: false, temSenha: true });
-});
-
-test('antes de criar a senha, ninguém entra', async () => {
+// ── quem chega ──────────────────────────────────────────────────────────
+test('na porta pública não há painel: nem as rotas, nem a página', async () => {
   const s = montar(), app = await criarApp(s);
-  assert.deepEqual((await app.inject('/api/admin/sessao')).json(), { dentro: false, temSenha: false });
-  assert.equal((await app.inject({ method: 'POST', url: '/api/admin/sessao', payload: { senha: '' } })).statusCode, 401);
+  await s.criar('manga');
+  for (const [method, url, payload] of ROTAS) {
+    const r = await app.inject({ method, url: `/api/admin${url}`, payload });
+    assert.deepEqual([r.statusCode, r.json()], [404, { erro: 'nao_encontrado' }], `${method} ${url}`);
+  }
+  assert.deepEqual([s.vivos().length, s.painel.pagina.noAr().versao], [1, 0]);
 });
 
-test('sem sessão, não se lê nem se muda nada, e a página continua a mesma', async () => {
-  const { app, criar, noSite, painel } = await subir();
+test('na porta do dono, entra quem é desta máquina ou do Tailscale, por um nome que é de casa', () => {
+  const chega = (ip, host = 'localhost:3001', headers = {}, opcoes) => criarPorteiro(opcoes)({ socket: { remoteAddress: ip }, headers: { host, ...headers } });
+  for (const ip of ['127.0.0.1', '127.9.9.9', '::1', '::ffff:127.0.0.1', '100.64.0.1', '100.127.255.254', '::ffff:100.100.1.1', 'fd7a:115c:a1e0::1']) assert.equal(chega(ip), null, ip);
+  for (const ip of ['203.0.113.1', '192.168.0.9', '172.18.0.1', '100.63.255.255', '100.128.0.1', '::ffff:203.0.113.1', '2001:db8::1', 'fd00::1', 'fd7a:115c:a1e1::1', '', undefined]) assert.match(chega(ip), /PAINEL_REDES/, String(ip));
+  for (const host of ['localhost', 'LOCALHOST:3001', 'painel.localhost', '127.0.0.1:3001', '[::1]:3001', '100.100.1.1:3001', 'servidor:3001', 'servidor.rede-minha.ts.net', 'servidor.rede-minha.ts.net.']) assert.equal(chega('127.0.0.1', host), null, host);
+  for (const host of ['exemplo.com', 'exemplo.com:3001', '127.0.0.1.exemplo.com', 'ts.net.exemplo.com', 'fakets.net', 'x@localhost', 'exemplo.com/localhost', '', undefined]) assert.match(criarPorteiro()({ socket: { remoteAddress: '127.0.0.1' }, headers: { host } }), /PAINEL_NOMES/, String(host));
+  assert.match(chega('127.0.0.1', 'servidor.rede-minha.ts.net', { 'tailscale-funnel-request': '?1' }), /Funnel/, 'aberto à internet');
+
+  const mais = { redes: ['172.18.0.0/16', '2001:db8::1'], nomes: ['painel.exemplo.com'] };
+  for (const ip of ['172.18.0.1', '2001:db8::1', '127.0.0.1']) assert.equal(chega(ip, 'painel.exemplo.com', {}, mais), null, ip);
+  assert.ok(chega('172.19.0.1', 'localhost', {}, mais)); assert.ok(chega('2001:db8::2', 'localhost', {}, mais)); assert.ok(chega('127.0.0.1', 'outro.exemplo.com', {}, mais));
+});
+
+test('quem não pode chegar não lê nem muda nada, e o cabeçalho de um proxy não engana', async () => {
+  const { app, criar, noSite, painel } = await subir({ env: { CONFIAR_PROXY: 'loopback' } });
   await criar('manga');
-  for (const cookie of ['', 'sp_painel=', `sp_painel=${'A'.repeat(43)}`, 'outro=1']) {
+  for (const jeito of [{ remoteAddress: '203.0.113.1' }, { remoteAddress: '203.0.113.1', headers: { 'x-forwarded-for': '127.0.0.1' } }, { headers: { host: 'exemplo.com', 'x-forwarded-host': 'localhost' } }, { headers: { 'tailscale-funnel-request': '?1' } }]) {
     for (const [method, url, payload] of ROTAS) {
-      const r = await app.inject({ method, url: `/api/admin${url}`, payload, headers: { cookie } });
-      assert.deepEqual([r.statusCode, r.json()], [401, { erro: 'sem_sessao' }], `${method} ${url}`);
+      const r = await app.inject({ method, url: `/api/admin${url}`, payload, ...jeito });
+      assert.deepEqual([r.statusCode, r.headers['content-type']], [403, 'text/plain; charset=utf-8'], `${method} ${url} ${JSON.stringify(jeito)}`);
     }
+    assert.equal((await app.inject({ url: '/', ...jeito })).statusCode, 403, 'nem o site, que ali traz a prévia');
   }
   assert.deepEqual([noSite(), painel.pagina.noAr().versao], [['manga'], 0]);
 });
 
-test('a sessão vale 30 dias, e sair fecha só a deste navegador', async () => {
-  const { app, painel, relogio } = await subir();
-  const senha = painel.acesso.trocarSenha(), aqui = painel.acesso.entrar(senha), outro = painel.acesso.entrar(senha);
-  const sair = await app.inject({ method: 'DELETE', url: '/api/admin/sessao', headers: { cookie: `sp_painel=${aqui}` } });
-  assert.match(sair.headers['set-cookie'], /^sp_painel=; .*Max-Age=0/);
-  assert.deepEqual([painel.acesso.vale(aqui), painel.acesso.vale(outro)], [false, true]);
-  relogio.t += 30 * DIA - 1; assert.ok(painel.acesso.vale(outro));
-  relogio.t += 1; assert.ok(!painel.acesso.vale(outro));
-});
-
-test('o cookie não chega a scripts nem a outros sites, e por HTTPS só volta por HTTPS', async () => {
-  const { pedir, painel } = await subir({ env: { CONFIAR_PROXY: 'loopback' } });
-  const senha = painel.acesso.trocarSenha();
-  const [, , http] = await pedir('POST', '/sessao', { senha }), [, , https] = await pedir('POST', '/sessao', { senha }, { 'x-forwarded-proto': 'https', 'x-forwarded-for': '203.0.113.1' });
-  assert.match(http.headers['set-cookie'], /^sp_painel=[\w-]{43}; Path=\/api\/admin; Max-Age=2592000; HttpOnly; SameSite=Strict$/);
-  assert.match(https.headers['set-cookie'], /; SameSite=Strict; Secure$/);
+test('por padrão o painel só escuta nesta máquina, e um engano na configuração aparece ao subir', () => {
+  const ler = (env) => lerConfig({ PROVEDOR: 'simulado', ...env }).painel;
+  assert.deepEqual(ler(), { porta: 3001, endereco: '127.0.0.1', redes: [], nomes: [] });
+  assert.deepEqual(ler({ PAINEL_PORTA: '4000', PAINEL_ENDERECO: '100.100.1.1', PAINEL_REDES: '10.0.0.0/8, 192.168.0.9', PAINEL_NOMES: ' Painel.Exemplo.com ,' }), { porta: 4000, endereco: '100.100.1.1', redes: ['10.0.0.0/8', '192.168.0.9'], nomes: ['painel.exemplo.com'] });
+  for (const [env, diz] of [[{ PAINEL_PORTA: '3000' }, /já é a porta do site/], [{ PORTA: '3001' }, /já é a porta do site/], [{ PAINEL_PORTA: '0' }, /inválido/], ...['casa', '10.0.0.0/33', '0.0.0.0/0', '10.0.0.0/8/8', '10.0.0.0/'].map((r) => [{ PAINEL_REDES: r }, /PAINEL_REDES/])]) {
+    assert.throws(() => ler(env), (e) => e instanceof ErroDeConfig && diz.test(e.message), JSON.stringify(env));
+  }
 });
 
 test('outro site aberto no mesmo navegador não muda nada em nome do dono', async () => {
-  const { pedir, criar, noSite } = await subir();
+  const { pedir, criar, noSite } = await subir({ env: { PAINEL_NOMES: 'portal.exemplo' } });
   await criar('manga');
   const tentar = async (headers) => (await pedir('POST', '/orbitas/manga/tirar', undefined, { host: 'portal.exemplo', ...headers }))[0];
   for (const h of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { origin: 'https://outro.exemplo' }, { origin: 'null' }]) assert.equal(await tentar(h), 403, JSON.stringify(h));

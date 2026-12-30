@@ -7,7 +7,7 @@ export const mudancasNoTexto = (n) => (n === 1 ? '1 mudança' : `${n} mudanças`
 const ponto = () => el('span', { class: 'alv-ponto', text: '.' });
 /** O alto de cada tela: o comando que a abriria num terminal, e o título. */
 export const cabecalho = (comando, titulo) => el('header', { class: 'cabecalho' },
-  el('div', { class: 'alv-prompt' }, el('span', { class: 'alv-prompt__usuario', text: 'jp@painel' }), ' :~$ ', el('span', { class: 'alv-prompt__comando', text: comando })),
+  el('div', { class: 'alv-prompt' }, el('span', { class: 'alv-prompt__usuario', text: 'dono@painel' }), ' :~$ ', el('span', { class: 'alv-prompt__comando', text: comando })),
   el('h1', { class: 'alv-display-l', tabindex: '-1' }, titulo, ponto()));
 export const subtitulo = (texto, attrs) => el('h2', { class: 'alv-heading', tabindex: '-1', ...attrs }, texto, ponto());
 

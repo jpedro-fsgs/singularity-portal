@@ -2,6 +2,7 @@
 
 import { jeitoInicial } from './llm/protocolos.js';
 import { precoDe, SERVICOS } from './llm/servicos.js';
+import { criarPorteiro } from './painel/porteiro.js';
 
 export class ErroDeConfig extends Error {}
 
@@ -22,6 +23,20 @@ function proxy(valor = '') {
   // "true" ou um número de saltos deixariam qualquer um forjar o próprio IP e furar o limite de criações
   if (v === 'true' || /^\d+$/.test(v)) throw new ErroDeConfig(`CONFIAR_PROXY=${v} não é aceito: informe a rede do proxy (ex.: loopback,uniquelocal).`);
   return v;
+}
+
+const separar = (valor = '') => valor.split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
+/** Onde o painel atende. Ele não tem senha, então fica numa porta só dele, que por padrão só esta máquina alcança (ver server/painel/porteiro.js). */
+function lerPainel(env, portaDoSite) {
+  const painel = {
+    porta: numero(env, 'PAINEL_PORTA', 3001, { min: 1, max: 65535, inteiro: true }),
+    endereco: env.PAINEL_ENDERECO?.trim() || '127.0.0.1',
+    redes: separar(env.PAINEL_REDES),
+    nomes: separar(env.PAINEL_NOMES),
+  };
+  if (painel.porta === portaDoSite) throw new ErroDeConfig(`PAINEL_PORTA=${painel.porta} já é a porta do site: o painel precisa de outra, que não fique pública.`);
+  try { criarPorteiro(painel); } catch (e) { throw new ErroDeConfig(`PAINEL_REDES: ${e.message}`); }
+  return painel;
 }
 
 /** O LLM do .env, na forma que server/llm/provedores.js entende. O do painel, quando há, vale mais (ver server/llm/atual.js). */
@@ -58,18 +73,20 @@ export function lerConfig(env = process.env) {
   }
   let aviso = null;
   if (provedor !== 'simulado' && !chave && !SERVICOS[provedor].local) { // o dono ainda pode escolher um LLM no painel
-    aviso = producao ? 'sem LLM_API_KEY: se não houver um LLM configurado no painel (/admin), ninguém cria nada' : `sem LLM_API_KEY: usando o provedor simulado no lugar de "${provedor}"`;
+    aviso = producao ? 'sem LLM_API_KEY: se não houver um LLM configurado no painel, ninguém cria nada' : `sem LLM_API_KEY: usando o provedor simulado no lugar de "${provedor}"`;
     provedor = producao ? 'nenhum' : 'simulado';
   }
   const llm = provedor === 'simulado' || provedor === 'nenhum' ? null : lerLlm(env, provedor, chave);
+  const porta = numero(env, 'PORTA', numero(env, 'PORT', 3000, { max: 65535, inteiro: true }), { max: 65535, inteiro: true });
 
   return {
     producao,
     aviso,
     provedor,
     llm,
-    porta: numero(env, 'PORTA', numero(env, 'PORT', 3000, { max: 65535, inteiro: true }), { max: 65535, inteiro: true }),
+    porta,
     endereco: env.ENDERECO?.trim() || '0.0.0.0',
+    painel: lerPainel(env, porta),
     // geometrias simuladas não podem virar cache de produção: banco separado
     banco: env.BANCO?.trim() || (provedor === 'simulado' ? 'dados/simulado.db' : 'dados/portal.db'),
     confiarProxy: proxy(env.CONFIAR_PROXY),

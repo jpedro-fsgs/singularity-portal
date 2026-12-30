@@ -14,7 +14,7 @@ let noAr = mudancasNoAr();
 if (import.meta.env.DEV) noAr = await fetch('/api/mudancas').then((r) => r.json()).catch(() => ({})); // o Vite não põe no HTML
 const mudancas = previa ? { ...noAr, ...mudancasDoRascunho() } : noAr;
 const conteudo = { ...montarConteudo(mudancas, idioma), idioma };
-export const { t } = conteudo;
+export const { t, identidade } = conteudo;
 
 if (previa || !dataset.idioma) { // a prévia do dono e o Vite do npm run dev: os textos entram agora
   const pegar = (chave) => chave.split('.').reduce((o, k) => o?.[k], t), { titulo, descricao } = CABECAS[dataset.pagina](conteudo);
