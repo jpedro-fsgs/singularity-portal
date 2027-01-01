@@ -176,6 +176,15 @@ test.describe('alto contraste', () => {
   });
 });
 
+test.describe('alto contraste claro, sem escolher o tema', () => {
+  test.skip(({ browserName }) => browserName === 'webkit', 'o Safari não tem esse modo');
+  test.use({ forcedColors: 'active', colorScheme: 'light', tema: null, reducedMotion: 'reduce' });
+  test('o padrão escuro não apaga as bordas', async ({ page }) => {
+    await chegar(page);
+    await comBorda(page, 'main .alv-borda', 7); // campo, criar, 4 cartões e contato
+  });
+});
+
 // ── contraste sobre a cena: o axe não enxerga o que está atrás do texto ──
 const universoCheio = async (serie) => {
   const llm = criarSimulado(), nomes = ['watermelon', 'car', 'house', 'tree', 'rocket', 'cup', 'chair', 'light', 'guitar', 'book', 'star', 'planet', 'heart', 'relogio', 'dragao', 'saudade'];
