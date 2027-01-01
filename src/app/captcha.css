@@ -38,6 +38,7 @@
 .captcha__pensando { display: none; width: 16px; height: 16px; flex: none; border: 1px solid var(--acento); border-top-color: var(--sinal); animation: pensar 1s linear infinite; }
 .captcha__opcao--pensando .captcha__pensando { display: block; }
 .captcha__opcao--pensando .captcha__radio { position: absolute; opacity: 0; }
+.captcha__opcao--pensando:has(:focus-visible) .captcha__pensando { box-shadow: var(--foco); } /* a caixa some por um instante, e o foco continua nela */
 @keyframes pensar { to { transform: rotate(1turn); } }
 .captcha__itens { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-2); }
 .captcha__item { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border: 0; font: inherit; text-align: left; color: var(--texto); background-color: var(--superficie-baixa); cursor: pointer; }
@@ -67,5 +68,6 @@
   .captcha__svg :is(.tr-acento, .tr-sinal, .tr-grade) { stroke: CanvasText; }
   .captcha__svg :is(.pt-acento, .pt-sinal) { fill: CanvasText; }
   .captcha__letra { fill: CanvasText; }
+  .captcha__opcao--pensando:has(:focus-visible) .captcha__pensando { outline: 3px solid Highlight; outline-offset: 1px; }
 }
 @media (max-width: 640px) { .captcha__corpo { padding: var(--space-4); } }

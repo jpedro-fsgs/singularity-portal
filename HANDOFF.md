@@ -303,6 +303,7 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **O provedor simulado usa outro banco** (`dados/simulado.db`), para receita de mentira não virar cache de produção.
 - **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
 - **A medição de lentidão conta todo quadro, por mais demorado que seja.** Ignorar os longos deixava sem ajuda justamente os aparelhos mais lentos. A aba escondida não engana a conta, porque ali a cena para.
+- **O `glob` é trocado pela versão 15** (`overrides`, no `package.json`). O `@fastify/static` 11.0.0 pede a 14, que tem falha conhecida e sem correção. Quando ele passar a pedir a 15, tire a troca.
 - **Three.js fixo na 0.160.0**, a versão com que a cena foi ajustada.
 - **Confira a cena em densidade 2** (`deviceScaleFactor: 2`). O three.js já multiplica o tamanho dos pontos pela densidade da tela; multiplicar de novo transformava os objetos em borrões nos celulares, e em densidade 1 nada aparecia.
 - **Texto novo no site entra também no painel** (`src/app/catalogo.js`). Se faltar, `npm test` reprova.
