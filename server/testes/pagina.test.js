@@ -98,9 +98,9 @@ test('projetos: cada erro diz onde está, e ao menos um fica à mostra', () => {
 
 test('cada idioma mostra só as mudanças dele, e os textos do código não mudam', () => {
   const lista = projetos((l) => { l.reverse(); l[0].visivel = false; l[1].titulo.en = 'New'; });
-  const mudancas = { 'tagline.en': 'New tagline', 'nav.0.en': 'home', 'captcha.2.opcoes.1.en': 'Maybe', 'propaganda.meta.en': 'Ask me', 'stack.en': ['Rust'], 'contato.email': 'a@b.co', 'tagline.pt': null, 'sumiu.en': 'x', 'nav.99.en': 'x', projetos: lista };
+  const mudancas = { 'tagline.en': 'New tagline', 'nav.0.en': 'home', 'captcha.sonho.opcoes.1.en': 'Maybe', 'propaganda.meta.en': 'Ask me', 'stack.en': ['Rust'], 'contato.email': 'a@b.co', 'tagline.pt': null, 'sumiu.en': 'x', 'nav.99.en': 'x', projetos: lista };
   const en = montarConteudo(mudancas, 'en'), pt = montarConteudo(mudancas, 'pt');
-  assert.deepEqual([en.t.tagline, en.t.nav[0], en.t.captcha[2].opcoes[1], en.t.propaganda.meta, en.t.stack], ['New tagline', 'home', 'Maybe', 'Ask me', ['Rust']]);
+  assert.deepEqual([en.t.tagline, en.t.nav[0], en.t.captcha.sonho.opcoes[1], en.t.propaganda.meta, en.t.stack], ['New tagline', 'home', 'Maybe', 'Ask me', ['Rust']]);
   assert.deepEqual([en.t.nav.length, 'sumiu' in en.t], [5, false]);
   assert.deepEqual(en.projetos.map((p) => p.titulo), ['New', textos('en').projetos[1].titulo, textos('en').projetos[0].titulo]);
   assert.equal(en.contato.email, 'a@b.co');
@@ -200,7 +200,7 @@ test('um erro só, e nada vai ao ar', async () => {
 test('a página inteira no limite, e em chinês, cabe num envio só', async () => {
   const { publicar } = await subir(), emTodos = (v) => Object.fromEntries(IDIOMAS.map((idioma) => [idioma, v]));
   const linha = ({ max, marcas = [] }, i) => `${marcas.join('')}${i}`.padEnd(max, '好'), cheio = (campo) => (campo.itens ? Array.from({ length: campo.itens }, (_, i) => linha(campo, i)) : linha(campo, ''));
-  const doze = (chave) => Array.from({ length: 12 }, (_, i) => ({ slug: `novo${i}`, visivel: true, link: '', ...Object.fromEntries(LISTAS[chave].escritos.map((campo) => [campo.nome, emTodos(cheio(campo))])) }));
+  const doze = (chave) => Array.from({ length: 12 }, (_, i) => ({ slug: `novo${i}`, visivel: true, link: '', gesto: 'grade', ...Object.fromEntries(LISTAS[chave].escritos.map((campo) => [campo.nome, emTodos(cheio(campo))])) }));
   const escritos = [...CHAVES].filter(([, { campo }]) => !['email', 'link'].includes(campo.tipo));
   const [status, { erro, erros }] = await publicar(Object.fromEntries(escritos.map(([chave, { campo }]) => [chave, chave in LISTAS ? doze(chave) : cheio(campo)])));
   assert.deepEqual([status, erro, erros], [200, undefined, undefined]);

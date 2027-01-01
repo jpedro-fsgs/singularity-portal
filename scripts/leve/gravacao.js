@@ -32,7 +32,7 @@ export async function montar({ tema, largura, altura, centro: [cx, cy], texto = 
   const emOrbita = (raio, inclinacao, sentido, fase, linhas, vertices, papel, px) => {
     for (let i = 0; i < COPIAS; i++) {
       const partes = [new THREE.LineSegments(linhas, palco.linhaMat('acento')), new THREE.Points(vertices, palco.verticeMat(papel, px))];
-      corpos.push({ ...palco.orbitar(raio, inclinacao, ...partes), partes, sentido, fase, i });
+      corpos.push({ ...palco.orbitar(raio, inclinacao, ...partes), partes, sentido, fase, i, raio, tilt: inclinacao });
     }
   };
   SOLIDOS.forEach((s, i) => { const g = s.geo(); emOrbita(s.raio, s.inclinacao, i % 2 ? -1 : 1, i * 1.7, new THREE.EdgesGeometry(g), g, i === 1 ? 'sinal' : 'acento', 3); });
@@ -41,6 +41,7 @@ export async function montar({ tema, largura, altura, centro: [cx, cy], texto = 
     const linhas = montarLinhas(THREE, geometriaDoLlm((await simulado.gerar(conceito)).json), 0.4);
     emOrbita(raio, inclinacao, k % 2 ? 1 : -1, 0.9 + k * 2.1, linhas, verticesUnicos(THREE, linhas), 'acento', 2.5);
   }
+  palco.tracarCaminhos(corpos.slice(SOLIDOS.length)); // os sólidos de sempre já têm anel
   cena = { renderer, palco, camera, corpos, texto };
 }
 

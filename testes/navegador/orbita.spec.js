@@ -1,6 +1,6 @@
 // O que está em órbita: o nome ao apontar, e a câmera que acompanha quem a pessoa escolher, com mouse, dedo ou teclado.
 import { textos } from '../../src/app/i18n.js';
-import { abrir, acomodar, apontarPara, chegar, comVizinhos, demorado, desejar, esperarCriado, expect, guardarDesenho, procurar, pt, responder, test, VIZINHOS } from './apoio.js';
+import { abrir, acomodar, apontarPara, chegar, comVizinhos, demorado, desejar, esperarCriado, expect, guardarDesenho, procurar, pt, responder, test, universoCom, VIZINHOS } from './apoio.js';
 
 const nome = (page) => page.locator('#mira-nome');
 const dica = (page) => page.locator('#mira-dica');
@@ -70,7 +70,7 @@ test('dá para seguir de um objeto a outro', async ({ page }) => {
 });
 
 test('o objeto que passa atrás do texto não atende ao mouse', async ({ page }) => {
-  await comVizinhos(page, [{ ...VIZINHOS[0], id: 'corpo469' }]); // o id decide a órbita: esta passa bem atrás de "João Pedro"
+  await comVizinhos(page, [{ ...VIZINHOS[0], id: 'corpo82' }]); // o id decide a órbita: esta passa bem atrás de "João Pedro"
   await chegar(page);
   expect(await procurar(page, 'farol')).toBeNull();
   await page.locator('.sistema__texto').evaluate((e) => { e.style.display = 'none'; });
@@ -113,7 +113,7 @@ test('o nome acompanha o objeto que anda, e some quando ele se afasta do mouse p
   expect(await deixarFugir(page, { x, y }, Infinity)).toBe(false);
   const agora = await procurar(page, 'melancia');
   expect(agora, 'só o nome some: ela continua à vista').not.toBeNull();
-  expect(Math.hypot(agora.x - x, agora.y - y) - lado / 2, 'e não foi longe').toBeLessThan(100);
+  expect(Math.hypot(agora.x - x, agora.y - y) - lado / 2, 'e não foi longe').toBeLessThan(250);
 });
 
 test('o objeto anda e a mão treme: quem leu o nome e clica vai até ele', async ({ page }) => {
@@ -172,7 +172,7 @@ test('o vizinho que passa debaixo do mouse não rouba o clique', async ({ page }
 });
 
 test('se o nome cobre um link, ele sai da frente quando o mouse chega lá', async ({ page }) => {
-  await comVizinhos(page, [{ ...VIZINHOS[0], id: 'corpo202' }]); // logo acima do "role para criar"
+  await comVizinhos(page, [{ ...VIZINHOS[0], id: 'corpo515' }]); // logo acima do "role para criar"
   await chegar(page);
   await apontarPara(page, 'farol');
   const link = await page.locator('.sistema__rolar').boundingBox(), etiqueta = await mira(page).boundingBox(), x = link.x + link.width / 2, y = link.y + link.height / 2;
@@ -372,6 +372,93 @@ test.describe('com a cena andando', () => {
   });
 });
 
+// ── o ritual de quem nasce ───────────────────────────────────────────────
+test.describe('o ritual', () => {
+  const ritual = (page) => page.locator('#ritual'), fase = (page) => page.locator('#ritual-fase'), seguir = (page) => page.locator('#ritual-seguir');
+  test.describe('com a cena andando', () => {
+    test.use({ movimento: 'ligado' });
+    test('o objeto surge, se apresenta, vai até a órbita e a página volta sozinha', async ({ page }) => {
+      await chegar(page);
+      await desejar(page, 'uma melancia');
+      await responder(page);
+      await expect(ritual(page)).toBeVisible();
+      await expect(fase(page)).toHaveText(pt.ritual.surgindo);
+      await expect(seguir(page)).toBeFocused();
+      await expect(page.locator('#ritual-nome')).toHaveText(`melancia${pt.ponto}`);
+      await expect(page.locator('#ritual-orbita')).toHaveText(/\d/);
+      await expect(fase(page)).toHaveText(pt.ritual.existe, { timeout: 30_000 });
+      await expect(fase(page)).toHaveText(pt.ritual.caminho, { timeout: 30_000 });
+      await expect(seguir(page)).toHaveText(pt.ritual.voltar);
+      await expect(ritual(page)).toBeHidden({ timeout: 30_000 });
+      await esperarCriado(page, { ritual: false });
+      await expect(acompanhado(page)).toHaveText(chamado(`melancia · ${pt.seuObjeto}`));
+    });
+
+    test('Escape adianta: primeiro para a órbita, depois para a página', async ({ page }) => {
+      await chegar(page);
+      await desejar(page, 'uma melancia');
+      await responder(page);
+      await expect(ritual(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(fase(page)).toHaveText(pt.ritual.caminho);
+      await expect(ritual(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(ritual(page)).toBeHidden();
+      await esperarCriado(page, { ritual: false });
+    });
+  });
+
+  test('com a cena parada, o objeto já aparece pronto e espera o clique', async ({ page }) => {
+    await chegar(page);
+    await desejar(page, 'uma melancia');
+    await responder(page);
+    await expect(fase(page)).toHaveText(pt.ritual.existe);
+    await seguir(page).click();
+    await expect(ritual(page)).toBeHidden();
+    await esperarCriado(page, { ritual: false });
+  });
+
+  for (const [width, height] of [[1280, 720], [390, 844], [844, 390], [320, 568]]) {
+    test(`em ${width}×${height}, o nome e o botão cabem na tela`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await chegar(page);
+      await desejar(page, 'uma melancia');
+      await responder(page);
+      await expect(ritual(page)).toBeVisible();
+      for (const s of ['#ritual-nome', '#ritual-orbita', '#ritual-seguir']) await expect(page.locator(s)).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+// ── o mesmo sistema para todos ───────────────────────────────────────────
+test.describe('cada um olha de um lugar', () => {
+  test.use({ pontoFixo: false });
+  test('dois visitantes veem o mesmo sistema de lados diferentes', async ({ visitante }) => {
+    const lugares = [];
+    for (let i = 0; i < 2; i++) {
+      const page = await visitante({ viewport: { width: 1280, height: 720 } });
+      await comVizinhos(page);
+      await chegar(page);
+      await acomodar(page);
+      await page.locator('.sistema__texto').evaluate((e) => { e.style.display = 'none'; });
+      lugares.push(JSON.stringify([await procurar(page, 'melancia'), await procurar(page, 'farol'), await procurar(page, 'relógio')]));
+    }
+    expect(lugares[0]).not.toBe(lugares[1]);
+  });
+});
+
+test('do mesmo lugar e na mesma hora, todos veem cada objeto no mesmo ponto', async ({ visitante }) => {
+  const lugares = [];
+  for (let i = 0; i < 2; i++) {
+    const page = await visitante({ viewport: { width: 1280, height: 720 } });
+    await comVizinhos(page);
+    await chegar(page);
+    lugares.push(await procurar(page, 'melancia'));
+  }
+  expect(Math.hypot(lugares[0].x - lugares[1].x, lugares[0].y - lugares[1].y)).toBeLessThan(6);
+});
+
 // ── o objeto de quem olha ────────────────────────────────────────────────
 test('quem cria já acompanha o que criou, e volta a ele quando quiser', async ({ page, servidor }) => {
   await servidor.criar('um foguete');
@@ -394,7 +481,7 @@ test('quem cria já acompanha o que criou, e volta a ele quando quiser', async (
 test('se o objeto acompanhado sai de órbita, a câmera solta e o foco não se perde', async ({ page }) => {
   await page.addInitScript(() => { const original = setInterval; window.setInterval = (f, ms, ...a) => original(f, ms === 60_000 ? 500 : ms, ...a); }); // o site confere as órbitas a cada minuto
   let vivos = VIZINHOS;
-  await page.route('**/api/universo', (r) => r.fulfill({ json: vivos }));
+  await page.route('**/api/universo', (r) => r.fulfill(universoCom(vivos)));
   await chegar(page);
   await botao(page, 'ver').click();
   await expect(acompanhado(page)).toHaveText(chamado('relógio'));
@@ -408,7 +495,7 @@ test('se o objeto acompanhado sai de órbita, a câmera solta e o foco não se p
 test('acompanhar o objeto de outra pessoa não é interrompido quando o meu some', async ({ page, servidor }) => {
   await page.addInitScript(() => { const original = setInterval; window.setInterval = (f, ms, ...a) => original(f, ms === 60_000 ? 500 : ms, ...a); });
   let vivos = VIZINHOS;
-  await page.route('**/api/universo', (r) => r.fulfill({ json: vivos }));
+  await page.route('**/api/universo', (r) => r.fulfill(universoCom(vivos)));
   await page.context().addCookies([{ name: 'sp_objeto', value: 'corpo3', url: servidor.url }]);
   await chegar(page);
   await expect(acompanhado(page)).toHaveText(chamado(`relógio · ${pt.seuObjeto}`));

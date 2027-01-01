@@ -119,11 +119,12 @@ ssh -N -L 3001:127.0.0.1:3001 servidor
 O que há nele:
 
 - **Órbitas:** criar, fixar (o objeto fica sem prazo; cabe até metade da órbita), tirar, bloquear, trocar os nomes e apagar. Vale na hora, e um clique desfaz a última mudança de cada objeto.
-- **LLM:** o serviço, a chave e o modelo que desenham os objetos. Ver "Escolher o LLM", logo abaixo.
+- **LLM:** o serviço, a chave e o modelo que desenham os objetos dos visitantes. Ver "Escolher o LLM", logo abaixo. Embaixo fica a **IA do painel**, com a chave dela. Ver "A IA do painel".
 - **Página:** o que você escreve é rascunho, guardado no seu navegador, até clicar em "Publicar". "Ver prévia" abre o site com o rascunho, que só você vê. O histórico guarda as 50 últimas versões, e qualquer uma volta para o rascunho.
 - **Nome** (em Página): o da saudação, o completo e a forma curta. O completo vira a assinatura e entra nos textos que têm `{nome}` ou `{assinatura}`. A imagem da prévia de link tem a assinatura original desenhada: se trocar o nome, ponha o endereço de outra em "Busca e prévia".
 - **Traduzir:** mudou o português? Um clique traduz para os outros três idiomas o que ficou para trás. O que você escreveu à mão não é tocado, e o que veio da IA fica marcado até alguém mexer.
 - **Sugerir:** ao lado de cada texto, a IA propõe três jeitos de dizer, a partir do que você pedir. O escolhido entra no rascunho já traduzido.
+- **CAPTCHA** (em Página): marque os que entram no sorteio. Cinco dos 17 começam desligados. Descreva um novo, e a IA o cria nos 4 idiomas; "Experimentar" mostra como fica, e ele só vai ao ar quando você publicar.
 - **Recepção** (em Página): as frases que recebem quem chega, uma lista para cada caso. `{n}` vira o número de visitas e `{objeto}`, o nome do que a pessoa criou. A prévia mostra a frase de qualquer visita.
 - **Privacidade** (em Página): o aviso, seção por seção. Abra uma para mudar o texto, esconda a que não servir, mude a ordem e crie até 12 suas. As que vêm com o site dá para esconder, mas não remover. A data no alto do aviso muda sozinha quando você publica, e o nome do serviço de LLM acompanha o que está em uso.
 - **O banco guarda só o que você mudou.** Os originais continuam no código, e um texto em que ninguém mexeu acompanha as versões novas dele.
@@ -149,6 +150,16 @@ No `.env`, o serviço vai em `PROVEDOR`. O padrão é `openai`, com o `gpt-6-lun
 - **`opencode-go`** serve para desenvolver. Os [termos do OpenCode](https://opencode.ai/legal/terms-of-service) limitam o serviço ao uso interno, então ele não deve atender um site público.
 
 Todas as variáveis estão explicadas em `.env.example`.
+
+### A IA do painel
+
+Traduzir, sugerir textos, criar CAPTCHAs e pedir objetos em "Órbitas" usam o **OpenCode Go**, com uma chave só do painel. Os visitantes continuam com o LLM escolhido acima.
+
+1. Crie uma chave no site do OpenCode.
+2. No painel, em "llm" → "IA do painel", cole a chave e clique em "Testar e guardar". Ou ponha `PAINEL_LLM_API_KEY` no `.env`.
+
+- **Sem essa chave, o painel não usa a do site:** ele diz o que falta. No modo simulado, as respostas são inventadas e de graça.
+- O gasto conta no mesmo teto do dia.
 
 ### Receber avisos
 
@@ -230,13 +241,16 @@ src/app/
   blocos.js             os pedaços feitos do conteúdo (cartões, seções do aviso), para o servidor e o navegador
   palco.js              o visual da cena: singularidade, anéis, poeira, cores do tema
   cena.js               a cena do site: objetos dos visitantes, câmera, enquadramento, medição e degraus
+  ponto.js              de onde cada pessoa vê o sistema, por sorteio
+  nascimento.js · ritual.js   o objeto novo surge, se apresenta e vai até a órbita · a tela com o nome dele
   acompanhar.js         o nome do objeto apontado, e os botões que levam a câmera de um a outro
   recepcao.js           a frase para quem chega, conforme as visitas, e o aviso no rodapé
   leve.js               versão leve: o vídeo em loop, que se afasta do texto
   geometria.js          valida o JSON declarativo (no servidor e no navegador) e monta as linhas
-  captcha.js            as 10 perguntas do CAPTCHA e a animação de espera
+  captchas.js           os CAPTCHAs, só em dados: o gesto de cada um e quais começam ligados
+  captcha.js · captcha.css   os gestos na tela e a animação de espera
   capacidade.js         teste de capacidade em 3 camadas e limiares
-  api.js · sessao.js    cliente da API · cookie do objeto da sessão (7 dias)
+  api.js · sessao.js    cliente da API · cookie com os objetos da sessão (7 dias)
   guardados.js          tudo o que o site guarda no navegador de quem visita, e por quanto tempo
   config.js             contatos, links dos projetos, título da página e data do aviso: os originais
   conteudo.js           junta os originais com o que o dono publicou pelo painel
@@ -248,7 +262,8 @@ src/admin/              o painel (só em português), que o site não carrega
   main.js · api.js      telas por endereço · cliente de /api/admin
   geral.js · orbitas.js · llm.js · pagina.js   as telas
   fichas.js             uma lista de fichas que abrem e fecham: criar, esconder, remover, mudar a ordem
-  projetos.js · partes.js   as duas que existem: os cartões de projeto e as seções do aviso
+  projetos.js · partes.js · captchas.js   as três que existem: os cartões de projeto, as seções do aviso e os CAPTCHAs
+  ia.js                 a chave e o modelo da IA do painel
   rascunho.js           as mudanças que ainda não foram publicadas, no navegador do dono
   traducao.js · assistente.js   o que falta traduzir · os botões "Traduzir" e "Sugerir"
   previa.js             a faixa no alto do site quando o dono confere o rascunho (/?previa)
@@ -284,23 +299,23 @@ public/                 tema antes da pintura, vídeos da versão leve e imagem 
 ## API
 
 ```
-GET  /api/universo                    → Objeto[]   até 100 objetos, até 7 dias (com ETag)
+GET  /api/universo                    → Objeto[]   até 100 objetos, até 7 dias (com ETag). O cabeçalho `sp-agora` traz a hora do servidor, em ms: é ela que põe todos no mesmo instante das órbitas
 POST /api/normalizar {texto, idioma}  → { status, pedido?, rotulos?, objeto? }
        ok         a geração já começou no servidor; o `pedido` serve para buscá-la
        cache      já existia, em órbita ou guardado: vem em `objeto`
-       gibberish · meta · obsceno · limite_ip · teto_diario
+       gibberish · meta · obsceno · limite_ip · limite_objetos · teto_diario
 POST /api/gerar {pedido}              → Objeto | 404 pedido_vencido (5 min)
-POST /api/visita {contar?}            → { contando, visitas, topo, objeto }   alguém abriu a página
+POST /api/visita {contar?}            → { contando, visitas, topo, objetos }   alguém abriu a página
        contar     true: quem tinha pedido para ser esquecido mudou de ideia
        topo       é uma das três pessoas que mais vieram, com 10 visitas ou mais
-       objeto     o último que ela criou: { id, rotulos }, com id null se saiu de órbita, ou null
-POST /api/visita/objeto               → { status: "cache", objeto } | { status: "limite_ip" } | 404   traz de volta o objeto dela
+       objetos    os últimos que ela criou, do mais novo ao mais antigo: { id, rotulos }, com id null se saiu de órbita
+POST /api/visita/objeto               → { status: "cache", objeto } | { status: "limite_ip" } | 404   traz de volta o último dela que saiu de órbita
 DELETE /api/visita                    → { contando: false }   esquece a pessoa
 GET  /api/privacidade                 → { llm: { onde, nome }, dias, desde, visita }   o que o aviso mostra. Perguntar não conta como visita
        onde       servico (com o nome dele) | proprio (na rede do dono) | outro (de fora, sem nome) | ninguem
        dias       quanto um objeto fica em órbita
        desde      quando um dos textos do aviso mudou por último
-       visita     o que o site lembra de quem pergunta: { contando, visitas, vistoEm, objeto }
+       visita     o que o site lembra de quem pergunta: { contando, visitas, vistoEm, objetos }
 GET  /api/saude                       → { ok: true }   o servidor está de pé
 GET  /api/avisos                      → 200 { avisos: [] } | 503 { avisos: ["llm", "teto", "copia", "erro"] }
 
@@ -341,6 +356,11 @@ POST   /llm/testar {servico, protocolo, endereco?, chave?, modelo, vetorModelo?,
 POST   /llm/desfazer {id}      → o mesmo de GET /llm | 410 tarde_demais   só a última troca
 DELETE /llm                    → o mesmo de GET /llm   volta ao .env e apaga a chave
 
+GET    /ia                     → { origem, modelo, fim, padrao }   a IA do painel. origem: painel | env | site | simulado | nenhuma
+PUT    /ia {chave, modelo}     → o mesmo, com { custo }   testa antes de guardar. Chave vazia: a que já vale
+DELETE /ia                     → o mesmo de GET /ia   apaga a chave do banco
+POST   /captcha/criar {descricao}   → { captcha: { gesto, titulo, pergunta, opcoes, comentario, desenho? }, custo }   não publica nada
+
 POST   /textos/traduzir {textos: [{ campo, item?, linhas, vizinhos?, para }]}
                                → { textos: [{ n, idioma, linhas }], custo, falha }   n: o lugar no pedido
        item           o slug do projeto ou da seção do aviso, se o texto for de um deles
@@ -350,11 +370,11 @@ GET    /pagina                 → { versao, mudancas, criadaEm, versoes }   ver
 PUT    /pagina {base, mudancas}   → o mesmo | 409 conflito, com o mesmo | 422 nao_confere { erros }
        base           a versão que a pessoa estava vendo
        mudancas       { "tagline.pt": "…", "contato.email": null }   null volta ao original
-                      as listas, "projetos" e "privacidade.partes", vão inteiras, na ordem em que aparecem
+                      as listas, "projetos", "privacidade.partes" e "captchas", vão inteiras, na ordem em que aparecem
 
 Item  = { conceito, rotulos, geometria, situacao, fixado, criadoEm, entrouEm, saiEm }
 Erros = 403 outro_site
-        502 { erro: "llm", porque, dito }   o LLM falhou: o motivo, e o que o serviço disse · 409 teto, sem_llm
+        502 { erro: "llm", porque, dito }   o LLM falhou: o motivo, e o que o serviço disse · 409 teto, sem_llm, sem_ia (falta a chave da IA do painel)
 ```
 
 Os campos de `mudancas`, e o `campo` de cada texto, estão em `src/app/catalogo.js`.
@@ -364,12 +384,14 @@ Os campos de `mudancas`, e o `campo` de cada texto, estão em `src/app/catalogo.
 - **Três telas** num scroll só. A cena fica fixa atrás; a 2ª tela aproxima a câmera; na 3ª, um vidro fosco entra conforme o scroll. O centro da cena vai para a maior área livre da tela, e o que passa atrás do texto esmaece.
 - **Geração:** o JSON só tem números e nomes de primitivas (`caixa`, `esfera`, `cilindro`, `cone`, `toro`, `lathe`, `extrusao`), até 30 partes. É validado no servidor antes de ir para o banco e de novo no navegador. **Nada vindo do LLM é executado.**
 - **Sinônimos:** o conceito é comparado por nome e depois por embedding dos rótulos nos quatro idiomas. *Carro*, *automóvel* e *car* são o mesmo objeto.
-- **Render:** cada objeto vira uma geometria de linhas mesclada. **Só o objeto da sessão ganha cor de destaque** (`--sinal`, com órbita própria). O que os visitantes criam gira em pé, para dar para reconhecer.
-- **Órbitas:** passar o mouse mostra o nome do objeto, e um clique ou um toque leva a câmera até ele, que ela passa a acompanhar. Os botões do alto da tela fazem o mesmo pelo teclado e com leitor de tela, do objeto mais novo ao mais antigo, e depois os cinco sólidos de sempre. "Soltar" ou Escape volta à visão aberta.
-- **CAPTCHA:** uma pergunta sorteada, nenhuma resposta errada. Se a resposta vier antes do modelo, entra "colapsando a função de onda…". Cache hit pula o CAPTCHA. Escape fecha, e o objeto aparece mesmo assim.
-- **Limites:** 3 criações por IP/hora (cache não conta, e criação que falha é devolvida) e US$ 2 por dia. Em IPv6 conta a rede da casa, e o bloco em volta dela vale por 8 visitantes. O teto se abre ao longo do dia: um quarto à meia-noite UTC, o resto aos poucos. Quando sobra pouco, cada visitante pode criar menos, até 1 por hora, para dar para mais gente. O pior custo de cada chamada é reservado antes de ela ser feita, então pedidos simultâneos não furam o teto.
+- **Render:** cada objeto vira uma geometria de linhas mesclada. **Só os objetos da pessoa ganham cor de destaque** (`--sinal`). O que os visitantes criam gira em pé, para dar para reconhecer.
+- **Ritual:** o objeto novo nasce de uma poeira que vira vértices e arestas, se apresenta girando devagar, com o nome e a órbita, e desce em espiral até ela. Um clique ou Escape adianta cada parte. Com a cena parada, ele já aparece pronto e espera o clique.
+- **O mesmo sistema para todos:** o id do objeto decide a órbita, e a hora do servidor, o lugar nela. Cada visita olha de um ponto sorteado em volta da singularidade.
+- **Órbitas:** toda órbita tem a sua linha, mais forte na de quem está em destaque. Passar o mouse mostra o nome do objeto, e um clique ou um toque leva a câmera até ele, que ela passa a acompanhar. Os botões do alto da tela fazem o mesmo pelo teclado e com leitor de tela, do objeto mais novo ao mais antigo, e depois os cinco sólidos de sempre. "Soltar" ou Escape volta à visão aberta.
+- **CAPTCHA:** sorteado entre os que o dono deixou ligados, e nunca o mesmo duas vezes seguidas. Cada um imita um de verdade (marcar a caixa, palavra torta, peça que desliza, girar, segurar, áudio…), e nenhuma resposta é errada. Se a resposta vier antes do modelo, entra "colapsando a função de onda…". Cache hit pula o CAPTCHA. Escape fecha, e o objeto aparece mesmo assim.
+- **Limites:** até 5 objetos de cada pessoa em órbita ao mesmo tempo (`OBJETOS_POR_PESSOA`), e 3 criações por IP/hora (cache não conta, e criação que falha é devolvida) e US$ 2 por dia. Em IPv6 conta a rede da casa, e o bloco em volta dela vale por 8 visitantes. O teto se abre ao longo do dia: um quarto à meia-noite UTC, o resto aos poucos. Quando sobra pouco, cada visitante pode criar menos, até 1 por hora, para dar para mais gente. O pior custo de cada chamada é reservado antes de ela ser feita, então pedidos simultâneos não furam o teto.
 - **Recepção:** uma frase para quem chega pela primeira vez, outras para quem volta, para quem já veio 10 vezes, para os três que mais vieram e para a 42ª visita. Recarregar a página em menos de meia hora não conta outra visita. Se o objeto da pessoa ainda está em órbita, a câmera vai até ele; se já saiu, um clique o traz de volta, sem pagar outro desenho.
-- **Sessão:** o cookie `sp_visita`, de 1 ano, tem um código sorteado, e o `sp_objeto`, de 7 dias, o id do objeto. Se o objeto sumiu com a página aberta, a câmera volta à visão aberta e o campo reaparece.
+- **Sessão:** o cookie `sp_visita`, de 1 ano, tem um código sorteado, e o `sp_objeto`, de 7 dias, os ids dos objetos dela. Se o objeto sumiu com a página aberta, a câmera volta à visão aberta e o campo reaparece.
 - **Dispositivos lentos:** porteiro (WebGL2 sem emulação) → `detect-gpu` (0–1 leve, 2 completa com ajustes, 3 completa) → medição real durante a saudação (mediana < 30 fps → leve). Depois, monitoramento: média < 45 fps em 3 janelas desce um degrau (resolução → desfoque → os 40 objetos mais novos, o da pessoa e o que ela acompanha); no último, < 24 fps → leve. O resultado fica no `localStorage`; a economia de dados vale na hora e não fica salva.
 - **Versão leve:** vídeo de 12 s em loop, gravado da própria cena, e "Que haja…" que responde só com propaganda, sem chamar a API, com um texto para cada motivo (celular, PC, sem 3D, economia de dados). O vídeo cresce o que for preciso para a singularidade não ficar atrás do texto. O botão "carregar mesmo assim" força a completa.
 - **3D que falha:** se a cena não abre, ou se o navegador toma o WebGL e não devolve em 5 s, entra a versão leve com um aviso. Nada fica salvo, então recarregar tenta de novo.
@@ -377,5 +399,5 @@ Os campos de `mudancas`, e o `campo` de cada texto, estão em `src/app/catalogo.
 - **Alto contraste do sistema:** a Borda vira uma linha simples, e o foco, um contorno na cor de destaque da pessoa.
 - **Buscadores e idiomas:** o servidor entrega cada página já escrita, e quem não roda JavaScript lê tudo. Cada idioma tem o seu endereço: `/` (português), `/en`, `/es` e `/zh`, também com `/privacidade` no fim. Na raiz, a página segue o idioma do navegador, e um robô, que não costuma dizer nenhum, lê em português. `?lang=xx` força um idioma em qualquer endereço. Cada página indica as outras versões aos buscadores (`hreflang`), e o `/sitemap.xml` lista as oito.
 - **Textos do painel:** o que o dono publica entra no HTML na hora, em todos os idiomas, e é o que os buscadores e as prévias de link leem. Projeto escondido não vai nem no código da página, e seção do aviso que o dono criou e escondeu também não.
-- **Privacidade:** o texto digitado vai para o provedor do LLM, sem IP nem cookie. O servidor guarda só o conceito resultante; do texto (por 30 dias) e do IP (por cerca de uma hora) fica apenas um HMAC, que não vai para as cópias do banco. Das visitas, ele guarda quantas foram, quando foi a última e o último objeto criado, sob o HMAC do código sorteado. Quem passa um ano sem voltar é esquecido sozinho. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
+- **Privacidade:** o texto digitado vai para o provedor do LLM, sem IP nem cookie. O servidor guarda só o conceito resultante; do texto (por 30 dias) e do IP (por cerca de uma hora) fica apenas um HMAC, que não vai para as cópias do banco. Das visitas, ele guarda quantas foram, quando foi a última e os últimos objetos criados, sob o HMAC do código sorteado. Quem passa um ano sem voltar é esquecido sozinho. A página não carrega nada de terceiros: fontes, benchmarks e vídeo saem do próprio site.
 - **Aviso de privacidade:** `/privacidade` conta tudo isso ao visitante, nos quatro idiomas, e mostra o que o site lembra dele naquele momento, com um botão que apaga na hora. O dono muda os textos e a ordem, esconde seções e cria outras pelo painel. Uma linha abaixo do "Que haja…" já diz que um LLM lê o que se escreve ali. O nome do serviço em uso, os prazos e a data vêm do servidor. Os testes comparam o aviso com o código, para ele não prometer o que o site não faz.

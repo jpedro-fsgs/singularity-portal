@@ -7,11 +7,22 @@ import { fileURLToPath } from 'node:url';
 import { criarApp } from '../../server/app.js';
 import { criarSimulado } from '../../server/llm/simulado.js';
 import { CAIXA, HORA, montar, servicoFalso } from '../../server/testes/apoio.js';
-import { TIPOS_CAPTCHA, textos } from '../../src/app/i18n.js';
+import { CAPTCHAS } from '../../src/app/captchas.js';
+import { textos } from '../../src/app/i18n.js';
+import { paraElevacao } from '../../src/app/ponto.js';
 
 export { expect };
 export const pt = textos('pt');
+/** Os CAPTCHAs que entram no sorteio num site em que o dono ainda não mexeu. */
+export const LIGADOS = CAPTCHAS.filter((c) => c.ligado).map((c) => c.slug);
 const dist = fileURLToPath(new URL('../../dist', import.meta.url));
+
+/** Todo teste olha o sistema do mesmo lugar: o sorteio do ponto de vista (ver ponto.js) dá sempre de frente, um pouco de cima. */
+const SORTE = [0, Math.round(paraElevacao(Math.atan2(2.6, 14)) * 2 ** 32)];
+const mesmoPonto = (sorte) => {
+  const original = crypto.getRandomValues.bind(crypto);
+  crypto.getRandomValues = (v) => { if (!(v instanceof Uint32Array && v.length === 2)) return original(v); v.set(sorte); return v; };
+};
 
 /** O que o navegador já teria guardado de uma visita anterior. Só preenche o que falta: recarregar não desfaz nada. */
 const lembrancas = ({ modo, motivo, tema, movimento }) => {
@@ -27,6 +38,7 @@ export const test = base.extend({
   modo: ['completa', { option: true }],     // 'completa', 'leve' ou null: o teste de capacidade decide
   motivo: ['forcado', { option: true }],    // por que ficou nesse modo: 'forcado' vence tudo (ver src/app/capacidade.js)
   tema: ['noite', { option: true }],
+  pontoFixo: [true, { option: true }],      // false: o lugar de onde se vê o sistema é sorteado, como no site de verdade
   movimento: ['pausado', { option: true }], // parada, a cena quase não ocupa o processador
   env: [{}, { option: true }],              // variáveis do servidor, como no .env
   comPainel: [false, { option: true }],     // o servidor da porta do dono, em vez do público
@@ -50,12 +62,12 @@ export const test = base.extend({
   /** Erros de JavaScript, violações da CSP e arquivos que faltaram. No fim do teste, precisa estar vazio. */
   erros: async ({}, use) => { await use([]); },
   /** Outro visitante, com outro navegador e o mesmo servidor. */
-  visitante: async ({ browser, modo, motivo, tema, movimento, erros }, use) => {
+  visitante: async ({ browser, modo, motivo, tema, movimento, pontoFixo, erros }, use) => {
     const abertos = [];
     await use(async (opcoes = {}) => {
       const c = await browser.newContext(opcoes);
       abertos.push(c);
-      await preparar(c, { modo, motivo, tema, movimento }, erros);
+      await preparar(c, { modo, motivo, tema, movimento, pontoFixo }, erros);
       return c.newPage();
     });
     for (const c of abertos) {
@@ -63,8 +75,8 @@ export const test = base.extend({
       await c.close();
     }
   },
-  context: async ({ context, modo, motivo, tema, movimento, erros }, use, teste) => {
-    await preparar(context, { modo, motivo, tema, movimento }, erros);
+  context: async ({ context, modo, motivo, tema, movimento, pontoFixo, erros }, use, teste) => {
+    await preparar(context, { modo, motivo, tema, movimento, pontoFixo }, erros);
     await use(context);
     if (teste.status === 'passed') expect(erros, 'console limpo').toEqual([]); // se já falhou, o motivo é outro
   },
@@ -75,6 +87,7 @@ const interrompido = (texto) => /download failed .*status=2152398850|\/api\/\S+ 
 
 async function preparar(context, guardado, erros) {
   await context.addInitScript(lembrancas, guardado);
+  if (guardado.pontoFixo) await context.addInitScript(mesmoPonto, SORTE);
   context.on('weberror', (e) => { if (!interrompido(e.error().message)) erros.push(e.error().message); });
   context.on('console', (m) => {
     const daApi = /\/api\//.test(m.location().url); // 502 e falta de rede são casos testados, não defeitos
@@ -102,7 +115,7 @@ export async function semViolacoes(page, onde) {
   await comEstilo(page, PARA_MEDIR);
   const cores = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
   await comEstilo(page, '');
-  const semMedida = cores.incomplete.flatMap(({ nodes }) => nodes).filter(({ any: [{ data }] }) => data.messageKey !== 'nonBmp'); // seta, ele nunca mede
+  const semMedida = cores.incomplete.flatMap(({ nodes }) => nodes).filter(({ any: [{ data }] }) => !['nonBmp', 'shortTextContent'].includes(data.messageKey)); // seta e letra sozinha, como as da palavra torta, ele nunca mede
   expect([
     ...[...tudo.violations, ...cores.violations].map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
     ...semMedida.map(({ target, any: [{ data }] }) => `contraste sem medida (${data.messageKey}): ${target.join(' ')}`),
@@ -177,7 +190,7 @@ export function quemJaVeio({ banco, limites, relogio }, visitas, { codigo = 'alg
   const id = limites.anonimo(codigo), antes = relogio.t - HORA;
   banco.chegar(id, antes);
   for (let i = 2; i < visitas; i++) banco.visitar(id, { agora: antes, saiuAte: antes });
-  if (conceito) banco.criou(id, conceito);
+  if (conceito) banco.criou(id, [conceito]);
   return { name: 'sp_visita', value: codigo, domain: '127.0.0.1', path: '/api' };
 }
 /** O que o site guardou no navegador: { nome: valor }. */
@@ -226,8 +239,11 @@ export const VIZINHOS = [
   ['corpo9', { pt: 'melancia', en: 'watermelon', es: 'sandía', 'zh-Hans': '西瓜' }],
   ['corpo3', { pt: 'relógio', en: 'clock', es: 'reloj', 'zh-Hans': '时钟' }],
 ].map(([id, rotulos], i) => ({ id, conceito: rotulos.en, rotulos, geometria: CAIXA, criadoEm: i }));
+const ZERO = Date.UTC(2026, 0, 1); // o instante zero das órbitas (EPOCA, em cena.js)
+/** O que o servidor responderia com estes objetos em órbita, na hora zero: o lugar de cada um só depende do id. */
+export const universoCom = (objetos) => ({ json: objetos, headers: { 'sp-agora': String(ZERO) } });
 /** Põe estes objetos em órbita, no lugar dos que o servidor tem. */
-export const comVizinhos = (page, objetos = VIZINHOS) => page.route('**/api/universo', (r) => r.fulfill({ json: objetos }));
+export const comVizinhos = (page, objetos = VIZINHOS) => page.route('**/api/universo', (r) => r.fulfill(universoCom(objetos)));
 
 /** Passa o mouse pela tela toda, como quem procura, até o nome aparecer. Devolve onde parar o mouse, de preferência no meio do objeto, ou null se não dá para achar. */
 export async function procurar(page, nome) {
@@ -267,14 +283,14 @@ export async function desejar(page, texto) {
   await page.locator('#criar-botao').click();
 }
 
-/** Escolhe qual das 10 perguntas sai no próximo sorteio. */
-export const sortear = (page, tipo) => page.evaluate((v) => { Math.random = () => v; }, (TIPOS_CAPTCHA.indexOf(tipo) + 0.5) / TIPOS_CAPTCHA.length);
+/** Escolhe qual CAPTCHA sai no próximo sorteio, entre os que estão ligados. O mesmo nunca sai duas vezes seguidas na mesma página. */
+export const sortear = (page, slug, ligados = LIGADOS) => page.evaluate((v) => { Math.random = () => v; }, (ligados.indexOf(slug) + 0.5) / ligados.length);
 
 /** Responde o CAPTCHA aberto do jeito mais curto, qualquer que seja a pergunta. */
 export async function responder(page) {
   const captcha = page.locator('#captcha');
   await expect(captcha).toBeVisible();
-  await captcha.locator('.captcha__bonde button, button[type=submit]').click();
+  await captcha.locator('.captcha__agir, button[type=submit]').click();
 }
 
 /** O LLM só termina a etapa ('normalizar' ou 'gerar') quando o teste chama `provedor.terminar()`. Com um prazo fixo, a espera acabaria antes de uma máquina lenta olhar. */
@@ -285,8 +301,19 @@ export const demorado = (etapa) => async ({}, use) => {
   await use({ ...simulado, terminar, [etapa]: async (...pedido) => { await demora; return simulado[etapa](...pedido); } });
 };
 
-/** A criação terminou e a mensagem na tela é a de quem criou. */
-export async function esperarCriado(page, t = pt) {
+/** O objeto novo se apresenta numa tela só dele. Manda-o para a órbita e volta à página, sem esperar. */
+export async function pularRitual(page) {
+  const ritual = page.locator('#ritual');
+  await expect(ritual).toBeVisible();
+  await expect(async () => {
+    await ritual.evaluate((d) => { if (d.open) d.querySelector('#ritual-seguir').click(); });
+    await expect(ritual).toBeHidden({ timeout: 300 });
+  }).toPass();
+}
+
+/** A criação terminou e a mensagem na tela é a de quem criou. `ritual: false`: o objeto já estava em órbita, ou a página só foi recarregada. */
+export async function esperarCriado(page, { t = pt, ritual = true } = {}) {
+  if (ritual) await pularRitual(page);
   const mensagem = page.locator('#propaganda-texto');
   await expect(mensagem).toBeVisible();
   expect([t.propaganda.criadoA, t.propaganda.criadoB]).toContain(await mensagem.textContent());

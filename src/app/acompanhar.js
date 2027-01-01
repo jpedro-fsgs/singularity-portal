@@ -93,7 +93,10 @@ export function criarAcompanhar({ cena, t, idioma }) {
   pegar('orbita-anterior').addEventListener('click', () => passar(-1));
   proximo.addEventListener('click', () => passar(1));
   pegar('orbita-soltar').addEventListener('click', () => cena().focar(null));
-  pegar('status-sessao').addEventListener('click', () => { const meu = cena()?.corpos().find((c) => c.daSessao); if (meu) acompanhar(meu.id); });
+  pegar('status-sessao').addEventListener('click', () => { // de novo no botão, e a câmera vai ao seguinte dos objetos dela
+    const meus = cena()?.corpos().filter((c) => c.daSessao) ?? [];
+    if (meus.length) acompanhar(meus[(meus.findIndex((c) => c.id === cena().foco) + 1) % meus.length].id);
+  });
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape' || ev.isComposing || document.querySelector('dialog[open]')) return;
     if (apontado) apontar(null); else if (cena()?.foco) cena().focar(null);

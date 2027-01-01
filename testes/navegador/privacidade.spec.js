@@ -69,8 +69,8 @@ for (const [onde, idioma, width, height] of [['no computador', 'en', 1280, 720],
 
 // ── o que ele diz ────────────────────────────────────────────────────────
 for (const [locale, idioma, dias, ano, dia] of [
-  ['pt-BR', 'pt', '7 dias', '1 ano', 'Atualizado em 25 de dezembro de 2026'], ['en-US', 'en', '7 days', '1 year', 'Updated December 25, 2026'],
-  ['es-MX', 'es', '7 días', '1 año', 'Actualizado el 25 de diciembre de 2026'], ['zh-CN', 'zh-Hans', '7 天', '1 年', '更新于 2026 年 12 月 25 日'],
+  ['pt-BR', 'pt', '7 dias', '1 ano', 'Atualizado em 1 de janeiro de 2027'], ['en-US', 'en', '7 days', '1 year', 'Updated January 1, 2027'],
+  ['es-MX', 'es', '7 días', '1 año', 'Actualizado el 1 de enero de 2027'], ['zh-CN', 'zh-Hans', '7 天', '1 年', '更新于 2027 年 1 月 1 日'],
 ]) {
   test.describe(`navegador em ${locale}`, () => {
     test.use({ locale });

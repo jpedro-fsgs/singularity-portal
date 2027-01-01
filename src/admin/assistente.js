@@ -61,7 +61,7 @@ export function criarAssistente({ rascunho, atualizar, mudou, dizer, levarA }) {
     }
   }
   const botaoDesfazer = (escritos) => discreto('Desfazer', { onclick() { voltarAtras(escritos); mudou(); dizer('Desfeito.'); } });
-  const verLlm = () => discreto('Ver o LLM →', { href: '#/llm' });
+  const verLlm = () => discreto('Ver a IA do painel →', { href: '#/llm' });
 
   /** Conta o que aconteceu. `feito`: o que dizer se deu certo. Devolve os botões que pôs ao lado. */
   function relatar({ escritos, usd, falha }, feito) {

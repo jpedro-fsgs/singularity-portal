@@ -24,7 +24,7 @@ export const LINKS_PROJETOS = {
 
 // O dia que a página de privacidade mostra em "Atualizado em": o da última mudança dos textos dela em i18n.js. Mudou lá, mude aqui
 // (um teste cobra). O que o dono publica pelo painel conta sozinho.
-export const PRIVACIDADE_EM = Date.UTC(2026, 11, 25, 12); // meio-dia: o mesmo dia em quase todo fuso
+export const PRIVACIDADE_EM = Date.UTC(2027, 0, 1, 12); // meio-dia: o mesmo dia em quase todo fuso
 
 // Aba do navegador e prévia de link. {nome} e {assinatura} vêm da IDENTIDADE (ver montarConteudo, em conteudo.js). Trocadas, ficam iguais às do index.html.
 export const PAGINA = {

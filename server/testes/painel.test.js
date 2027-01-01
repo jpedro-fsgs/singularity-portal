@@ -51,9 +51,10 @@ test('quem não pode chegar não lê nem muda nada, e o cabeçalho de um proxy n
 
 test('por padrão o painel só escuta nesta máquina, e um engano na configuração aparece ao subir', () => {
   const ler = (env) => lerConfig({ PROVEDOR: 'simulado', ...env }).painel;
-  assert.deepEqual(ler(), { porta: 3001, endereco: '127.0.0.1', redes: [], nomes: [] });
-  assert.deepEqual(ler({ PAINEL_PORTA: '4000', PAINEL_ENDERECO: '100.100.1.1', PAINEL_REDES: '10.0.0.0/8, 192.168.0.9', PAINEL_NOMES: ' Painel.Exemplo.com ,' }), { porta: 4000, endereco: '100.100.1.1', redes: ['10.0.0.0/8', '192.168.0.9'], nomes: ['painel.exemplo.com'] });
-  for (const [env, diz] of [[{ PAINEL_PORTA: '3000' }, /já é a porta do site/], [{ PORTA: '3001' }, /já é a porta do site/], [{ PAINEL_PORTA: '0' }, /inválido/], ...['casa', '10.0.0.0/33', '0.0.0.0/0', '10.0.0.0/8/8', '10.0.0.0/'].map((r) => [{ PAINEL_REDES: r }, /PAINEL_REDES/])]) {
+  assert.deepEqual(ler(), { porta: 3001, endereco: '127.0.0.1', redes: [], nomes: [], ia: { chave: '', modelo: undefined } });
+  assert.deepEqual(ler({ PAINEL_PORTA: '4000', PAINEL_ENDERECO: '100.100.1.1', PAINEL_REDES: '10.0.0.0/8, 192.168.0.9', PAINEL_NOMES: ' Painel.Exemplo.com ,' }), { porta: 4000, endereco: '100.100.1.1', redes: ['10.0.0.0/8', '192.168.0.9'], nomes: ['painel.exemplo.com'], ia: { chave: '', modelo: undefined } });
+  assert.deepEqual(ler({ PAINEL_LLM_API_KEY: ' k ', PAINEL_LLM_MODELO: 'gpt-6-luna' }).ia, { chave: 'k', modelo: 'gpt-6-luna' });
+  for (const [env, diz] of [[{ PAINEL_LLM_MODELO: 'sem-preco' }, /preço/], [{ PAINEL_PORTA: '3000' }, /já é a porta do site/], [{ PORTA: '3001' }, /já é a porta do site/], [{ PAINEL_PORTA: '0' }, /inválido/], ...['casa', '10.0.0.0/33', '0.0.0.0/0', '10.0.0.0/8/8', '10.0.0.0/'].map((r) => [{ PAINEL_REDES: r }, /PAINEL_REDES/])]) {
     assert.throws(() => ler(env), (e) => e instanceof ErroDeConfig && diz.test(e.message), JSON.stringify(env));
   }
 });

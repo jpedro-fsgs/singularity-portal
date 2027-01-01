@@ -140,7 +140,7 @@ test('configuração: padrões da nota do produto', () => {
   const c = lerConfig({ LLM_API_KEY: 'k' });
   assert.deepEqual([c.provedor, c.llm.modelo, c.llm.vetorModelo, c.llm.endereco], ['openai', 'gpt-6-luna', 'text-embedding-3-small', 'https://api.openai.com/v1']);
   assert.deepEqual(c.llm.precos, { entrada: 0.125, saida: 0.5, vetor: 0.02 });
-  assert.deepEqual(c.limites, { criacoesPorHora: 3, desejosPorHora: 30, tetoDiarioUsd: 2, maxObjetos: 100, vidaMs: 7 * 24 * 3600 * 1000 });
+  assert.deepEqual(c.limites, { criacoesPorHora: 3, desejosPorHora: 30, tetoDiarioUsd: 2, objetosPorPessoa: 5, maxObjetos: 100, vidaMs: 7 * 24 * 3600 * 1000 });
 });
 
 test('configuração: falha cedo no que daria problema depois', () => {

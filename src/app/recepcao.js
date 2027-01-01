@@ -22,15 +22,15 @@ export function escolherFrase(recepcao, visita, nome = null, sorteio = Math.rand
 
 /**
  * Conta a visita e recebe a pessoa. `simulada`: { visitas, topo }, na prévia do dono, que não conta.
- * Devolve o objeto que ela criou, como o servidor lembra: { id, rotulos }, com id null se saiu de órbita, ou null.
+ * Devolve os objetos que ela criou, como o servidor lembra, do mais novo ao mais antigo: [{ id, rotulos }], com id null nos que saíram de órbita.
  */
 export async function receber({ t, idioma, simulada, aoEsquecer }) {
-  if (!simulada && !navigator.cookieEnabled) return null; // sem cookie, não há como contar
+  if (!simulada && !navigator.cookieEnabled) return []; // sem cookie, não há como contar
   let visita;
-  try { visita = simulada ?? await api.visita(); } catch { return null; } // sem resposta, a página fica sem a frase
+  try { visita = simulada ?? await api.visita(); } catch { return []; } // sem resposta, a página fica sem a frase
   const pegar = (id) => document.getElementById(id), aviso = pegar('visitas-aviso'), botao = pegar('visitas-botao');
-  const { objeto = null } = visita;
-  pegar('recepcao').textContent = escolherFrase(t.recepcao, visita, simulada ? t.placeholder : objeto?.id && objeto.rotulos[idioma]);
+  const { objetos = [] } = visita, emOrbita = objetos.find((o) => o.id);
+  pegar('recepcao').textContent = escolherFrase(t.recepcao, visita, simulada ? t.placeholder : emOrbita?.rotulos[idioma]);
 
   let contando;
   function contar(sim) {
@@ -58,5 +58,5 @@ export async function receber({ t, idioma, simulada, aoEsquecer }) {
     if (contando && !agora) aoEsquecer();
     contar(agora);
   });
-  return objeto;
+  return objetos;
 }

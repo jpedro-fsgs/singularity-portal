@@ -28,7 +28,7 @@ const repasse = {}; // o log só existe depois do Fastify
 const log = Object.fromEntries(['info', 'warn', 'error'].map((nivel) => [nivel, (...a) => repasse.log?.[nivel](...a)]));
 const llm = criarAtual({ config, banco, log }), { provedor } = llm;
 const desejos = criarDesejos({ config, banco, limites, provedor, log });
-const visitantes = criarVisitantes({ banco, limites, desejos });
+const visitantes = criarVisitantes({ banco, limites, desejos, maximo: config.limites.objetosPorPessoa });
 const copias = criarCopias({ banco, caminho });
 const vigia = criarVigia({ desejos, limites, visitantes, provedor, copias, provar: config.producao, log });
 const painel = criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, log });

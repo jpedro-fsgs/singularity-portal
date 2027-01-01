@@ -11,6 +11,7 @@ export const FORMATOS = {
   paragrafos: { escrever: (v) => [v].flat().join('\n\n'), ler: (t) => t.split(/\n\s*\n/) },
   etiquetas: { escrever: (v) => [v].flat().join(', '), ler: (t) => t.split(/[,，、\n]/).map((e) => e.trim()) },
   frases: { escrever: (v) => [v].flat().join('\n'), ler: (t) => t.split('\n') },
+  opcoes: { escrever: (v) => [v].flat().join('\n'), ler: (t) => t.split('\n') },
   resumo: { escrever: (v) => (typeof v === 'string' ? v || 'vazio' : 'outra lista') },
 };
 /** O que é para ler quebra linha, na letra comum. O que é curto ou técnico cabe numa linha só, na letra de código. */
@@ -33,10 +34,11 @@ let serie = 0; // cada ficha tem um número só dela, para os ids não se repeti
  *   `novo()`: o que um item novo traz, além dos textos vazios.
  *   `aoSair(item, lugar)` e `maisCampos(item, ligar)`: para os campos que não são textos nos 4 idiomas.
  *   `marcas(item, i)`: o que dizer ao lado do nome.
+ *   `antes(item, gravar)` e `acoes(item)`: peças acima dos textos e botões ao lado dos de mover. `usa(item, campo)`: este item tem este texto?
  *   `fixas`: um Map, slug → { corpo, nome(), chaves }. São as que vêm do código, com campos da página dentro: dá para esconder, não para remover.
  * `mudou` avisa a tela; `exigir()` diz se já é hora de mostrar todo erro; `assistente` traduz e sugere.
  */
-export function criarFichas(chave, { fixas = new Map(), novo, aoSair = () => {}, maisCampos = () => [], marcas = () => [], ...dizer }, { rascunho, mudou, exigir, assistente }) {
+export function criarFichas(chave, { fixas = new Map(), novo, aoSair = () => {}, maisCampos = () => [], antes = () => [], acoes = () => [], usa = () => true, marcas = () => [], ...dizer }, { rascunho, mudou, exigir, assistente }) {
   const { escritos, cabem } = LISTAS[chave], limpo = (lista) => conferir(chave, lista).valor ?? lista;
   let fichas = [], deFora = false; // o rascunho mudou sem ser por estes campos?
   const lista = el('ol', { class: 'fichas' }), recado = el('p', { class: 'recado', hidden: true }), geral = el('p', { class: 'recado recado--erro', hidden: true });
@@ -100,8 +102,8 @@ export function criarFichas(chave, { fixas = new Map(), novo, aoSair = () => {},
 
     const indice = el('span', { class: 'alv-card__indice' }), nome = el('span', { class: 'alv-title' }), marca = el('span', { class: 'alv-meta' });
     const elemento = el('details', {}, el('summary', {}, indice, nome, marca),
-      el('div', { class: 'ficha__corpo' }, el('div', { class: 'acoes-em-linha' }, el('label', { class: 'marcar' }, visivel, 'Mostrar no site'), subir, descer, !fixa && remover),
-        ...(fixa ? fixa.corpo : [...grupos, repetir, ...maisCampos(item, ligar)])));
+      el('div', { class: 'ficha__corpo' }, el('div', { class: 'acoes-em-linha' }, el('label', { class: 'marcar' }, visivel, dizer.mostrar ?? 'Mostrar no site'), ...acoes(item), subir, descer, !fixa && remover),
+        ...(fixa ? fixa.corpo : [...antes(item, gravar), ...grupos, repetir, ...maisCampos(item, ligar)])));
     const ficha = {
       item, elemento, naLista: el('li', { class: 'ficha alv-borda' }, elemento), // num <details> fechado, as camadas da Borda somem
       nome: () => (fixa ? fixa.nome() : item.titulo.pt).trim() || dizer.semNome,
@@ -112,10 +114,10 @@ export function criarFichas(chave, { fixas = new Map(), novo, aoSair = () => {},
         marca.textContent = [!item.visivel && dizer.escondido, ...marcas(item, i), faltam && `${faltam} para acertar`].filter(Boolean).join(' · ');
         const avisos = Object.fromEntries(daIA.flatMap(({ campo, achar }) => { const texto = achar(); return IDIOMAS.map((idioma) => [`${campo.nome}.${idioma}`, avisoDaIA(texto, idioma)]); }));
         campos.forEach((c, lugar) => c.atualizar(erros[`${i}.${lugar}`], avisos[lugar]));
-        daIA.forEach((d) => d.atualizar());
+        daIA.forEach((d, n) => { d.atualizar(); grupos[n].hidden = !usa(item, d.campo.nome); });
         visivel.checked = item.visivel;
         subir.hidden = i === 0; descer.hidden = i === fichas.length - 1;
-        repetir.hidden = !!fixa || !escritos.some(({ nome: n }) => !vazio(item[n].pt) && IDIOMAS.some((idioma) => vazio(item[n][idioma])));
+        repetir.hidden = !!fixa || !escritos.some(({ nome: n }) => !vazio(item[n].pt) && IDIOMAS.some((idioma) => vazio(item[n][idioma])) && usa(item, n));
       },
     };
     return ficha;
@@ -136,6 +138,8 @@ export function criarFichas(chave, { fixas = new Map(), novo, aoSair = () => {},
       fichas.forEach((f, i) => f.atualizar(i, erros));
       incluir.hidden = fichas.length >= cabem;
     },
+    /** Põe na lista um item já escrito. */
+    incluir(item) { fichas.push(criarFicha(item)); mexer(); },
     /** "2.titulo.en", "2" para a ficha toda, ou vazio para o começo da lista. */
     focar(lugar = '') {
       const [i, ...resto] = lugar.split('.'), f = fichas[i || 0];

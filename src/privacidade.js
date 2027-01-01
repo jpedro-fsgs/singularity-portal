@@ -18,13 +18,13 @@ const p = t.privacidade;
 const memoria = $('#memoria'), botao = $('#memoria-botao'), rotuloDoBotao = botao?.firstElementChild; // o dono pode esconder a seção em que ficam
 
 const linha = (nome, valor) => el('div', {}, el('dt', { class: 'alv-meta', text: nome }), el('dd', { text: valor }));
-let visita = null; // { contando, visitas, vistoEm, objeto }, como a API mandou
+let visita = null; // { contando, visitas, vistoEm, objetos }, como a API mandou
 function mostrar(nova) {
   visita = nova;
   if (!memoria) return;
-  const { contando, visitas, vistoEm, objeto } = visita;
+  const { contando, visitas, vistoEm, objetos } = visita;
   memoria.replaceChildren(!contando ? el('p', { text: t.visitas.naoConta }) : !visitas ? el('p', { text: p.visitas.nada }) : el('dl', {},
-    linha(p.visitas.vezes, String(visitas)), linha(p.visitas.ultima, data(t, vistoEm, { timeStyle: 'short' })), objeto && linha(p.visitas.criou, objeto.rotulos[idioma])));
+    linha(p.visitas.vezes, String(visitas)), linha(p.visitas.ultima, data(t, vistoEm, { timeStyle: 'short' })), objetos.length && linha(p.visitas.criou, objetos.map((o) => o.rotulos[idioma]).join(', '))));
   rotuloDoBotao.textContent = !contando ? t.visitas.contar : visitas ? t.visitas.esquecer : p.visitas.naoContar;
   botao.hidden = !navigator.cookieEnabled; // sem cookies, não há conta nem onde guardar o pedido
 }

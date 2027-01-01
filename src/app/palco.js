@@ -18,6 +18,9 @@ export const SOLIDOS = [
   { nome: 'cubo', raio: 5.2, geo: () => new THREE.BoxGeometry(0.42, 0.42, 0.42) },
 ].map((s, i) => ({ ...s, inclinacao: [0.32 + i * 0.07, (i % 2 ? -1 : 1) * (0.18 + i * 0.05)], papelDoAnel: i % 2 ? 'ponteEsc' : 'grade' }));
 
+// O plano da órbita: o anel é desenhado nele, e o sólido gira nele. Os dois usam a mesma inclinação, na mesma ordem (ver orbitar).
+export const noPlano = (o, [x, z]) => { o.rotation.set(x, 0, z); return o; };
+
 /** @param acaso gerador de números de 0 a 1 para a poeira (a gravação usa um com semente) */
 export function criarPalco({ acaso = Math.random } = {}) {
   const scene = new THREE.Scene(), sistema = new THREE.Group();
@@ -50,9 +53,26 @@ export function criarPalco({ acaso = Math.random } = {}) {
   function anel(r, papel, inclinacao) {
     const pts = []; for (let i = 0; i <= 128; i++) { const a = i / 128 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); }
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), linhaMat(papel, { opacity: 0.8 }));
-    [l.rotation.x, l.rotation.z] = inclinacao;
-    sistema.add(l);
+    sistema.add(noPlano(l, inclinacao));
     return l;
+  }
+  /** Os caminhos de muitos objetos num desenho só: [{ raio, tilt }]. Cem anéis soltos seriam cem chamadas à placa de vídeo por quadro. */
+  const caminhos = new THREE.LineSegments(new THREE.BufferGeometry(), linhaMat('ponteEsc', { depthWrite: false }));
+  caminhos.frustumCulled = false;
+  sistema.add(caminhos);
+  const LADOS = 64; // de longe, meio pixel de diferença para o círculo. O de quem está em destaque é outro, mais fino (ver anel)
+  function tracarCaminhos(orbitas) {
+    const pos = new Float32Array(orbitas.length * LADOS * 6), plano = new THREE.Object3D(), p = new THREE.Vector3();
+    orbitas.forEach(({ raio, tilt }, k) => {
+      noPlano(plano, tilt).updateMatrix();
+      for (let i = 0; i < LADOS * 2; i++) { // cada lado vai de um ponto ao seguinte
+        const a = ((i + 1) >> 1) / LADOS * Math.PI * 2;
+        p.set(Math.cos(a) * raio, 0, Math.sin(a) * raio).applyMatrix4(plano.matrix).toArray(pos, (k * LADOS * 2 + i) * 3);
+      }
+    });
+    caminhos.geometry.dispose();
+    caminhos.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    caminhos.material.opacity = Math.min(0.55, Math.max(0.24, 2 / Math.sqrt(orbitas.length || 1))); // quanto mais linhas, mais leve cada uma
   }
   for (const s of SOLIDOS) anel(s.raio, s.papelDoAnel, s.inclinacao);
 
@@ -71,13 +91,15 @@ export function criarPalco({ acaso = Math.random } = {}) {
     sistema.add(new THREE.Points(g, graoMat(papel)));
   }
 
-  /** Põe um sólido em órbita: o pivô gira em volta da singularidade, o sólido gira em torno de si. */
+  /**
+   * Põe um sólido em órbita: o plano é fixo, o pivô gira dentro dele (`pivo.rotation.y`) e o sólido gira em torno de si.
+   * São dois grupos porque, num só, o giro entraria no meio das duas inclinações, e o sólido sairia da linha do anel.
+   */
   function orbitar(raio, inclinacao, ...partes) {
-    const pivo = new THREE.Group(), solido = new THREE.Group();
-    [pivo.rotation.x, pivo.rotation.z] = inclinacao;
+    const plano = noPlano(new THREE.Group(), inclinacao), pivo = new THREE.Group(), solido = new THREE.Group();
     solido.add(...partes); solido.position.x = raio;
-    pivo.add(solido); sistema.add(pivo);
-    return { pivo, solido };
+    pivo.add(solido); plano.add(pivo); sistema.add(plano);
+    return { plano, pivo, solido };
   }
 
   function aplicarCores() {
@@ -97,7 +119,7 @@ export function criarPalco({ acaso = Math.random } = {}) {
   aplicarCores();
 
   return {
-    scene, sistema, linhaMat, verticeMat, anel, orbitar, aplicarCores, largar,
+    scene, sistema, linhaMat, verticeMat, anel, tracarCaminhos, orbitar, aplicarCores, largar,
     trocarPapel(m, papel) { largar(m); mat(papel, m); },
     /** Respiração do halo; fase em radianos. */
     pulsar: (fase) => halo.scale.setScalar(1.1 + Math.sin(fase) * 0.07),

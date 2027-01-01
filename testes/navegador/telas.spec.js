@@ -1,6 +1,6 @@
 // Idiomas, tamanhos de tela, rolagem e movimento.
 import { textos } from '../../src/app/i18n.js';
-import { abrir, acomodar, chegar, demorado, desejar, esperarCriado, expect, guardarDesenho, pt, responder, test } from './apoio.js';
+import { abrir, acomodar, chegar, comVizinhos, demorado, desejar, esperarCriado, expect, guardarDesenho, pt, responder, test } from './apoio.js';
 
 const rolaDeLado = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 const irPara = (page, alvo) => page.locator(alvo).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
@@ -61,7 +61,7 @@ test.describe('num celular', () => {
     await page.locator('#desejo').fill('uma melancia');
     await page.locator('#criar-botao').tap();
     await expect(page.locator('#captcha')).toBeVisible();
-    await page.locator('#captcha').locator('.captcha__bonde button, button[type=submit]').tap();
+    await page.locator('#captcha').locator('.captcha__agir, button[type=submit]').tap();
     await esperarCriado(page);
     await expect(page.locator('#propaganda-texto')).toBeInViewport();
     expect(await rolaDeLado(page)).toBe(false);
@@ -86,6 +86,7 @@ test('um grão de poeira rente à câmera não vira um quadrado na tela', async 
     };
   });
   await guardarDesenho(page);
+  await comVizinhos(page, []); // a câmera oscila com a hora: aqui, é sempre a mesma
   await chegar(page);
   await acomodar(page);
   expect(await page.evaluate(() => window.__poeira)).toBe(true);

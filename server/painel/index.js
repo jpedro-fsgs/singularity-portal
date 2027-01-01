@@ -1,17 +1,20 @@
 // O painel do dono (/admin): as órbitas, o que está na página e um resumo de como vai o site.
 import { criarAssistente } from './assistente.js';
+import { criarIa } from './ia.js';
 import { criarEscolha } from './llm.js';
 import { criarOrbitas } from './orbitas.js';
 import { criarPagina } from './pagina.js';
 
 export function criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, agora = Date.now, log, deps }) {
-  const orbitas = criarOrbitas({ banco, desejos, limites: config.limites, agora, log });
+  const ia = criarIa({ config, banco, limites, llm, deps, log });
+  const orbitas = criarOrbitas({ banco, desejos, ia: ia.provedor, limites: config.limites, agora, log });
   const pagina = criarPagina({ banco, agora });
   return {
     orbitas,
     pagina,
     llm: criarEscolha({ llm, config, banco, desejos, vigia, agora, deps }),
-    assistente: criarAssistente({ llm: llm.provedor, limites, pagina }),
+    ia,
+    assistente: criarAssistente({ llm: ia.provedor, limites, pagina }),
     resumo() {
       const { versao, criadaEm } = pagina.noAr();
       return {

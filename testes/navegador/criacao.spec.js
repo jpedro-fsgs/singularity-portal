@@ -22,7 +22,7 @@ test('o desejo vira objeto em órbita, e continua lá ao recarregar', async ({ p
 
   await recarregar(page);
   await expect(page.locator('#status-sessao')).toHaveText(`${pt.emOrbita} · melancia`);
-  await esperarCriado(page);
+  await esperarCriado(page, { ritual: false });
   await expect(page.locator('#criar')).toBeHidden();
 });
 
@@ -34,6 +34,7 @@ test('o que já existe vem do cache e pula o CAPTCHA, mesmo pedido em outra lín
 
   const outra = await visitante({ locale: 'en-US' });
   await chegar(outra);
+  await expect(outra.locator('#status-sessao')).toBeHidden();
   await desejar(outra, 'a watermelon');
   await expect(outra.locator('#status-sessao')).toHaveText('in orbit · watermelon');
   expect(servidor.vivos()).toHaveLength(1);
@@ -50,6 +51,51 @@ for (const [texto, caso] of [['asdfgh', 'gibberish'], ['um emprego pra mim', 'me
     expect(await cookies(context)).not.toHaveProperty('sp_objeto');
   });
 }
+
+test('quem cria pode criar outro: os dois são seus, e cada CAPTCHA é diferente', async ({ page, context, servidor }) => {
+  await chegar(page);
+  await page.evaluate(() => { Math.random = () => 0; }); // o sorteio insistiria no mesmo
+  const perguntas = [];
+  for (const texto of ['uma melancia', 'um foguete']) {
+    servidor.relogio.t += 1000;
+    await desejar(page, texto);
+    await expect(page.locator('#captcha')).toBeVisible();
+    perguntas.push(await page.locator('#captcha .alv-card__cabecalho').textContent());
+    await responder(page);
+    await esperarCriado(page);
+    if (texto === 'uma melancia') {
+      await expect(page.locator('#criar-outro')).toHaveText(pt.criarOutro);
+      await page.locator('#criar-outro').click();
+      await expect(page.locator('#desejo')).toBeFocused();
+      await expect(page.locator('#desejo')).toHaveValue('');
+    }
+  }
+  expect(perguntas[0]).not.toBe(perguntas[1]);
+  await expect(page.locator('#status-sessao')).toHaveText(`${pt.emOrbita} · foguete +1`);
+  const ids = Object.fromEntries(servidor.vivos().map((o) => [o.rotulos.pt, o.id]));
+  expect((await cookies(context)).sp_objeto).toBe(`${ids.foguete}.${ids.melancia}`);
+
+  await recarregar(page);
+  await expect(page.locator('#orbita-nome')).toHaveText(`${pt.orbita.acompanhando} · foguete · ${pt.seuObjeto}`);
+  await page.locator('#orbita-proximo').click();
+  await expect(page.locator('#orbita-nome'), 'o outro também é dela').toHaveText(`${pt.orbita.acompanhando} · melancia · ${pt.seuObjeto}`);
+});
+
+test.describe('limite de objetos por pessoa', () => {
+  test.use({ env: { OBJETOS_POR_PESSOA: '1' } });
+  test('quem já tem todos os seus em órbita é avisado, e não há outro botão para tentar', async ({ page, servidor }) => {
+    await chegar(page);
+    await desejar(page, 'uma melancia');
+    await responder(page);
+    await esperarCriado(page);
+    await page.locator('#criar-outro').click();
+    await desejar(page, 'um foguete');
+    await expect(mensagem(page)).toHaveText(pt.propaganda.limite_objetos);
+    await expect(page.locator('#criar-outro')).toBeHidden();
+    await expect(page.locator('#captcha')).toBeHidden();
+    expect(servidor.vivos()).toHaveLength(1);
+  });
+});
 
 test('campo vazio avisa, e o aviso some ao digitar', async ({ page }) => {
   await chegar(page);

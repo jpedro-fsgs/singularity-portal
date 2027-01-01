@@ -58,7 +58,7 @@ const ordem = (partes) => partes.map((p) => p.slug + (p.visivel === false ? '-' 
 test('olhar a página não conta visita nem mexe no cookie, e mostra tudo o que o site lembra', async () => {
   const s = await subir(), antes = await s.olhar();
   assert.deepEqual([antes.statusCode, antes.headers['set-cookie'], antes.headers['cache-control']], [200, undefined, 'no-store']);
-  assert.deepEqual(antes.json().visita, { contando: true, visitas: 0, vistoEm: null, objeto: null });
+  assert.deepEqual(antes.json().visita, { contando: true, visitas: 0, vistoEm: null, objetos: [] });
   assert.equal(s.visitantes.contar().todos, 0);
 
   await s.pedir('POST', '/api/visita', {});
@@ -66,11 +66,11 @@ test('olhar a página não conta visita nem mexe no cookie, e mostra tudo o que 
   s.relogio.t += 29 * 60_000; await s.olhar(); s.relogio.t += 2 * 60_000;
   const agora = await s.olhar();
   assert.equal(agora.headers['set-cookie'], undefined, 'nem o prazo dele recomeça');
-  assert.deepEqual(agora.json().visita, { contando: true, visitas: 1, vistoEm, objeto: { id, rotulos } });
+  assert.deepEqual(agora.json().visita, { contando: true, visitas: 1, vistoEm, objetos: [{ id, rotulos }] });
   assert.equal((await s.pedir('POST', '/api/visita', {})).json().visitas, 2, 'olhar no meio não emenda uma visita na outra');
 
   await s.pedir('DELETE', '/api/visita');
-  assert.deepEqual((await s.aviso()).visita, { contando: false, visitas: 0, vistoEm: null, objeto: null });
+  assert.deepEqual((await s.aviso()).visita, { contando: false, visitas: 0, vistoEm: null, objetos: [] });
   assert.equal(s.visitantes.contar().todos, 0);
 });
 
@@ -149,7 +149,7 @@ test('tabela ou coluna nova no banco: releia o aviso, e só então acerte esta l
   const tabelas = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((t) => t.name);
   assert.deepEqual(Object.fromEntries(tabelas.map((t) => [t, colunas(t)])), {
     // de quem visita
-    eventos_ip: 'id ip tipo em', memoria: 'chave status conceito rotulos criado_em', visitantes: 'id visitas visto_em conceito',
+    eventos_ip: 'id ip tipo em', memoria: 'chave status conceito rotulos criado_em', visitantes: 'id visitas visto_em conceitos',
     // do site e do dono
     ajustes: 'nome valor', gastos: 'dia usd chamadas', paginas: 'versao mudancas criada_em',
     modelos: 'id conceito rotulos geometria vetor vetor_modelo origem criado_em bloqueado', objetos: 'id modelo_id criado_em fixado',
@@ -176,7 +176,7 @@ test('tudo o que o site guarda no navegador está na lista, com o prazo que tem 
 
 test('mudou o texto do aviso, mude a data dele', () => {
   const resumo = createHash('sha256').update(JSON.stringify(IDIOMAS.map((idioma) => montarConteudo({}, idioma).t.privacidade))).digest('hex').slice(0, 12);
-  assert.deepEqual([resumo, new Date(PRIVACIDADE_EM).toISOString().slice(0, 10)], ['f2149d9a6cf6', '2026-12-25'], 'ponha o dia de hoje em PRIVACIDADE_EM (src/app/config.js) e, aqui, o resumo e o dia novos');
+  assert.deepEqual([resumo, new Date(PRIVACIDADE_EM).toISOString().slice(0, 10)], ['6506b7c80e4b', '2027-01-01'], 'ponha o dia de hoje em PRIVACIDADE_EM (src/app/config.js) e, aqui, o resumo e o dia novos');
 });
 
 // ── a página ────────────────────────────────────────────────────────────

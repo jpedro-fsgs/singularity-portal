@@ -1,6 +1,7 @@
 // O painel do dono (/admin): cuidar das órbitas, editar a página, conferir a prévia e publicar.
 import { CAIXA, json, provedorFalso } from '../../server/testes/apoio.js';
 import { original } from '../../src/app/catalogo.js';
+import { CAPTCHAS } from '../../src/app/captchas.js';
 import { textos } from '../../src/app/i18n.js';
 import { abrir, chegar, comBorda, demorado, expect, percorrerFoco, pt, quemJaVeio, recarregar, semViolacoes, test } from './apoio.js';
 
@@ -352,7 +353,7 @@ test('escolher o LLM: um próprio, na rede de casa; e a chave de um serviço nã
   await expect(page.getByRole('radio')).toHaveCount(0); // a lista era do outro endereço
   await doLlm(page, 'Endereço').fill('http://192.168.0.7:1234/v1');
   await botao(page, 'Buscar modelos').click();
-  await page.getByText('gpt-6-luna').click();
+  await page.getByText('gpt-6-luna', { exact: true }).click();
   await expect(doLlm(page, 'Entrada')).toHaveValue('0,00');
   await botao(page, 'Testar e usar').click();
   await expect(page.locator('.recado', { hasText: 'Deu certo' })).toContainText('de graça');
@@ -837,25 +838,104 @@ test.describe('IA devagar', () => {
   });
 });
 
+// ── CAPTCHAs e a IA do painel ────────────────────────────────────────────
+const ligar = (page, nome) => page.getByRole('group', { name: 'Ligados' }).getByRole('checkbox', { name: nome });
+test('os CAPTCHAs: o dono desliga um, cria outro com a IA, experimenta e publica', async ({ page, servidor }) => {
+  await abrir(page, '/admin#/pagina/captcha');
+  await expect(page.getByText('12 de 17 ligados.')).toBeVisible();
+  const caixa = ligar(page, 'Alavanca');
+  await caixa.focus();
+  await page.keyboard.press('Space');
+  await expect(caixa).not.toBeChecked();
+  await expect(caixa, 'a lista muda e o foco fica').toBeFocused();
+  await expect(page.getByText('11 de 17 ligados.')).toBeVisible();
+
+  const descricao = page.getByLabel('Descreva o CAPTCHA');
+  await botao(page, 'Criar com IA').click();
+  await expect(descricao).toBeFocused();
+  await descricao.fill('Empurrar a pedra');
+  await botao(page, 'Criar com IA').click();
+  const recado = page.locator('.recado', { hasText: '“Empurrar a pedra” está no rascunho' });
+  await expect(recado).toBeVisible();
+  await expect(descricao).toHaveValue('');
+  await expect(page.getByText('12 de 18 ligados.')).toBeVisible();
+
+  await botao(page, 'Experimentar', recado).click();
+  const captcha = page.locator('dialog.captcha');
+  await expect(captcha).toContainText('~/verificacao/Empurrar a pedra');
+  await captcha.locator('.captcha__item').first().click();
+  await captcha.getByRole('button', { name: pt.verificar }).click();
+  await expect(captcha).toHaveCount(0);
+  await expect(botao(page, 'Experimentar', recado)).toBeFocused();
+
+  await botao(page, 'Publicar').click();
+  await expect(faixa(page)).toContainText('Versão 1 no ar.');
+  const noAr = servidor.painel.pagina.publicas().captchas.filter((c) => c.visivel).map((c) => c.slug);
+  expect(noAr).toHaveLength(12);
+  expect(noAr).not.toContain('bonde');
+  expect(noAr.some((slug) => !CAPTCHAS.some((c) => c.slug === slug)), 'o novo está no ar').toBe(true);
+});
+
+test('todo CAPTCHA desligado não se publica', async ({ page }) => {
+  await abrir(page, '/admin#/pagina/captcha');
+  for (const caixa of await page.getByRole('group', { name: 'Ligados' }).getByRole('checkbox').all()) await caixa.uncheck();
+  await expect(page.getByText('Deixe ao menos um ligado.').first()).toBeVisible();
+  await botao(page, 'Publicar').click();
+  await expect(faixa(page)).toContainText('para publicar');
+});
+
+test.describe('o site já tem LLM, e o painel, ainda não', () => {
+  test.use({ env: { PROVEDOR: 'openai', LLM_API_KEY: 'sk-do-site' } });
+  test('o painel pede a chave do OpenCode Go, e com ela passa a criar', async ({ page, servico }) => {
+    await abrir(page, '/admin#/pagina/captcha');
+    await page.getByLabel('Descreva o CAPTCHA').fill('Empurrar a pedra');
+    await botao(page, 'Criar com IA').click();
+    await page.getByRole('link', { name: 'Ver a IA do painel →' }).click();
+    const ia = page.getByRole('region', { name: 'IA do painel' });
+    await expect(ia).toContainText('Sem chave: o painel não traduz');
+    servico.falha = (_, corpo) => (corpo?.messages?.[0].content.startsWith('Reply with the JSON object {"ok"') ? json(200, { choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) : null);
+    await doLlm(page, 'Chave do OpenCode Go').fill(CHAVE);
+    await botao(page, 'Testar e guardar', ia).click();
+    await expect(ia).toContainText('Deu certo');
+    await expect(ia).toContainText('Usa a chave guardada aqui');
+    await expect(doLlm(page, 'Chave do OpenCode Go')).toHaveValue('');
+    expect(servico.pedidos.at(-1)).toMatchObject({ chave: CHAVE, url: expect.stringContaining('opencode.ai') });
+    expect(await page.content()).not.toContain(CHAVE);
+    await botao(page, 'Esquecer a chave daqui', ia).click();
+    await expect(ia).toContainText('Sem chave: o painel não traduz');
+  });
+});
+
 // ── para todos ───────────────────────────────────────────────────────────
 for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['dia', 320, 640]]) {
   test.describe(`tema ${tema} em ${width} px`, () => {
     test.use({ tema, viewport: { width, height } });
+    const conferirEm = (page) => async (onde) => {
+      await semViolacoes(page, onde);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${onde}: rolagem para o lado`).toBeLessThanOrEqual(0);
+      const baixos = await page.locator('main button').filter({ visible: true }).evaluateAll((todos) => todos.filter((b) => b.offsetHeight < 24).map((b) => b.getAttribute('aria-label') ?? b.textContent));
+      expect(baixos, `${onde}: baixos demais para o dedo, se a linha quebrar`).toEqual([]);
+    };
     test('todas as telas passam nas regras de acessibilidade e cabem na largura', async ({ page, servidor }) => {
+      const conferir = conferirEm(page);
       for (const nome of ['melancia', 'carro']) await servidor.criar(nome);
       servidor.painel.orbitas.agir('car', 'tirar');
       servidor.painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'No ar' } });
-      const conferir = async (onde) => {
-        await semViolacoes(page, onde);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${onde}: rolagem para o lado`).toBeLessThanOrEqual(0);
-        const baixos = await page.locator('main button').filter({ visible: true }).evaluateAll((todos) => todos.filter((b) => b.offsetHeight < 24).map((b) => b.getAttribute('aria-label') ?? b.textContent));
-        expect(baixos, `${onde}: baixos demais para o dedo, se a linha quebrar`).toEqual([]);
-      };
-      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/identidade', 'Nome completo'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', 'Pergunta 1: qualia'], ['#/pagina/privacidade', 'Seções'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
+      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/identidade', 'Nome completo'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', '12 de 17 ligados.'], ['#/pagina/privacidade', 'Seções'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
         await abrir(page, `/admin${endereco}`);
         await expect(page.getByText(pronto, { exact: true }).filter({ visible: true }).first()).toBeVisible();
         await conferir(endereco);
       }
+    });
+
+    test('e também com erros, mudanças e textos da IA', async ({ page }) => {
+      const conferir = conferirEm(page);
+      await abrir(page, '/admin#/pagina/captcha');
+      await page.getByLabel('Descreva o CAPTCHA').fill('Empurrar a pedra');
+      await botao(page, 'Criar com IA').click();
+      await botao(page, 'Ver os textos').click();
+      await conferir('CAPTCHA criado pela IA');
+      await botao(page, 'Descartar').click();
       await abrir(page, '/admin#/pagina/projetos');
       await botao(page, 'Novo projeto').click();
       await botao(page, 'Publicar').click();
@@ -950,7 +1030,7 @@ test.describe('alto contraste', () => {
     await comBorda(page, '.versao', 2);
     await abrir(page, '/admin#/llm');
     await expect(emUso(page)).toBeVisible();
-    await comBorda(page, 'main .alv-borda', 12); // o que está em uso, 9 campos, buscar e testar
+    await comBorda(page, 'main .alv-borda', 15); // o que está em uso, 9 campos, buscar e testar; na IA do painel, 2 campos e testar
   });
 });
 

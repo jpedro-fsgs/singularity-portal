@@ -62,6 +62,9 @@ const T = {
     morcegoRotulo: 'Sua descrição',
     tabua: (n) => `tábua ${n}`,
     agoraMenos: 'há 6 min',
+    gestos: { eixo: 'Posição da peça', giro: 'Giro do objeto', ouvir: 'ouvir', ouvindo: 'ouvindo…', resposta: 'Sua resposta', humanidade: 'humanidade', analisando: 'analisando…', palavra: 'Palavra distorcida', outraVez: 'recomeçar' },
+    ritual: { surgindo: 'algo está surgindo', existe: 'agora existe', orbita: 'órbita de raio {raio} · uma volta a cada {volta} s', seguir: 'pôr em órbita →', caminho: 'a caminho da órbita', voltar: 'voltar à página →' }, // {raio}: a distância da singularidade. {volta}: segundos
+    criarOutro: 'criar outro objeto',
     seuObjeto: 'seu objeto',
     carregando: 'Carregando…',
     sem3d: 'O 3D não abriu desta vez. Recarregue a página para tentar de novo.',
@@ -120,10 +123,10 @@ const T = {
       visitas: {
         titulo: 'Suas visitas',
         texto: [
-          'Um cookie guarda um código sorteado. É com ele que o site sabe que você voltou e escolhe a frase da chegada. No servidor ficam quantas vezes você veio, quando foi a última e o que criou por último, ligados a esse código. Nem nome, nem e-mail.',
+          'Um cookie guarda um código sorteado. É com ele que o site sabe que você voltou e escolhe a frase da chegada. No servidor ficam quantas vezes você veio, quando foi a última e os últimos objetos que criou, ligados a esse código. Assim ele também sabe quantos seus estão em órbita, porque há um limite. Nem nome, nem e-mail.',
           'Quem passa um ano sem voltar é esquecido. Quem pede também, na hora. Nada disso vai para as cópias de segurança, e abrir esta página não conta como visita.',
         ],
-        quadro: 'O que o site lembra de você agora', vezes: 'visitas', ultima: 'última', criou: 'último objeto',
+        quadro: 'O que o site lembra de você agora', vezes: 'visitas', ultima: 'última', criou: 'seus objetos',
         nada: 'Nada. Nenhuma visita deste navegador foi contada.', naoContar: 'não contar minhas visitas',
       },
       ip: {
@@ -135,7 +138,7 @@ const T = {
         texto: ['Cookies e anotações: só os desta lista, e todos deste site. Dá para apagar nas configurações do navegador.'],
         itens: {
           visita: 'O código das suas visitas, ou o pedido para não contar. O prazo recomeça a cada visita.',
-          objeto: 'Qual dos objetos em órbita é o seu.',
+          objeto: 'Quais dos objetos em órbita são seus.',
           tema: 'O tema que você escolheu, noite ou dia.',
           movimento: 'Se você pausou o movimento.',
           capacidade: 'O resultado do teste que escolhe entre o 3D e a versão leve.',
@@ -186,6 +189,9 @@ const T = {
     morcegoRotulo: 'Your description',
     tabua: (n) => `plank ${n}`,
     agoraMenos: '6 min ago',
+    gestos: { eixo: 'Position of the piece', giro: 'Rotation of the object', ouvir: 'listen', ouvindo: 'listening…', resposta: 'Your answer', humanidade: 'humanity', analisando: 'analyzing…', palavra: 'Distorted word', outraVez: 'start over' },
+    ritual: { surgindo: 'something is coming into being', existe: 'now it exists', orbita: 'orbit of radius {raio} · one turn every {volta} s', seguir: 'send into orbit →', caminho: 'on its way to orbit', voltar: 'back to the page →' }, // {raio}: a distância da singularidade. {volta}: segundos
+    criarOutro: 'create another object',
     seuObjeto: 'your object',
     carregando: 'Loading…',
     sem3d: 'The 3D didn\'t open this time. Reload the page to try again.',
@@ -244,10 +250,10 @@ const T = {
       visitas: {
         titulo: 'Your visits',
         texto: [
-          'A cookie holds a random code. That\'s how the site knows you came back and picks the welcome line. The server keeps how many times you came, when the last one was and the last thing you created, tied to that code. No name, no email.',
+          'A cookie holds a random code. That\'s how the site knows you came back and picks the welcome line. The server keeps how many times you came, when the last one was and the last things you created, tied to that code. That\'s also how it knows how many of yours are in orbit, because there is a limit. No name, no email.',
           'Stay away for a year and you\'re forgotten. Ask for it and it happens right away. None of this goes into the backups, and opening this page doesn\'t count as a visit.',
         ],
-        quadro: 'What the site remembers about you right now', vezes: 'visits', ultima: 'last one', criou: 'last object',
+        quadro: 'What the site remembers about you right now', vezes: 'visits', ultima: 'last one', criou: 'your objects',
         nada: 'Nothing. No visit from this browser has been counted.', naoContar: 'don\'t count my visits',
       },
       ip: {
@@ -259,7 +265,7 @@ const T = {
         texto: ['Cookies and notes: only the ones on this list, all of them from this site. You can clear them in your browser settings.'],
         itens: {
           visita: 'The code for your visits, or your request not to count them. The clock restarts on every visit.',
-          objeto: 'Which of the objects in orbit is yours.',
+          objeto: 'Which of the objects in orbit are yours.',
           tema: 'The theme you picked, night or day.',
           movimento: 'Whether you paused the motion.',
           capacidade: 'The result of the test that picks between 3D and the light version.',
@@ -310,6 +316,9 @@ const T = {
     morcegoRotulo: 'Tu descripción',
     tabua: (n) => `tabla ${n}`,
     agoraMenos: 'hace 6 min',
+    gestos: { eixo: 'Posición de la pieza', giro: 'Giro del objeto', ouvir: 'escuchar', ouvindo: 'escuchando…', resposta: 'Tu respuesta', humanidade: 'humanidad', analisando: 'analizando…', palavra: 'Palabra distorsionada', outraVez: 'empezar de nuevo' },
+    ritual: { surgindo: 'algo está surgiendo', existe: 'ahora existe', orbita: 'órbita de radio {raio} · una vuelta cada {volta} s', seguir: 'poner en órbita →', caminho: 'camino a la órbita', voltar: 'volver a la página →' }, // {raio}: a distância da singularidade. {volta}: segundos
+    criarOutro: 'crear otro objeto',
     seuObjeto: 'tu objeto',
     carregando: 'Cargando…',
     sem3d: 'El 3D no se abrió esta vez. Recarga la página para intentarlo de nuevo.',
@@ -368,10 +377,10 @@ const T = {
       visitas: {
         titulo: 'Tus visitas',
         texto: [
-          'Una cookie guarda un código al azar. Con él, el sitio sabe que volviste y elige la frase de bienvenida. En el servidor quedan cuántas veces viniste, cuándo fue la última y lo último que creaste, ligados a ese código. Ni nombre ni correo.',
+          'Una cookie guarda un código al azar. Con él, el sitio sabe que volviste y elige la frase de bienvenida. En el servidor quedan cuántas veces viniste, cuándo fue la última y los últimos objetos que creaste, ligados a ese código. Así también sabe cuántos tuyos hay en órbita, porque hay un límite. Ni nombre ni correo.',
           'Quien pasa un año sin volver queda en el olvido. Quien lo pide también, al instante. Nada de esto va a las copias de seguridad, y abrir esta página no cuenta como visita.',
         ],
-        quadro: 'Lo que el sitio recuerda de ti ahora', vezes: 'visitas', ultima: 'última', criou: 'último objeto',
+        quadro: 'Lo que el sitio recuerda de ti ahora', vezes: 'visitas', ultima: 'última', criou: 'tus objetos',
         nada: 'Nada. No se ha contado ninguna visita de este navegador.', naoContar: 'no contar mis visitas',
       },
       ip: {
@@ -383,7 +392,7 @@ const T = {
         texto: ['Cookies y notas: solo las de esta lista, y todas de este sitio. Puedes borrarlas en la configuración del navegador.'],
         itens: {
           visita: 'El código de tus visitas, o el pedido de no contarlas. El plazo vuelve a empezar en cada visita.',
-          objeto: 'Cuál de los objetos en órbita es el tuyo.',
+          objeto: 'Cuáles de los objetos en órbita son tuyos.',
           tema: 'El tema que elegiste, noche o día.',
           movimento: 'Si pausaste el movimiento.',
           capacidade: 'El resultado de la prueba que elige entre el 3D y la versión ligera.',
@@ -434,6 +443,9 @@ const T = {
     morcegoRotulo: '你的描述',
     tabua: (n) => `木板 ${n}`,
     agoraMenos: '6 分钟前',
+    gestos: { eixo: '拼图的位置', giro: '物体的旋转角度', ouvir: '播放', ouvindo: '正在播放…', resposta: '你的回答', humanidade: '人性', analisando: '正在分析…', palavra: '扭曲的文字', outraVez: '重新开始' },
+    ritual: { surgindo: '有什么正在显现', existe: '现在，它存在了', orbita: '轨道半径 {raio} · 每 {volta} 秒一圈', seguir: '送入轨道 →', caminho: '正在前往轨道', voltar: '返回页面 →' }, // {raio}: a distância da singularidade. {volta}: segundos
+    criarOutro: '再创造一个物体',
     seuObjeto: '你的物体',
     carregando: '加载中…',
     sem3d: '这次没能打开 3D。请刷新页面再试一次。',
@@ -492,10 +504,10 @@ const T = {
       visitas: {
         titulo: '你的造访',
         texto: [
-          '一个 cookie 里存着一个随机代码。网站靠它知道你又回来了，并挑选欢迎语。服务器上保存的是你来过几次、上次是什么时候、最后创造了什么，都只与这个代码相连。没有姓名，也没有邮箱。',
+          '一个 cookie 里存着一个随机代码。网站靠它知道你又回来了，并挑选欢迎语。服务器上保存的是你来过几次、上次是什么时候、最近创造了哪些物体，都只与这个代码相连。网站也靠它知道你有几个物体在轨道上，因为数量有上限。没有姓名，也没有邮箱。',
           '一年没有再来的人会被忘掉。提出要求的人也会，而且立刻生效。这些都不会进入备份，打开这个页面也不算一次造访。',
         ],
-        quadro: '本站此刻记得的关于你的事', vezes: '造访次数', ultima: '上次造访', criou: '最后创造的物体',
+        quadro: '本站此刻记得的关于你的事', vezes: '造访次数', ultima: '上次造访', criou: '你的物体',
         nada: '什么都没有。这个浏览器还没有被记录过造访。', naoContar: '不要记录我的造访',
       },
       ip: {
@@ -507,7 +519,7 @@ const T = {
         texto: ['cookie 和本地记录：只有这份清单上的，而且全部来自本站。你可以在浏览器设置里清除。'],
         itens: {
           visita: '你的造访代码，或者不要记录的请求。每次造访都会重新计时。',
-          objeto: '轨道上哪个物体是你的。',
+          objeto: '轨道上哪些物体是你的。',
           tema: '你选择的主题：夜或日。',
           movimento: '你是否暂停了动效。',
           capacidade: '用来在 3D 和轻量版之间做选择的测试结果。',
@@ -530,55 +542,84 @@ const T = {
 };
 
 /** CAPTCHA: tipo da interação + textos por idioma. Toda resposta passa. */
+/** As perguntas que vêm com o site. O gesto de cada uma, e quais começam ligadas, estão em captchas.js. */
 const CAPTCHA = {
-  pt: [
-    { pergunta: 'Selecione todas as imagens que contêm qualia.', comentario: 'Você viu o vermelho ou só processou 700 nm? Pode passar.' },
-    { pergunta: 'Eu tenho experiência subjetiva.', comentario: 'Exatamente o que um zumbi filosófico diria. Aprovado mesmo assim.' },
-    { pergunta: 'Você está sonhando agora?', opcoes: ['Sim', 'Não', 'Sou uma borboleta sonhando que é gente'], comentario: 'Descartes também não tinha certeza.' },
-    { pergunta: 'Selecione as tábuas que ainda são do Navio de Teseu original.', comentario: 'Todas. Nenhuma. O navio continua sendo seu.' },
-    { pergunta: 'Arraste até o ponto em que o monte de areia deixa de ser um monte.', comentario: 'Ninguém sabe. Você chutou com convicção, e isso é bem humano.' },
-    { pergunta: 'Descreva como é ser um morcego.', comentario: 'Nagel também não conseguiu.' },
-    { pergunta: 'Qual destas frases você entende de verdade?', comentario: 'O Quarto Chinês respondeu a mesma coisa.' },
-    { pergunta: 'Este site existe quando ninguém está olhando?', comentario: 'Berkeley diz que não. Por sorte, você está olhando.' },
-    { pergunta: 'Puxe a alavanca para enviar seu objeto ao trilho de cima.', comentario: 'Ninguém se feriu. Talvez uma melancia em outra linha do tempo.' },
-    { pergunta: 'Selecione as fotos que provam que o mundo existia há mais de 5 minutos.', comentario: 'Russell diria que nenhuma prova isso. Mas confiamos em você.' },
-  ],
-  en: [
-    { pergunta: 'Select all images that contain qualia.', comentario: 'Did you see red, or just process 700 nm? You may pass.' },
-    { pergunta: 'I have subjective experience.', comentario: 'Exactly what a philosophical zombie would say. Approved anyway.' },
-    { pergunta: 'Are you dreaming right now?', opcoes: ['Yes', 'No', 'I\'m a butterfly dreaming I\'m a person'], comentario: 'Descartes wasn\'t sure either.' },
-    { pergunta: 'Select the planks that are still from the original Ship of Theseus.', comentario: 'All of them. None of them. The ship is still yours.' },
-    { pergunta: 'Drag to the point where the heap of sand stops being a heap.', comentario: 'Nobody knows. You guessed with conviction, which is very human.' },
-    { pergunta: 'Describe what it\'s like to be a bat.', comentario: 'Nagel couldn\'t either.' },
-    { pergunta: 'Which of these sentences do you truly understand?', comentario: 'The Chinese Room gave the same answer.' },
-    { pergunta: 'Does this site exist when no one is looking?', comentario: 'Berkeley says no. Luckily, you\'re looking.' },
-    { pergunta: 'Pull the lever to send your object to the upper track.', comentario: 'No one was hurt. Except maybe a watermelon in another timeline.' },
-    { pergunta: 'Select the photos that prove the world existed more than 5 minutes ago.', comentario: 'Russell would say none of them do. But we trust you.' },
-  ],
-  es: [
-    { pergunta: 'Selecciona todas las imágenes que contengan qualia.', comentario: '¿Viste el rojo o solo procesaste 700 nm? Puedes pasar.' },
-    { pergunta: 'Tengo experiencia subjetiva.', comentario: 'Justo lo que diría un zombi filosófico. Aprobado de todos modos.' },
-    { pergunta: '¿Estás soñando ahora mismo?', opcoes: ['Sí', 'No', 'Soy una mariposa que sueña que es persona'], comentario: 'Descartes tampoco estaba seguro.' },
-    { pergunta: 'Selecciona las tablas que aún son del Barco de Teseo original.', comentario: 'Todas. Ninguna. El barco sigue siendo tuyo.' },
-    { pergunta: 'Arrastra hasta el punto en que el montón de arena deja de ser un montón.', comentario: 'Nadie lo sabe. Elegiste con convicción, y eso es muy humano.' },
-    { pergunta: 'Describe cómo es ser un murciélago.', comentario: 'Nagel tampoco pudo.' },
-    { pergunta: '¿Cuál de estas frases entiendes de verdad?', comentario: 'La Habitación China respondió lo mismo.' },
-    { pergunta: '¿Este sitio existe cuando nadie lo está mirando?', comentario: 'Berkeley dice que no. Por suerte, tú lo estás mirando.' },
-    { pergunta: 'Tira de la palanca para enviar tu objeto a la vía de arriba.', comentario: 'Nadie salió herido. Salvo quizá una sandía en otra línea temporal.' },
-    { pergunta: 'Selecciona las fotos que prueban que el mundo existía hace más de 5 minutos.', comentario: 'Russell diría que ninguna lo prueba. Pero confiamos en ti.' },
-  ],
-  'zh-Hans': [
-    { pergunta: '请选择所有包含感质的图片。', comentario: '你看到的是红色，还是只处理了700纳米的光？可以通过。' },
-    { pergunta: '我拥有主观体验。', comentario: '哲学僵尸也会这么说。不过还是通过了。' },
-    { pergunta: '你现在是在做梦吗？', opcoes: ['是', '否', '我是一只梦见自己是人的蝴蝶'], comentario: '庄子也不确定。' },
-    { pergunta: '请选出仍属于原来那艘忒修斯之船的木板。', comentario: '全部都是。全部都不是。船还是你的。' },
-    { pergunta: '拖动到沙堆不再是沙堆的那一点。', comentario: '没人知道。你答得很笃定，这很像人类。' },
-    { pergunta: '描述一下作为一只蝙蝠是什么感觉。', comentario: '内格尔也没做到。' },
-    { pergunta: '以下哪句话你真正理解？', comentario: '中文屋也是这么回答的。' },
-    { pergunta: '没人看的时候，这个网站还存在吗？', comentario: '贝克莱说不存在。幸好你在看。' },
-    { pergunta: '拉动拉杆，把你的物体送到上面的轨道。', comentario: '没有人受伤。也许另一条时间线上的一个西瓜除外。' },
-    { pergunta: '请选出能证明世界在五分钟前就已存在的照片。', comentario: '罗素会说哪张都证明不了。但我们相信你。' },
-  ],
+  pt: {
+    checkbox: { pergunta: 'Não sou um robô. Acho.', comentario: 'Exatamente o que um zumbi filosófico diria. Aprovado mesmo assim.' },
+    qualia: { pergunta: 'Selecione todas as imagens que contêm qualia. Continue até não sobrar nenhuma.', comentario: 'Sempre sobra uma. Você viu o vermelho ou só processou 700 nm?' },
+    palavra: { pergunta: 'Digite a palavra que você vê.', opcoes: ['nada'], comentario: 'Você leu nada e escreveu alguma coisa. Sartre tomaria nota.' },
+    encaixe: { pergunta: 'Deslize a peça até o lugar dela no mundo.', comentario: 'Encaixou. Com gente, costuma demorar mais.' },
+    prumo: { pergunta: 'Gire o objeto até ele ficar de pé.', comentario: 'De pé em relação a quê? Aqui em cima não há chão.' },
+    instante: { pergunta: 'Aperte e segure o momento presente.', opcoes: ['segurar'], comentario: 'Escapou. Sempre escapa.' },
+    ordem: { pergunta: 'Clique na ordem em que as coisas acontecem.', opcoes: ['essência', 'sentido', 'existência', 'café'], comentario: 'Sartre põe a existência primeiro. Sobre o café, não há consenso.' },
+    sorites: { pergunta: 'Arraste até o ponto em que o monte de areia deixa de ser um monte.', comentario: 'Ninguém sabe. Você chutou com convicção, e isso é bem humano.' },
+    silencio: { pergunta: 'Ouça a gravação e digite o que o vazio disse.', comentario: 'Foi isso mesmo. John Cage aprovaria.' },
+    pontuacao: { pergunta: 'Nada a fazer. Estamos só observando como você existe.', comentario: 'Meio humano, meio hábito. Serve.' },
+    bonde: { pergunta: 'Puxe a alavanca para enviar seu objeto ao trilho de cima.', comentario: 'Ninguém se feriu. Talvez uma melancia em outra linha do tempo.' },
+    russell: { pergunta: 'Selecione as fotos que provam que o mundo existia há mais de 5 minutos.', comentario: 'Russell diria que nenhuma prova isso. Mas confiamos em você.' },
+    teseu: { pergunta: 'Selecione as tábuas que ainda são do Navio de Teseu original.', comentario: 'Todas. Nenhuma. O navio continua sendo seu.' },
+    quarto: { pergunta: 'Qual destas frases você entende de verdade?', comentario: 'O Quarto Chinês respondeu a mesma coisa.' },
+    sonho: { pergunta: 'Você está sonhando agora?', opcoes: ['Sim', 'Não', 'Sou uma borboleta sonhando que é gente'], comentario: 'Descartes também não tinha certeza.' },
+    berkeley: { pergunta: 'Este site existe quando ninguém está olhando?', comentario: 'Berkeley diz que não. Por sorte, você está olhando.' },
+    morcego: { pergunta: 'Descreva como é ser um morcego.', comentario: 'Nagel também não conseguiu.' },
+  },
+  en: {
+    checkbox: { pergunta: 'I\'m not a robot. I think.', comentario: 'Exactly what a philosophical zombie would say. Approved anyway.' },
+    qualia: { pergunta: 'Select all images that contain qualia. Keep going until there are none left.', comentario: 'There is always one left. Did you see red, or just process 700 nm?' },
+    palavra: { pergunta: 'Type the word you see.', opcoes: ['nothing'], comentario: 'You read nothing and wrote something. Sartre would take notes.' },
+    encaixe: { pergunta: 'Slide the piece to its place in the world.', comentario: 'It fits. With people, it usually takes longer.' },
+    prumo: { pergunta: 'Rotate the object until it is upright.', comentario: 'Upright relative to what? There is no floor up here.' },
+    instante: { pergunta: 'Press and hold the present moment.', opcoes: ['hold'], comentario: 'It got away. It always does.' },
+    ordem: { pergunta: 'Click in the order in which things happen.', opcoes: ['essence', 'meaning', 'existence', 'coffee'], comentario: 'Sartre puts existence first. On coffee, there is no consensus.' },
+    sorites: { pergunta: 'Drag to the point where the heap of sand stops being a heap.', comentario: 'Nobody knows. You guessed with conviction, which is very human.' },
+    silencio: { pergunta: 'Listen to the recording and type what the void said.', comentario: 'That\'s exactly it. John Cage would approve.' },
+    pontuacao: { pergunta: 'Nothing to do. We\'re just watching how you exist.', comentario: 'Half human, half habit. Good enough.' },
+    bonde: { pergunta: 'Pull the lever to send your object to the upper track.', comentario: 'No one was hurt. Except maybe a watermelon in another timeline.' },
+    russell: { pergunta: 'Select the photos that prove the world existed more than 5 minutes ago.', comentario: 'Russell would say none of them do. But we trust you.' },
+    teseu: { pergunta: 'Select the planks that are still from the original Ship of Theseus.', comentario: 'All of them. None of them. The ship is still yours.' },
+    quarto: { pergunta: 'Which of these sentences do you truly understand?', comentario: 'The Chinese Room gave the same answer.' },
+    sonho: { pergunta: 'Are you dreaming right now?', opcoes: ['Yes', 'No', 'I\'m a butterfly dreaming I\'m a person'], comentario: 'Descartes wasn\'t sure either.' },
+    berkeley: { pergunta: 'Does this site exist when no one is looking?', comentario: 'Berkeley says no. Luckily, you\'re looking.' },
+    morcego: { pergunta: 'Describe what it\'s like to be a bat.', comentario: 'Nagel couldn\'t either.' },
+  },
+  es: {
+    checkbox: { pergunta: 'No soy un robot. Creo.', comentario: 'Justo lo que diría un zombi filosófico. Aprobado de todos modos.' },
+    qualia: { pergunta: 'Selecciona todas las imágenes que contengan qualia. Sigue hasta que no quede ninguna.', comentario: 'Siempre queda una. ¿Viste el rojo o solo procesaste 700 nm?' },
+    palavra: { pergunta: 'Escribe la palabra que ves.', opcoes: ['nada'], comentario: 'Leíste nada y escribiste algo. Sartre tomaría nota.' },
+    encaixe: { pergunta: 'Desliza la pieza hasta su lugar en el mundo.', comentario: 'Encajó. Con las personas suele tardar más.' },
+    prumo: { pergunta: 'Gira el objeto hasta que quede de pie.', comentario: '¿De pie respecto a qué? Aquí arriba no hay suelo.' },
+    instante: { pergunta: 'Mantén presionado el momento presente.', opcoes: ['sostener'], comentario: 'Se escapó. Siempre se escapa.' },
+    ordem: { pergunta: 'Haz clic en el orden en que suceden las cosas.', opcoes: ['esencia', 'sentido', 'existencia', 'café'], comentario: 'Sartre pone la existencia primero. Sobre el café no hay consenso.' },
+    sorites: { pergunta: 'Arrastra hasta el punto en que el montón de arena deja de ser un montón.', comentario: 'Nadie lo sabe. Elegiste con convicción, y eso es muy humano.' },
+    silencio: { pergunta: 'Escucha la grabación y escribe lo que dijo el vacío.', comentario: 'Eso mismo. John Cage lo aprobaría.' },
+    pontuacao: { pergunta: 'No hay nada que hacer. Solo observamos cómo existes.', comentario: 'Mitad humano, mitad costumbre. Sirve.' },
+    bonde: { pergunta: 'Tira de la palanca para enviar tu objeto a la vía de arriba.', comentario: 'Nadie salió herido. Salvo quizá una sandía en otra línea temporal.' },
+    russell: { pergunta: 'Selecciona las fotos que prueban que el mundo existía hace más de 5 minutos.', comentario: 'Russell diría que ninguna lo prueba. Pero confiamos en ti.' },
+    teseu: { pergunta: 'Selecciona las tablas que aún son del Barco de Teseo original.', comentario: 'Todas. Ninguna. El barco sigue siendo tuyo.' },
+    quarto: { pergunta: '¿Cuál de estas frases entiendes de verdad?', comentario: 'La Habitación China respondió lo mismo.' },
+    sonho: { pergunta: '¿Estás soñando ahora mismo?', opcoes: ['Sí', 'No', 'Soy una mariposa que sueña que es persona'], comentario: 'Descartes tampoco estaba seguro.' },
+    berkeley: { pergunta: '¿Este sitio existe cuando nadie lo está mirando?', comentario: 'Berkeley dice que no. Por suerte, tú lo estás mirando.' },
+    morcego: { pergunta: 'Describe cómo es ser un murciélago.', comentario: 'Nagel tampoco pudo.' },
+  },
+  'zh-Hans': {
+    checkbox: { pergunta: '我不是机器人。应该不是。', comentario: '哲学僵尸也会这么说。不过还是通过了。' },
+    qualia: { pergunta: '请选择所有包含感质的图片，直到一张不剩。', comentario: '总会剩下一张。你看到的是红色，还是只处理了 700 纳米的光？' },
+    palavra: { pergunta: '请输入你看到的字。', opcoes: ['虚无'], comentario: '你读到的是虚无，写下的却是某物。萨特会记下来的。' },
+    encaixe: { pergunta: '把这块拼图滑到它在世界中的位置。', comentario: '刚好合适。换成人的话，通常要更久。' },
+    prumo: { pergunta: '旋转物体，直到它站直。', comentario: '相对于什么站直？这上面没有地面。' },
+    instante: { pergunta: '按住当下这一刻。', opcoes: ['按住'], comentario: '溜走了。它总是会溜走。' },
+    ordem: { pergunta: '请按事情发生的先后顺序点击。', opcoes: ['本质', '意义', '存在', '咖啡'], comentario: '萨特把存在排在第一。至于咖啡，尚无共识。' },
+    sorites: { pergunta: '拖动到沙堆不再是沙堆的那一点。', comentario: '没人知道。你答得很笃定，这很像人类。' },
+    silencio: { pergunta: '请听录音，输入虚空说了什么。', comentario: '正是这样。约翰·凯奇会赞同的。' },
+    pontuacao: { pergunta: '你什么都不用做。我们只是在观察你如何存在。', comentario: '一半是人，一半是习惯。够用了。' },
+    bonde: { pergunta: '拉动拉杆，把你的物体送到上面的轨道。', comentario: '没有人受伤。也许另一条时间线上的一个西瓜除外。' },
+    russell: { pergunta: '请选出能证明世界在五分钟前就已存在的照片。', comentario: '罗素会说哪张都证明不了。但我们相信你。' },
+    teseu: { pergunta: '请选出仍属于原来那艘忒修斯之船的木板。', comentario: '全部都是。全部都不是。船还是你的。' },
+    quarto: { pergunta: '以下哪句话你真正理解？', comentario: '中文屋也是这么回答的。' },
+    sonho: { pergunta: '你现在是在做梦吗？', opcoes: ['是', '否', '我是一只梦见自己是人的蝴蝶'], comentario: '庄子也不确定。' },
+    berkeley: { pergunta: '没人看的时候，这个网站还存在吗？', comentario: '贝克莱说不存在。幸好你在看。' },
+    morcego: { pergunta: '描述一下作为一只蝙蝠是什么感觉。', comentario: '内格尔也没做到。' },
+  },
 };
 
 /** Opções do Quarto Chinês: em chinês para pt/en/es; em hindi (devanágari) na versão zh. */
@@ -586,8 +627,6 @@ const QUARTO = {
   chines: [{ texto: '我在一个房间里。', lang: 'zh-Hans' }, { texto: '我不懂中文。', lang: 'zh-Hans' }, { texto: '这句话是对的。', lang: 'zh-Hans' }],
   hindi: [{ texto: 'मैं एक कमरे में हूँ।', lang: 'hi' }, { texto: 'मुझे हिंदी नहीं आती।', lang: 'hi' }, { texto: 'यह वाक्य सही है।', lang: 'hi' }],
 };
-
-export const TIPOS_CAPTCHA = ['qualia', 'checkbox', 'sonho', 'teseu', 'sorites', 'morcego', 'quarto', 'berkeley', 'bonde', 'russell'];
 
 const ESPERA = {
   pt: ['colapsando a função de onda…', 'negociando com a entropia…', 'tirando algo do nada…', 'compilando a existência…', 'consultando o vazio…'],
@@ -603,9 +642,10 @@ const PROPAGANDA = {
     cache: 'Alguém já desejou isso antes de você. Ideias originais, eu faço sob encomenda.',
     meta: 'Esse milagre eu não faço com um prompt. Mas dá para conversar.',
     gibberish: 'Nem o Verbo entendeu isso. Se a sua ideia ainda está confusa, eu ajudo a dar forma.',
-    obsceno: 'Nem no Gênesis criaram isso. Projetos decentes, porém, eu topo.',
+    obsceno: 'Isso é proibido, e você foi denunciado à polícia interestelar. Não deixe o seu sistema estelar atual até a chegada dos agentes.',
     dismiss: 'Sem criar nada hoje? Tudo bem. Quando quiser criar algo de verdade, estou aqui.',
     limite_ip: 'Até Deus descansou no sétimo dia. Volte em uma hora, ou fale comigo agora.',
+    limite_objetos: 'Você já tem objetos demais em órbita, e a gravidade reclama. Quando um deles sair, cabe outro.', // extra
     teto_diario: 'O universo bateu a cota de criação de hoje. Eu não tenho cota.',
     leve: 'Seu aparelho pediu descanso. Para ver o universo completo, abra num PC. Enquanto isso: eu faço coisas que rodam em qualquer lugar.',
     levePc: 'Seu computador pediu descanso. O universo completo precisa de uma máquina mais forte. Enquanto isso: eu faço coisas que rodam em qualquer lugar.', // extra
@@ -618,9 +658,10 @@ const PROPAGANDA = {
     cache: 'Someone already wished for this before you. Original ideas, I make to order.',
     meta: 'That miracle I can\'t pull off with a prompt. But we can talk.',
     gibberish: 'Not even the Word understood that. If your idea is still fuzzy, I can help give it shape.',
-    obsceno: 'Not even Genesis created that. Decent projects, though, I\'m in.',
+    obsceno: 'That is forbidden, and you have been reported to the interstellar police. Do not leave your current star system until the agents arrive.',
     dismiss: 'Not creating anything today? That\'s fine. When you want to create something real, I\'m here.',
     limite_ip: 'Even God rested on the seventh day. Come back in an hour, or talk to me now.',
+    limite_objetos: 'You already have too many objects in orbit, and gravity is complaining. When one of them leaves, there is room for another.', // extra
     teto_diario: 'The universe has hit today\'s creation quota. I don\'t have one.',
     leve: 'Your device asked for a break. To see the full universe, open this on a PC. Meanwhile: I build things that run anywhere.',
     levePc: 'Your computer asked for a break. The full universe needs a stronger machine. Meanwhile: I build things that run anywhere.', // extra
@@ -633,9 +674,10 @@ const PROPAGANDA = {
     cache: 'Alguien ya deseó esto antes que tú. Las ideas originales las hago por encargo.',
     meta: 'Ese milagro no lo hago con un prompt. Pero podemos hablar.',
     gibberish: 'Ni el Verbo entendió eso. Si tu idea todavía está confusa, te ayudo a darle forma.',
-    obsceno: 'Ni en el Génesis crearon eso. Proyectos decentes, en cambio, me apunto.',
+    obsceno: 'Eso está prohibido, y ya te denunciamos a la policía interestelar. No abandones tu sistema estelar actual hasta que lleguen los agentes.',
     dismiss: '¿Nada que crear hoy? Está bien. Cuando quieras crear algo de verdad, aquí estoy.',
     limite_ip: 'Hasta Dios descansó el séptimo día. Vuelve en una hora, o háblame ahora.',
+    limite_objetos: 'Ya tienes demasiados objetos en órbita, y la gravedad se queja. Cuando uno de ellos salga, cabe otro.', // extra
     teto_diario: 'El universo agotó su cuota de creación de hoy. Yo no tengo cuota.',
     leve: 'Tu dispositivo pidió un descanso. Para ver el universo completo, ábrelo en una computadora. Mientras tanto: hago cosas que funcionan en cualquier lugar.',
     levePc: 'Tu computadora pidió un descanso. El universo completo necesita una máquina más potente. Mientras tanto: hago cosas que funcionan en cualquier lugar.', // extra
@@ -648,9 +690,10 @@ const PROPAGANDA = {
     cache: '已经有人许过这个愿了。原创的想法，我可以为你定制。',
     meta: '这个奇迹，靠一句提示词可做不到。不过我们可以聊聊。',
     gibberish: '连"道"都没听懂。如果你的想法还很模糊，我可以帮你让它成形。',
-    obsceno: '创世记里都没造过这个。正经项目的话，我很乐意。',
+    obsceno: '这是被禁止的，你已被举报给星际警察。在探员到达之前，请不要离开你目前所在的恒星系。',
     dismiss: '今天什么都不创造？没关系。想做点真东西的时候，我在这里。',
     limite_ip: '连上帝第七天都要安息。一小时后再来，或者现在就联系我。',
+    limite_objetos: '你在轨道上的物体已经太多了，引力都有意见了。等其中一个离开，就能再放一个。', // extra
     teto_diario: '宇宙今天的创造额度用完了。我可没有额度。',
     leve: '你的设备想休息一下。想看完整的宇宙，请用电脑打开。与此同时：我做的东西在哪儿都能运行。',
     levePc: '你的电脑想休息一下。完整的宇宙需要更强的机器。与此同时：我做的东西在哪儿都能运行。', // extra

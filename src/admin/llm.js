@@ -3,6 +3,7 @@
 import { el } from '../app/dom.js';
 import { pedir } from './api.js';
 import { desenhar } from './desenho.js';
+import { criarIaDoPainel } from './ia.js';
 import { anunciar, cabecalho, campoDeEscolha, campoDeTexto, carregando, custo, decimal, discreto, dolares, naoCarregou, ocupar, principal, quando, secundario, subtitulo } from './pecas.js';
 
 const OUTRO = { id: 'outro', nome: 'Outro serviço', enderecos: {}, sugestao: null }; // o mesmo id de server/painel/llm.js
@@ -50,7 +51,7 @@ function criarRecado() {
 }
 
 export function telaLlm() {
-  const corpo = el('div', { class: 'tela-corpo' }, carregando());
+  const corpo = el('div', { class: 'tela-corpo' }, carregando()), iaDoPainel = criarIaDoPainel({ criarRecado, porques: PORQUES });
   let estado = null;  // o que está em uso e o que dá para escolher
   let modelos = [];   // a lista que o serviço mandou
   let precoDe = '';   // o modelo de quem é o preço que a tela pôs nos campos: trocado o modelo, ele não vale mais
@@ -288,7 +289,7 @@ export function telaLlm() {
   async function carregar() {
     try {
       valer(await pedir('GET', '/llm'));
-      corpo.replaceChildren(cartoes, volta, recadoDoUso.elemento, subtitulo(estado.conexao ? 'Trocar' : 'Escolher'), el('div', { class: 'llm' }, daConexao, doModelo));
+      corpo.replaceChildren(cartoes, volta, recadoDoUso.elemento, subtitulo(estado.conexao ? 'Trocar' : 'Escolher'), el('div', { class: 'llm' }, daConexao, doModelo), iaDoPainel);
     } catch (e) { corpo.replaceChildren(naoCarregou(e, carregar)); }
   }
   carregar();

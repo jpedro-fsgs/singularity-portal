@@ -1,15 +1,18 @@
-// CAPTCHA existencial = loading disfarçado.
-// Sorteia uma pergunta; qualquer resposta passa, com um comentário. Se a resposta vier antes do
+// CAPTCHA existencial = loading disfarçado. Cada gesto imita um CAPTCHA de verdade: a caixa, a grade de fotos, a palavra torta,
+// a peça que desliza, o objeto para girar, o botão para segurar, a gravação… O que cada um pede está em captchas.js.
+// Sorteia um dos que o dono deixou ligados; qualquer resposta passa, com um comentário. Se a resposta vier antes do
 // modelo, entra a animação de espera. O diálogo fecha quando a resposta foi dada E o modelo ficou pronto.
 import { aplicarBorda } from '../alvorada/js/alvorada.js';
 import { el, svg as criarSvg } from './dom.js';
-import { TIPOS_CAPTCHA } from './i18n.js';
+import { DESENHOS } from './captchas.js';
+import './captcha.css';
 
 const MIN_COMENTARIO_MS = 2200;
+let anterior = null; // o último que saiu no sorteio
 
 function svg(viewBox, desenho) {
   const s = criarSvg('svg', { viewBox, 'aria-hidden': 'true', class: 'captcha__svg' });
-  s.innerHTML = desenho; // desenho é sempre gerado aqui, nunca vem de fora
+  s.innerHTML = desenho; // desenho é sempre gerado aqui, nunca vem de fora: o que o dono ou a IA escreveu entra por atributo ou como texto
   return s;
 }
 
@@ -31,15 +34,59 @@ const tabua = (i) => {
 const foto = (i) => `<rect x="10" y="8" width="60" height="44" class="tr-acento" fill="none"/><line x1="10" y1="${34 + (i % 3) * 3}" x2="70" y2="${34 + (i % 3) * 3}" class="tr-grade"/><circle cx="${22 + (i * 9) % 40}" cy="${20 + (i % 2) * 4}" r="${3 + (i % 3)}" class="tr-acento" fill="none"/>`;
 const ANOS = ['1839', '1888', '1927', '1969', '1977', '1990', '2001', '2019', null];
 
-// ── construtores por tipo ──────────────────────────────────────────────────
-function grade(itens) {
+/** Linhas de um quadro de 100 por 100 (ver lerDesenho, em captchas.js). */
+const tracar = (linhas, classe = 'tr-acento') => criarSvg('g', { class: classe, fill: 'none' }, ...linhas.map((pontos) => criarSvg('polyline', { points: pontos.map((p) => p.join(',')).join(' ') })));
+const comSvg = (viewBox, ...filhos) => criarSvg('svg', { viewBox, 'aria-hidden': 'true', class: 'captcha__svg' }, ...filhos);
+/** Chama `cada(ms)` a cada quadro enquanto ele devolver true e o CAPTCHA estiver na tela. */
+function animar(elemento, cada) {
+  let antes = performance.now();
+  requestAnimationFrame(function quadro(agora) { const ms = Math.max(0, agora - antes); antes = agora; if (elemento.isConnected && cada(ms)) requestAnimationFrame(quadro); });
+}
+const parado = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── peças que se repetem ───────────────────────────────────────────────────
+/** `repor`: o quadrado escolhido some, e outro entra no lugar. É a grade que não acaba. */
+function grade(itens, { repor = false } = {}) {
   const g = el('div', { class: 'captcha__grade', role: 'group' });
-  itens.forEach(({ rotulo, desenho }) => {
-    g.append(el('div', { class: 'captcha__ladrilho alv-borda alv-borda--pp', 'data-borda': 'selecao', role: 'button', tabindex: '0', 'aria-pressed': 'false', 'aria-label': rotulo },
-      svg('0 0 80 60', desenho), el('span', { class: 'alv-meta', text: rotulo, 'aria-hidden': 'true' })));
-  });
+  let seguinte = 0;
+  const preencher = (q, { rotulo, desenho }) => {
+    q.setAttribute('aria-label', rotulo); q.setAttribute('aria-pressed', 'false');
+    q.querySelectorAll(':scope > .captcha__svg, :scope > .captcha__dizer').forEach((n) => n.remove()); // as linhas da Borda ficam
+    if (desenho === undefined) q.append(el('span', { class: 'captcha__dizer captcha__palavra', text: rotulo, 'aria-hidden': 'true' }));
+    else q.append(svg('0 0 80 60', desenho), el('span', { class: 'captcha__dizer alv-meta', text: rotulo, 'aria-hidden': 'true' }));
+  };
+  for (const item of itens) {
+    const q = el('div', { class: 'captcha__ladrilho alv-borda alv-borda--pp', 'data-borda': 'selecao', role: 'button', tabindex: '0' });
+    preencher(q, item);
+    g.append(q);
+    if (!repor) continue;
+    new MutationObserver(() => { // quem troca o aria-pressed é a própria Borda, no clique ou no teclado
+      if (q.getAttribute('aria-pressed') !== 'true' || q.dataset.saindo) return;
+      q.dataset.saindo = 'sim';
+      setTimeout(() => { delete q.dataset.saindo; if (q.getAttribute('aria-disabled') !== 'true') preencher(q, itens[(seguinte++ * 4 + 2) % itens.length]); }, 900);
+    }).observe(q, { attributeFilter: ['aria-pressed'] });
+  }
   return g;
 }
+
+/** Um controle que desliza. `mover(n)` muda o desenho, e `dizer(n)` é o que se lê embaixo. */
+function comControle(quadro, { rotulo, min = 0, max, valor, mover, dizer }) {
+  const saida = el('output', { class: 'alv-meta captcha__saida' });
+  const range = el('input', { type: 'range', min: String(min), max: String(max), value: String(valor), step: '1', class: 'captcha__range', 'aria-label': rotulo });
+  const acertar = () => { const n = Number(range.value); mover(n); saida.textContent = dizer(n); range.setAttribute('aria-valuetext', dizer(n)); };
+  range.addEventListener('input', acertar);
+  acertar();
+  return el('div', { class: 'captcha__coluna' }, quadro, range, saida);
+}
+
+function campo(rotulo, { linhas = 0, exemplo = null } = {}) {
+  const id = 'captcha-resposta', atributos = { class: 'alv-campo__entrada', id, maxlength: '280', autocomplete: 'off', placeholder: exemplo };
+  return el('div', { class: 'alv-campo alv-app' },
+    el('label', { class: 'alv-campo__rotulo', for: id, text: rotulo }),
+    el('span', { class: 'alv-campo__moldura alv-borda alv-borda--p', 'data-borda': 'foco' }, linhas ? el('textarea', { ...atributos, rows: String(linhas) }) : el('input', atributos)));
+}
+const botaoComBorda = (texto, attrs = {}) => el('button', { type: 'button', ...attrs, class: `alv-btn alv-btn--secundario alv-borda alv-borda--p ${attrs.class ?? ''}`, 'data-borda': 'acao' }, el('span', { text: texto }));
+const escreverNo = (botao, texto) => { botao.querySelector('span').textContent = texto; }; // só o texto: a moldura mora dentro do botão
 
 function escolha(nome, opcoes, legenda) {
   const fs = el('fieldset', { class: 'captcha__escolhas' }, el('legend', { class: 'alv-sr-only', text: legenda }));
@@ -54,86 +101,193 @@ function escolha(nome, opcoes, legenda) {
   return fs;
 }
 
-function montarInteracao(tipo, item, t, rotuloObjeto) {
-  switch (tipo) {
-    case 'qualia': return grade(QUALIA.map((q) => ({ rotulo: q.rot, desenho: q.d })));
-    case 'teseu': return grade(Array.from({ length: 9 }, (_, i) => ({ rotulo: t.tabua(i + 1), desenho: tabua(i) })));
-    case 'russell': return grade(ANOS.map((a, i) => ({ rotulo: a || t.agoraMenos, desenho: foto(i) })));
-    case 'checkbox': {
-      const input = el('input', { type: 'checkbox', class: 'captcha__radio' });
-      const l = el('label', { class: 'captcha__opcao captcha__opcao--check alv-borda alv-borda--p' }, input, el('span', { text: item.pergunta }));
-      input.addEventListener('change', () => l.classList.toggle('alv-ativo', input.checked));
-      return l;
+// ── um construtor por gesto ────────────────────────────────────────────────
+/** `responder()`: o gesto já foi a resposta, e não há botão de verificar. */
+const GESTOS = {
+  caixa(item) {
+    const input = el('input', { type: 'checkbox', class: 'captcha__radio' }), giro = el('span', { class: 'captcha__pensando', 'aria-hidden': 'true' });
+    const l = el('label', { class: 'captcha__opcao captcha__opcao--check alv-borda alv-borda--p' }, input, giro, el('span', { text: item.pergunta }));
+    input.addEventListener('change', () => {
+      l.classList.toggle('alv-ativo', input.checked);
+      l.classList.toggle('captcha__opcao--pensando', input.checked); // finge consultar alguém
+      setTimeout(() => l.classList.remove('captcha__opcao--pensando'), 900);
+    });
+    return l;
+  },
+  grade({ slug, opcoes }, { t }) {
+    if (slug === 'qualia') return grade(QUALIA.map((q) => ({ rotulo: q.rot, desenho: q.d })), { repor: true });
+    if (slug === 'teseu') return grade(Array.from({ length: 9 }, (_, i) => ({ rotulo: t.tabua(i + 1), desenho: tabua(i) })));
+    if (slug === 'russell') return grade(ANOS.map((a, i) => ({ rotulo: a || t.agoraMenos, desenho: foto(i) })));
+    return grade(opcoes.map((rotulo) => ({ rotulo })));
+  },
+  palavra({ opcoes: [palavra] }, { t }) {
+    const letras = [...palavra], passo = Math.min(52, 270 / letras.length), inicio = 150 - passo * (letras.length - 1) / 2;
+    const linha = (fase) => Array.from({ length: 31 }, (_, i) => [i * 10, 45 + Math.sin(i / 3.2 + fase) * 22]);
+    const quadro = comSvg('0 0 300 90', tracar([linha(0), linha(2.4), linha(4.1)], 'tr-grade'),
+      ...letras.map((letra, i) => criarSvg('text', { class: 'captcha__letra', 'text-anchor': 'middle', 'font-size': String(Math.min(50, passo * 1.15)),
+        transform: `translate(${inicio + i * passo} ${60 + Math.sin(i * 2.1) * 9}) rotate(${Math.sin(i * 3.7 + 1) * 24}) skewX(${Math.cos(i * 2.9) * 16})` }, letra)));
+    return el('div', { class: 'captcha__coluna' }, quadro, el('p', { class: 'alv-sr-only', text: `${t.gestos.palavra}: ${palavra}` }), campo(t.gestos.resposta));
+  },
+  encaixe({ desenho = DESENHOS.encaixe }, { t }) {
+    const LUGAR = 72, em = (n) => `translate(${10 + n * 2.1} 20) scale(.7)`;
+    const vaga = tracar(desenho, 'tr-grade'), peca = tracar(desenho);
+    vaga.setAttribute('transform', em(LUGAR));
+    return comControle(comSvg('0 0 300 110', vaga, peca), { rotulo: t.gestos.eixo, max: 100, valor: 0, dizer: (n) => `${n}%`,
+      mover(n) { peca.setAttribute('transform', em(n)); peca.setAttribute('class', Math.abs(n - LUGAR) < 2 ? 'tr-sinal' : 'tr-acento'); } });
+  },
+  giro({ desenho = DESENHOS.prumo }, { t }) {
+    const objeto = tracar(desenho);
+    return comControle(comSvg('0 0 300 130', tracar([[[40, 115], [260, 115]]], 'tr-grade'), criarSvg('g', { transform: 'translate(100 10)' }, objeto)), { rotulo: t.gestos.giro, max: 359, valor: 137, dizer: (n) => `${n}°`,
+      mover(n) { objeto.setAttribute('transform', `rotate(${n} 50 50)`); } });
+  },
+  segurar({ opcoes: [rotulo], desenho = DESENHOS.instante }, { responder }) {
+    const TEMPO = 3000, TOQUE = 300; // ms
+    const objeto = tracar(desenho), barra = criarSvg('line', { x1: '60', y1: '124', x2: '60', y2: '124', class: 'tr-sinal' });
+    const botao = botaoComBorda(rotulo, { class: 'captcha__agir' });
+    let desde = 0, preso = false, sozinho = false, cheio = 0, andando = false;
+    function segurar() {
+      if (preso || sozinho) return;
+      preso = true; desde = performance.now();
+      if (andando) return;
+      andando = true;
+      animar(botao, (ms) => {
+        if (botao.disabled) return false;
+        cheio = Math.min(1, Math.max(0, cheio + (preso || sozinho ? ms : -2 * ms) / TEMPO)); // soltou, escorre de volta
+        barra.setAttribute('x2', String(60 + 180 * cheio));
+        if (cheio === 1) { responder(); return false; }
+        return (andando = preso || sozinho || cheio > 0);
+      });
     }
-    case 'sonho': return escolha('sonho', item.opcoes, item.pergunta);
-    case 'quarto': return escolha('quarto', t.quarto, item.pergunta);
-    case 'berkeley': return escolha('berkeley', [t.sim, t.nao], item.pergunta);
-    case 'sorites': {
-      const max = 1000;
-      const monte = svg('0 0 240 90', '');
-      const saida = el('output', { class: 'alv-meta captcha__saida' });
-      const range = el('input', { type: 'range', min: '0', max: String(max), value: String(max), step: '1', class: 'captcha__range', 'aria-label': t.graosRotulo });
-      const desenhar = () => {
-        const n = Number(range.value);
-        const pontos = Math.round((n / max) * 140);
-        let d = '';
-        // monte triangular de pontos, de baixo para cima
-        let i = 0;
-        for (let linha = 0; i < pontos; linha++) {
-          const largura = 20 - linha;
-          for (let c = 0; c < largura && i < pontos; c++, i++) d += `<circle cx="${120 - largura * 5 + c * 10 + 5}" cy="${84 - linha * 8}" r="1.6" class="pt-acento"/>`;
-        }
-        d += '<line x1="10" y1="88" x2="230" y2="88" class="tr-grade"/>';
-        monte.innerHTML = d;
-        saida.textContent = t.graos(n);
-      };
-      range.addEventListener('input', desenhar);
-      desenhar();
-      return el('div', { class: 'captcha__sorites' }, monte, range, saida);
+    function soltar() { // um toque só também vale: quem não consegue segurar não fica de fora
+      if (preso && performance.now() - desde < TOQUE) sozinho = true;
+      preso = false;
     }
-    case 'morcego': {
-      const id = 'captcha-morcego';
-      return el('div', { class: 'alv-campo alv-app' },
-        el('label', { class: 'alv-campo__rotulo', for: id, text: t.morcegoRotulo }),
-        el('span', { class: 'alv-campo__moldura alv-borda alv-borda--p', 'data-borda': 'foco' },
-          el('textarea', { class: 'alv-campo__entrada', id, rows: '3', maxlength: '280', placeholder: t.morcegoPlaceholder })));
+    botao.addEventListener('pointerdown', (ev) => { if (ev.button === 0) { botao.setPointerCapture(ev.pointerId); segurar(); } });
+    for (const fim of ['pointerup', 'pointercancel', 'blur']) botao.addEventListener(fim, soltar);
+    botao.addEventListener('contextmenu', (ev) => ev.preventDefault()); // no celular, segurar abriria o menu
+    const tecla = (ev) => ev.key === ' ' || ev.key === 'Enter';
+    botao.addEventListener('keydown', (ev) => { if (tecla(ev)) { ev.preventDefault(); if (!ev.repeat) segurar(); } });
+    botao.addEventListener('keyup', (ev) => { if (tecla(ev)) { ev.preventDefault(); soltar(); } });
+    botao.addEventListener('click', () => { if (!andando) { segurar(); soltar(); } }); // leitor de tela e comando de voz só mandam o clique
+    return el('div', { class: 'captcha__coluna' }, comSvg('0 0 300 130', criarSvg('g', { transform: 'translate(100 8)' }, objeto), tracar([[[60, 124], [240, 124]]], 'tr-grade'), barra), botao);
+  },
+  ordem({ opcoes }, { t }) {
+    const ditas = [], botoes = opcoes.map((texto) => {
+      const numero = el('span', { class: 'captcha__numero', 'aria-hidden': 'true' });
+      const b = el('button', { type: 'button', class: 'captcha__item alv-borda alv-borda--pp', 'aria-label': texto, onclick() { if (!ditas.includes(b)) { ditas.push(b); numerar(); } } }, numero, el('span', { text: texto }));
+      return Object.assign(b, { numero, texto });
+    });
+    const outraVez = el('button', { type: 'button', class: 'alv-btn alv-btn--texto', text: t.gestos.outraVez, onclick() { ditas.length = 0; numerar(); botoes[0].focus(); } });
+    function numerar() {
+      botoes.forEach((b) => {
+        const n = ditas.indexOf(b) + 1;
+        b.numero.textContent = n ? `[${n}]` : '[ ]';
+        b.classList.toggle('alv-ativo', !!n);
+        b.setAttribute('aria-label', n ? `${n}: ${b.texto}` : b.texto);
+      });
+      outraVez.hidden = !ditas.length;
     }
-    case 'bonde': {
-      const quadro = svg('0 0 300 110', `
-        <line x1="10" y1="80" x2="290" y2="80" class="tr-grade"/>
-        <path d="M120 80 C 160 80, 170 30, 210 30 L 290 30" class="tr-grade" fill="none"/>
-        <circle cx="120" cy="80" r="3" class="pt-sinal"/>
-        <g class="captcha__vagao"><rect x="-12" y="-10" width="24" height="16" class="tr-acento" fill="none"/><circle cx="-6" cy="8" r="3" class="tr-acento" fill="none"/><circle cx="6" cy="8" r="3" class="tr-acento" fill="none"/></g>
-        <g class="captcha__alavanca"><line x1="120" y1="100" x2="120" y2="84" class="tr-acento"/><line class="captcha__haste tr-acento" x1="120" y1="100" x2="104" y2="88"/></g>`);
-      const legenda = el('span', { class: 'alv-meta captcha__vagao-rotulo', text: rotuloObjeto });
-      const botao = el('button', { type: 'button', class: 'alv-btn alv-btn--secundario alv-borda alv-borda--p', 'data-borda': 'acao' }, el('span', { text: t.puxar }));
-      return el('div', { class: 'captcha__bonde' }, quadro, legenda, botao);
+    numerar();
+    return el('div', { class: 'captcha__coluna' }, el('div', { class: 'captcha__itens' }, ...botoes), outraVez);
+  },
+  quantidade({ slug, pergunta, opcoes }, { t }) {
+    const MAX = 1000, monte = svg('0 0 240 90', '');
+    function mover(n) {
+      const pontos = Math.round((n / MAX) * 140);
+      let d = '', i = 0;
+      for (let linha = 0; i < pontos; linha++) { // monte triangular de pontos, de baixo para cima
+        const largura = 20 - linha;
+        for (let c = 0; c < largura && i < pontos; c++, i++) d += `<circle cx="${120 - largura * 5 + c * 10 + 5}" cy="${84 - linha * 8}" r="1.6" class="pt-acento"/>`;
+      }
+      monte.innerHTML = `${d}<line x1="10" y1="88" x2="230" y2="88" class="tr-grade"/>`;
     }
-  }
-  return null;
-}
+    const doCodigo = slug === 'sorites';
+    return comControle(monte, { rotulo: doCodigo ? t.graosRotulo : pergunta, max: MAX, valor: MAX, mover, dizer: doCodigo ? t.graos : (n) => `${n} ${opcoes[0]}` });
+  },
+  escolha({ slug, pergunta, opcoes }, { t }) { return escolha('escolha', slug === 'quarto' ? t.quarto : slug === 'berkeley' ? [t.sim, t.nao] : opcoes, pergunta); },
+  audio(_item, { t }) {
+    const DURA = 3500, agulha = criarSvg('line', { x1: '10', y1: '10', x2: '10', y2: '50', class: 'tr-sinal' });
+    const onda = Array.from({ length: 141 }, (_, i) => [10 + i * 2, 30 + (i % 47 === 20 ? 1.5 : 0)]); // quase nada
+    const botao = botaoComBorda(t.gestos.ouvir);
+    let tocando = false;
+    botao.addEventListener('click', () => {
+      if (tocando) return;
+      tocando = true; let passou = 0;
+      escreverNo(botao, t.gestos.ouvindo);
+      animar(botao, (ms) => {
+        passou += ms;
+        const x = String(10 + 280 * Math.min(1, passou / DURA));
+        agulha.setAttribute('x1', x); agulha.setAttribute('x2', x);
+        if (passou < DURA) return true;
+        tocando = false; escreverNo(botao, t.gestos.ouvir);
+        return false;
+      });
+    });
+    return el('div', { class: 'captcha__coluna' }, comSvg('0 0 300 60', tracar([onda]), agulha), botao, campo(t.gestos.resposta));
+  },
+  pontuacao(_item, { t }) {
+    const NOTA = 0.5, DURA = 2400, x = (n) => 20 + 260 * n;
+    const marcas = Array.from({ length: 11 }, (_, i) => [[x(i / 10), 44], [x(i / 10), i % 5 ? 50 : 56]]), agulha = criarSvg('path', { d: 'M -6 14 L 6 14 L 0 38 Z', class: 'tr-sinal', fill: 'none' });
+    const saida = el('p', { class: 'alv-meta captcha__saida', role: 'status', text: t.gestos.analisando });
+    const por = (n) => agulha.setAttribute('transform', `translate(${x(n)} 0)`);
+    function concluir() { por(NOTA); saida.textContent = `${t.gestos.humanidade}: ${new Intl.NumberFormat(t.htmlLang, { minimumFractionDigits: 1 }).format(NOTA)}`; }
+    const elemento = el('div', { class: 'captcha__coluna' }, comSvg('0 0 300 62', tracar([[[x(0), 44], [x(1), 44]], ...marcas]), agulha), saida);
+    por(0);
+    let passou = 0;
+    requestAnimationFrame(() => { // já na tela
+      if (parado()) { concluir(); return; }
+      animar(elemento, (ms) => {
+        const k = Math.min(1, (passou += ms) / DURA);
+        por(NOTA * k + Math.sin(k * 19) * 0.42 * (1 - k) * k ** 0.5 * 1.1);
+        if (k === 1) concluir();
+        return k < 1;
+      });
+    });
+    return elemento;
+  },
+  relato({ slug }, { t }) { return slug === 'morcego' ? campo(t.morcegoRotulo, { linhas: 3, exemplo: t.morcegoPlaceholder }) : campo(t.gestos.resposta, { linhas: 3 }); },
+  alavanca(_item, { t, rotuloObjeto, responder }) {
+    const quadro = svg('0 0 300 110', `
+      <line x1="10" y1="80" x2="290" y2="80" class="tr-grade"/>
+      <path d="M120 80 C 160 80, 170 30, 210 30 L 290 30" class="tr-grade" fill="none"/>
+      <circle cx="120" cy="80" r="3" class="pt-sinal"/>
+      <g class="captcha__vagao"><rect x="-12" y="-10" width="24" height="16" class="tr-acento" fill="none"/><circle cx="-6" cy="8" r="3" class="tr-acento" fill="none"/><circle cx="6" cy="8" r="3" class="tr-acento" fill="none"/></g>
+      <g class="captcha__alavanca"><line x1="120" y1="100" x2="120" y2="84" class="tr-acento"/><line class="captcha__haste tr-acento" x1="120" y1="100" x2="104" y2="88"/></g>`);
+    const botao = botaoComBorda(t.puxar, { class: 'captcha__agir' });
+    const elemento = el('div', { class: 'captcha__bonde' }, quadro, el('span', { class: 'alv-meta captcha__vagao-rotulo', text: rotuloObjeto }), botao);
+    botao.addEventListener('click', () => {
+      elemento.classList.add('captcha__bonde--puxado');
+      escreverNo(botao, t.alavancaPuxada);
+      setTimeout(responder, 900);
+    }, { once: true });
+    return elemento;
+  },
+};
 
 /**
- * Abre o CAPTCHA. `pronto` é a promessa da geração do modelo.
+ * Abre um dos `captchas` (ver montarConteudo), por sorteio. `pronto` é a promessa da geração do modelo.
  * Resolve quando o diálogo fecha (resposta dada e modelo pronto, ou Escape).
  */
-export function abrirCaptcha({ dialogo, t, curto, pronto, rotuloObjeto }) {
-  const indice = Math.floor(Math.random() * TIPOS_CAPTCHA.length);
-  const tipo = TIPOS_CAPTCHA[indice];
-  const item = t.captcha[indice];
+export function abrirCaptcha({ dialogo, captchas, t, curto, pronto, rotuloObjeto }) {
+  let indice = Math.floor(Math.random() * captchas.length);
+  if (captchas[indice].slug === anterior && captchas.length > 1) indice = (indice + 1) % captchas.length; // quem cria outro objeto não responde ao mesmo
+  const item = captchas[indice], { gesto } = item;
+  anterior = item.slug;
 
   let modeloPronto = false, falhou = false;
   pronto.then(() => { modeloPronto = true; }, () => { falhou = true; });
 
   const titulo = el('h2', { class: 'alv-title', id: 'captcha-titulo', text: t.captchaTitulo });
-  const pergunta = tipo === 'checkbox' ? null : el('p', { class: 'captcha__pergunta', id: 'captcha-pergunta', text: item.pergunta });
-  const interacao = montarInteracao(tipo, item, t, rotuloObjeto || t.seuObjeto);
+  const pergunta = gesto === 'caixa' ? null : el('p', { class: 'captcha__pergunta', id: 'captcha-pergunta', text: item.pergunta });
+  let responder = () => {};
+  const interacao = GESTOS[gesto](item, { t, rotuloObjeto: rotuloObjeto || t.seuObjeto, responder: () => responder() });
+  const sozinho = !!interacao.querySelector('.captcha__agir'); // o gesto já é a resposta
   const comentario = el('p', { class: 'captcha__comentario', role: 'status' });
   const espera = el('div', { class: 'alv-prompt captcha__espera', 'aria-live': 'polite', hidden: true });
   const verificar = el('button', { type: 'submit', class: 'alv-btn alv-btn--primario', text: t.verificar });
   const acoes = el('div', { class: 'captcha__acoes' }, el('span', { class: 'alv-btn-moldura alv-borda alv-borda--p', 'data-borda': 'acao' }, verificar));
-  const form = el('form', { class: 'captcha__corpo', method: 'dialog' }, titulo, pergunta, interacao, comentario, espera, tipo === 'bonde' ? null : acoes);
-  const cabecalho = el('div', { class: 'alv-card__cabecalho' }, el('span', { text: '~/verificacao/zumbi-filosofico' }), el('span', { text: `[${indice + 1}/10]` }));
+  const form = el('form', { class: 'captcha__corpo', method: 'dialog' }, titulo, pergunta, interacao, comentario, espera, sozinho ? null : acoes);
+  const cabecalho = el('div', { class: 'alv-card__cabecalho' }, el('span', { text: `~/verificacao/${item.titulo ?? 'zumbi-filosofico'}` }), el('span', { text: `[${indice + 1}/${captchas.length}]` }));
 
   dialogo.replaceChildren(cabecalho, form);
   aplicarBorda(dialogo); // antes do primeiro foco: é ouvindo o foco que a moldura do campo se acende
@@ -145,7 +299,7 @@ export function abrirCaptcha({ dialogo, t, curto, pronto, rotuloObjeto }) {
 
     const fechar = () => {
       if (fechado) return;
-      fechado = true; clearInterval(timerEspera);
+      fechado = respondido = true; clearInterval(timerEspera);
       if (dialogo.open) dialogo.close();
       resolver();
     };
@@ -165,31 +319,22 @@ export function abrirCaptcha({ dialogo, t, curto, pronto, rotuloObjeto }) {
       pronto.then(depois, depois);
     };
 
-    const responder = () => {
+    responder = () => {
       if (respondido) return;
       respondido = true;
       form.classList.add('captcha__corpo--respondido');
-      interacao?.querySelectorAll('input, textarea, button, [tabindex]').forEach((x) => { x.disabled = true; x.setAttribute('tabindex', '-1'); x.setAttribute('aria-disabled', 'true'); });
+      interacao.querySelectorAll('input, textarea, button, [tabindex]').forEach((x) => { x.disabled = true; x.setAttribute('tabindex', '-1'); x.setAttribute('aria-disabled', 'true'); });
       acoes.hidden = true;
       comentario.textContent = item.comentario;
       setTimeout(aguardarModelo, MIN_COMENTARIO_MS);
     };
 
     form.addEventListener('submit', (ev) => { ev.preventDefault(); responder(); });
-    if (tipo === 'bonde') {
-      const botao = interacao.querySelector('button');
-      botao.addEventListener('click', () => {
-        interacao.classList.add('captcha__bonde--puxado');
-        botao.querySelector('span').textContent = t.alavancaPuxada; // só o texto: a moldura mora dentro do botão
-        setTimeout(responder, 900);
-      });
-    }
     // Escape fecha; o objeto aparece mesmo assim quando ficar pronto.
-    dialogo.addEventListener('cancel', fechar, { once: true });
-    dialogo.addEventListener('close', fechar, { once: true });
+    for (const fim of ['cancel', 'close']) dialogo.addEventListener(fim, fechar, { once: true });
 
     dialogo.showModal();
-    const primeiro = interacao?.querySelector('input, textarea, button, [tabindex="0"]');
+    const primeiro = interacao.querySelector('input, textarea, button, [tabindex="0"]');
     (primeiro || verificar).focus({ preventScroll: true });
   });
 }

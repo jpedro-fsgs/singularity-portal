@@ -180,7 +180,7 @@ test.describe('com menos movimento pedido ao aparelho', () => {
       await expect(page.locator('#movimento')).toHaveText(pt.movimento.pausado);
       await sortear(page, 'bonde');
       await desejar(page, 'uma melancia');
-      await page.locator('.captcha__bonde button').click();
+      await page.locator('.captcha__bonde .captcha__agir').click();
       await expect(page.locator('.captcha__bonde--puxado')).toBeVisible();
       expect(await animando(), 'o vagão').toEqual([]);
       await expect(page.locator('.captcha__cursor')).toBeVisible();

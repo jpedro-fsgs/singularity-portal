@@ -1,5 +1,6 @@
 // O que o dono pode mudar na página: cada campo, como se chama, onde aparece e quanto cabe nele.
 // O painel usa para montar os formulários, e o servidor, para conferir antes de publicar. A página não carrega este módulo.
+import { CAPTCHAS, captchasOriginais, GESTOS, GESTOS_DO_PAINEL, lerDesenho, SLUGS } from './captchas.js';
 import { CONTATO, IDENTIDADE, PAGINA } from './config.js';
 import { DO_NOME, PARTES, partesOriginais, projetosOriginais } from './conteudo.js';
 import { IDIOMAS, textos } from './i18n.js';
@@ -21,7 +22,11 @@ const doAviso = (id) => lista(id, 'paragrafos', 'Parágrafos', 600, 8, 'Uma linh
 /** O mesmo em qualquer idioma. */
 const unico = (id, tipo, rotulo, max, ajuda) => ({ id, tipo, rotulo, max, ajuda, traduz: false });
 
-const PERGUNTAS = ['qualia', 'experiência subjetiva', 'sonho', 'Navio de Teseu', 'monte de areia', 'morcego', 'Quarto Chinês', 'Berkeley', 'alavanca', 'Russell'];
+/** O nome, no painel, de cada CAPTCHA que vem com o site. */
+export const NOMES_DOS_CAPTCHAS = {
+  checkbox: 'Não sou um robô', qualia: 'Qualia', palavra: 'Palavra distorcida', encaixe: 'Peça no mundo', prumo: 'Ficar de pé', instante: 'Momento presente', ordem: 'Ordem das coisas', sorites: 'Monte de areia',
+  silencio: 'Voz do vazio', pontuacao: 'Pontuação de humanidade', bonde: 'Alavanca', russell: 'Os 5 minutos de Russell', teseu: 'Navio de Teseu', quarto: 'Quarto Chinês', sonho: 'Sonho', berkeley: 'Berkeley', morcego: 'Morcego',
+};
 
 export const GRUPOS = [
   { id: 'identidade', titulo: 'Nome', secoes: [
@@ -110,9 +115,18 @@ export const GRUPOS = [
       texto('campoAjuda', 'Ajuda abaixo do campo', 100),
       texto('criar', 'Botão de criar', 24),
       texto('criando', 'O mesmo botão, esperando', 24),
+      texto('criarOutro', 'Botão de criar mais um', 30, 'Aparece com a resposta, para quem ainda pode criar.'),
       texto('dispensar', 'Botão de deixar para lá', 24),
       texto('erroVazio', 'Aviso de campo vazio', 120),
       texto('erroFalha', 'Aviso de falha', 120, 'Quando o LLM ou o servidor não responde.'),
+    ] },
+    { titulo: 'O nascimento do objeto', ajuda: 'Ele surge, se apresenta e segue para a órbita, com o nome embaixo.', campos: [
+      texto('ritual.surgindo', 'Enquanto ele surge', 40),
+      texto('ritual.existe', 'Quando ele aparece', 40),
+      { ...texto('ritual.orbita', 'Sobre a órbita', 80, '{raio} vira a distância até a singularidade, e {volta}, quanto dura uma volta.'), podem: ['{raio}', '{volta}'] },
+      texto('ritual.seguir', 'Botão de seguir para a órbita', 30),
+      texto('ritual.caminho', 'Enquanto ele vai', 40),
+      texto('ritual.voltar', 'Botão de não esperar', 30),
     ] },
   ] },
   { id: 'respostas', titulo: 'Respostas', secoes: [
@@ -125,6 +139,7 @@ export const GRUPOS = [
       texto('propaganda.obsceno', 'Pediu algo impróprio ou bloqueado', 260),
       texto('propaganda.dismiss', 'Deixou para lá', 260),
       texto('propaganda.limite_ip', 'Passou do limite por hora', 260),
+      texto('propaganda.limite_objetos', 'Já tem objetos demais em órbita', 260),
       texto('propaganda.teto_diario', 'O teto do dia acabou', 260),
     ] },
     { titulo: 'Na versão leve', ajuda: 'Ela não cria objetos: mostra uma destas frases, conforme o motivo.', campos: [
@@ -138,18 +153,26 @@ export const GRUPOS = [
     { campos: [
       texto('captchaTitulo', 'Título', 60),
       texto('verificar', 'Botão de responder', 24),
+      { id: 'captchas', tipo: 'captchas', rotulo: 'CAPTCHAs', traduz: false, ajuda: 'Cada pessoa que cria um objeto responde a um dos ligados, por sorteio. Qualquer resposta passa.' },
     ] },
-    ...PERGUNTAS.map((nome, i) => ({ titulo: `Pergunta ${i + 1}: ${nome}`, campos: [
-      texto(`captcha.${i}.pergunta`, 'Pergunta', 160),
+    // o que há dentro de cada um que vem do código: o painel mostra na ficha dele (`captcha`: qual)
+    ...SLUGS.map((slug) => ({ captcha: slug, titulo: NOMES_DOS_CAPTCHAS[slug], campos: [
+      texto(`captcha.${slug}.pergunta`, 'Pergunta', 160),
+      ...(textos('pt').captcha[slug].opcoes ?? []).map((_, n, { length }) => texto(`captcha.${slug}.opcoes.${n}`, length > 1 ? `Opção ${n + 1}` : slug === 'palavra' ? 'Palavra que aparece torta' : 'Botão', 60)),
       ...({
-        2: [0, 1, 2].map((n) => texto(`captcha.2.opcoes.${n}`, `Opção ${n + 1}`, 60)),
-        4: [texto('graosRotulo', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],
-        5: [texto('morcegoRotulo', 'Nome do campo', 40), texto('morcegoPlaceholder', 'Exemplo dentro do campo', 40)],
-        7: [texto('sim', 'Opção 1', 20), texto('nao', 'Opção 2', 20)],
-        8: [texto('puxar', 'Botão', 30), texto('alavancaPuxada', 'Botão, depois do clique', 30)],
-        9: [texto('agoraMenos', 'Data da última foto', 20)],
-      }[i] ?? []),
-      texto(`captcha.${i}.comentario`, 'Comentário', 160, 'Depois de qualquer resposta.'),
+        encaixe: [texto('gestos.eixo', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],
+        prumo: [texto('gestos.giro', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],
+        palavra: [texto('gestos.palavra', 'Nome do desenho', 40, 'Quem usa leitor de tela ouve, com a palavra depois.'), texto('gestos.resposta', 'Nome do campo de resposta', 40, 'O da gravação também.')],
+        ordem: [texto('gestos.outraVez', 'Botão de recomeçar', 30)],
+        silencio: [texto('gestos.ouvir', 'Botão', 24), texto('gestos.ouvindo', 'Botão, tocando', 24)],
+        pontuacao: [texto('gestos.analisando', 'Enquanto mede', 30), texto('gestos.humanidade', 'O que ele mede', 30)],
+        sorites: [texto('graosRotulo', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],
+        morcego: [texto('morcegoRotulo', 'Nome do campo', 40), texto('morcegoPlaceholder', 'Exemplo dentro do campo', 40)],
+        berkeley: [texto('sim', 'Opção 1', 20), texto('nao', 'Opção 2', 20)],
+        bonde: [texto('puxar', 'Botão', 30), texto('alavancaPuxada', 'Botão, depois do clique', 30)],
+        russell: [texto('agoraMenos', 'Data da última foto', 20)],
+      }[slug] ?? []),
+      texto(`captcha.${slug}.comentario`, 'Comentário', 160, 'Depois de qualquer resposta.'),
     ] })),
     { titulo: 'Enquanto o desenho não chega', ajuda: 'As frases se revezam.', campos: [0, 1, 2, 3, 4].map((n) => texto(`espera.${n}`, `Frase ${n + 1}`, 50)) },
   ] },
@@ -251,6 +274,12 @@ export const LISTAS = {
   'privacidade.partes': { um: 'Seção', nomes: 'seções', cabem: PARTES.length + 12, originais: partesOriginais, escritos: dentroDe('privacidade.partes', {
     titulo: (id) => texto(id, 'Título', 60),
     texto: doAviso,
+  }) },
+  captchas: { um: 'CAPTCHA', nomes: 'CAPTCHAs', cabem: CAPTCHAS.length + 20, originais: captchasOriginais, escritos: dentroDe('captchas', {
+    titulo: (id) => texto(id, 'Nome', 40, 'No alto do CAPTCHA.'),
+    pergunta: (id) => texto(id, 'Pergunta', 160),
+    opcoes: (id) => lista(id, 'opcoes', 'Opções', 40, 9, 'Uma por linha.'),
+    comentario: (id) => texto(id, 'Comentário', 160, 'Depois de qualquer resposta.'),
   }) },
 };
 
@@ -362,13 +391,40 @@ function lerProjetos(bruto) {
 }
 
 /** Com as seções do código que faltarem, cada uma depois da que vem antes dela lá: a lista publicada não conhece a que uma versão nova trouxe. */
-const comAsDoCodigo = (lista) => PARTES.reduce((l, slug, i) => (l.some((p) => p.slug === slug) ? l : l.toSpliced(i && l.findIndex((p) => p.slug === PARTES[i - 1]) + 1, 0, { slug })), lista);
+const comAsDoCodigo = (lista, doCodigo) => doCodigo.reduce((l, item, i) => (l.some((p) => p.slug === item.slug) ? l : l.toSpliced(i && l.findIndex((p) => p.slug === doCodigo[i - 1].slug) + 1, 0, item)), lista);
+/** Os itens que têm um `slug` que serve e que ainda não apareceu. */
+function semRepetir(bruto) {
+  const vistos = new Set();
+  return (Array.isArray(bruto) ? bruto : []).filter((p) => typeof p?.slug === 'string' && /^[a-z0-9]{1,20}$/.test(p.slug) && !vistos.has(p.slug) && vistos.add(p.slug));
+}
 /** As seções do aviso. Das que vêm do código ficam só o lugar e se aparecem: os textos delas são campos à parte, e o que ninguém mudou acompanha o código. */
 function lerPartes(bruto) {
-  const vistas = new Set(), nova = (slug) => typeof slug === 'string' && /^[a-z0-9]{1,20}$/.test(slug) && !vistas.has(slug) && vistas.add(slug);
-  const lidas = (Array.isArray(bruto) ? bruto : []).filter((p) => nova(p?.slug));
-  return lerItens('privacidade.partes', comAsDoCodigo(lidas), 'Deixe ao menos uma seção à mostra.', (p, ler) =>
+  return lerItens('privacidade.partes', comAsDoCodigo(semRepetir(bruto), partesOriginais()), 'Deixe ao menos uma seção à mostra.', (p, ler) =>
     ({ slug: p.slug, visivel: p.visivel !== false, ...(!PARTES.includes(p.slug) && lerEscritos('privacidade.partes', p, ler)) }));
+}
+
+/** As opções de um CAPTCHA, tantas quantas o gesto dele usa. Nos gestos sem opções, elas somem. */
+function lerOpcoes(campo, bruto, [minimo, maximo]) {
+  if (!maximo) return { valor: [] };
+  const lido = lerLista(bruto, campo.max, maximo, maximo === 1 ? 'opção' : 'opções');
+  return lido.valor?.length < minimo ? falha(`Este gesto pede ao menos ${minimo} opções.`) : lido;
+}
+/** Um CAPTCHA que não é do código: um dos gestos, com os textos nos 4 idiomas e, nos que usam, um desenho. */
+function lerCaptcha(c, ler) {
+  const gesto = GESTOS_DO_PAINEL.includes(c.gesto) ? c.gesto : 'escolha', { opcoes, desenho } = GESTOS[gesto];
+  const escritos = Object.fromEntries(LISTAS.captchas.escritos.map((campo) => [campo.nome, Object.fromEntries(IDIOMAS.map((idioma) => {
+    const bruto = c[campo.nome]?.[idioma];
+    return [idioma, ler(`${campo.nome}.${idioma}`, campo.nome === 'opcoes' ? lerOpcoes(campo, bruto, opcoes) : lerCampo(campo, bruto))];
+  }))]));
+  const linhas = desenho && lerDesenho(c.desenho);
+  return { slug: c.slug, visivel: c.visivel !== false, gesto, ...(linhas && { desenho: linhas }), ...escritos };
+}
+const lerCaptchas = (bruto) => lerItens('captchas', comAsDoCodigo(semRepetir(bruto), captchasOriginais()), 'Deixe ao menos um CAPTCHA ligado.', (c, ler) =>
+  (SLUGS.includes(c.slug) ? { slug: c.slug, visivel: c.visivel !== false } : lerCaptcha(c, ler)));
+/** Só um, o que a IA acabou de criar: { valor } ou { erros }, pelo lugar dentro dele. */
+export function conferirCaptcha(bruto) {
+  const erros = {}, valor = lerCaptcha(Object(bruto), (onde, lido) => { if (lido.erros) erros[onde] = lido.erros['']; return lido.valor; });
+  return Object.keys(erros).length ? { erros } : { valor };
 }
 
 /** Num texto que pode citar o dono, uma marca escrita errada iria crua para o site. */
@@ -388,6 +444,8 @@ export function lerCampo(campo, bruto) {
     case 'link': return lerLink(bruto, campo.max, DOMINIOS[campo.id]);
     case 'projetos': return lerProjetos(bruto);
     case 'partes': return lerPartes(bruto);
+    case 'opcoes': return lerLista(bruto, campo.max, campo.itens, 'opções');
+    case 'captchas': return lerCaptchas(bruto);
   }
   return falha('Este campo não existe.');
 }

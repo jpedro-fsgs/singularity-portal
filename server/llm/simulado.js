@@ -116,8 +116,12 @@ function improvisar(conceito) {
 
 /** Textos que se reconhecem de longe como inventados: "[en] …" e "… (1)". */
 function escrever({ nome, usuario }) {
-  const { to, texts, current, request, max } = JSON.parse(usuario), caber = (t, m) => [...t].slice(0, m).join('');
+  const { to, texts, current, request, max, description } = JSON.parse(usuario), caber = (t, m) => [...t].slice(0, m).join('');
   if (nome === 'traducao') return { texts: texts.map((t) => ({ id: t.id, lines: t.lines.map((l) => caber(`[${to}] ${l}`, t.max)) })) };
+  if (nome === 'captcha') {
+    const emCada = (v) => ({ pt: v, en: v, es: v, zh: v });
+    return { gesto: 'ordem', titulo: emCada(caber(description, 30)), pergunta: emCada(caber(description, 150)), comentario: emCada('Nenhuma ordem estava errada.'), opcoes: emCada(['um', 'dois', 'três']), desenho: [] };
+  }
   return { options: [1, 2, 3].map((n) => ({ lines: [`${caber(request || current[0] || 'sugestão', max - 4)} (${n})`, ...current.slice(1)] })) };
 }
 

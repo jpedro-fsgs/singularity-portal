@@ -80,6 +80,7 @@
     <div class="propaganda" id="propaganda" data-zona hidden>
       <p class="alv-title propaganda__texto" id="propaganda-texto" tabindex="-1"></p>
       <span class="alv-btn-moldura alv-borda alv-borda--p" data-borda="acao"><a class="alv-btn alv-btn--primario" href="#contato"><span data-i18n="botaoContato"></span> →</a></span>
+      <button class="alv-btn alv-btn--texto" id="criar-outro" type="button" data-i18n="criarOutro"></button>
     </div>
   </section>
   </div>
@@ -133,6 +134,16 @@
     </footer>
   </div>
 </main>
+
+<!-- o ritual: quem acabou de nascer se apresenta, com a cena no lugar da página (ver src/app/ritual.js) -->
+<dialog class="ritual" id="ritual" aria-labelledby="ritual-nome">
+  <div class="ritual__texto" data-zona="discreta">
+    <p class="alv-meta" id="ritual-fase" role="status"></p>
+    <h2 class="alv-display-l ritual__nome" id="ritual-nome" tabindex="-1"></h2>
+    <p class="alv-body-mono ritual__orbita" id="ritual-orbita"></p>
+    <button class="alv-btn alv-btn--texto" id="ritual-seguir" type="button" data-i18n="ritual.seguir"></button>
+  </div>
+</dialog>
 
 <!-- o nome do objeto que está debaixo do mouse. Quem não usa mouse lê o mesmo nos controles do alto -->
 <div class="mira__camada" aria-hidden="true">

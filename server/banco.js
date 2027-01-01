@@ -60,6 +60,8 @@ const MIGRACOES = [
    CREATE INDEX visitantes_por_visitas ON visitantes(visitas);`,
   // o painel já teve senha. Agora quem o protege é a rede (server/painel/porteiro.js)
   "DROP TABLE sessoes; DELETE FROM ajustes WHERE nome = 'senha';",
+  // cada pessoa pode ter mais de um objeto: uma lista em JSON, do mais novo ao mais antigo
+  'ALTER TABLE visitantes RENAME COLUMN conceito TO conceitos; UPDATE visitantes SET conceitos = json_array(conceitos) WHERE conceitos IS NOT NULL;',
 ];
 const PAGINAS_GUARDADAS = 50;
 
@@ -146,12 +148,15 @@ export function abrirBanco(caminho) {
     llm: db.prepare("SELECT valor FROM ajustes WHERE nome = 'llm'"),
     trocarLlm: db.prepare("INSERT OR REPLACE INTO ajustes (nome, valor) VALUES ('llm', ?)"),
     esquecerLlm: db.prepare("DELETE FROM ajustes WHERE nome = 'llm'"),
+    ia: db.prepare("SELECT valor FROM ajustes WHERE nome = 'ia'"),
+    trocarIa: db.prepare("INSERT OR REPLACE INTO ajustes (nome, valor) VALUES ('ia', ?)"),
+    esquecerIa: db.prepare("DELETE FROM ajustes WHERE nome = 'ia'"),
     apagarDeOrigem: db.prepare('DELETE FROM modelos WHERE origem = ? AND bloqueado = 0'),
 
-    visitar: db.prepare('UPDATE visitantes SET visitas = visitas + (visto_em <= :saiuAte), visto_em = :agora WHERE id = :id RETURNING visitas, conceito'),
-    chegar: db.prepare('INSERT INTO visitantes (id, visitas, visto_em) VALUES (?, 1, ?) RETURNING visitas, conceito'),
-    visitante: db.prepare('SELECT visitas, visto_em AS vistoEm, conceito FROM visitantes WHERE id = ?'),
-    criou: db.prepare('UPDATE visitantes SET conceito = ? WHERE id = ?'),
+    visitar: db.prepare('UPDATE visitantes SET visitas = visitas + (visto_em <= :saiuAte), visto_em = :agora WHERE id = :id RETURNING visitas, conceitos'),
+    chegar: db.prepare('INSERT INTO visitantes (id, visitas, visto_em) VALUES (?, 1, ?) RETURNING visitas, conceitos'),
+    visitante: db.prepare('SELECT visitas, visto_em AS vistoEm, conceitos FROM visitantes WHERE id = ?'),
+    criou: db.prepare('UPDATE visitantes SET conceitos = ? WHERE id = ?'),
     vieramMais: db.prepare('SELECT COUNT(*) AS n FROM visitantes WHERE visitas > ?'),
     visitantes: db.prepare('SELECT COUNT(*) AS todos, COALESCE(SUM(visitas > 1), 0) AS voltaram FROM visitantes'),
     esquecerVisitante: db.prepare('DELETE FROM visitantes WHERE id = ?'),
@@ -239,12 +244,13 @@ export function abrirBanco(caminho) {
     somarGasto: (dia, usd) => { q.somarGasto.run(dia, usd); },
 
     // ── visitantes ──
-    /** Mais uma visita, se a anterior acabou até `saiuAte`. { visitas, conceito }, ou null se o banco não conhece este id. */
+    /** Mais uma visita, se a anterior acabou até `saiuAte`. { visitas, conceitos }, ou null se o banco não conhece este id. */
     visitar: (id, { agora, saiuAte }) => q.visitar.get({ id, agora, saiuAte }) ?? null,
     chegar: (id, agora) => q.chegar.get(id, agora),
-    /** O que se sabe de um visitante, sem contar visita: { visitas, vistoEm, conceito }, ou null. */
+    /** O que se sabe de um visitante, sem contar visita: { visitas, vistoEm, conceitos }, ou null. */
     visitante: (id) => q.visitante.get(id) ?? null,
-    criou: (id, conceito) => { q.criou.run(conceito, id); },
+    /** `conceitos`: os que a pessoa criou, do mais novo ao mais antigo. */
+    criou: (id, conceitos) => { q.criou.run(JSON.stringify(conceitos), id); },
     vieramMais: (visitas) => q.vieramMais.get(visitas).n,
     esquecerVisitante: (id) => { q.esquecerVisitante.run(id); },
     /** Quantos o banco conhece, e quantos deles vieram mais de uma vez. */
@@ -302,6 +308,12 @@ export function abrirBanco(caminho) {
     trocarLlm(conexao) {
       if (conexao) q.trocarLlm.run(JSON.stringify(conexao)); else q.esquecerLlm.run();
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); // a chave de antes não fica esquecida no -wal
+    },
+    /** O mesmo para a IA do próprio painel (ver painel/ia.js): { chave?, modelo, precos } ou null. */
+    ia: () => JSON.parse(q.ia.get()?.valor ?? 'null'),
+    trocarIa(conexao) {
+      if (conexao) q.trocarIa.run(JSON.stringify(conexao)); else q.esquecerIa.run();
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     },
     /** Apaga o que um provedor desenhou, menos o que o dono bloqueou. Devolve quantos modelos eram. */
     apagarDeOrigem: (origem) => q.apagarDeOrigem.run(origem).changes,

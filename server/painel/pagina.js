@@ -17,13 +17,14 @@ export function criarPagina({ banco, agora = Date.now }) {
     return lida;
   }
 
-  /** O que o visitante pode ver. Um projeto ou uma seção que o dono criou e escondeu não vai nem no código da página. */
+  /** O que o visitante pode ver. Um projeto, uma seção ou um CAPTCHA que o dono criou e escondeu não vai nem no código da página. */
   function publicas() {
-    const { projetos, 'privacidade.partes': partes, ...resto } = noAr().mudancas;
+    const { projetos, 'privacidade.partes': partes, captchas, ...resto } = noAr().mudancas;
     return {
       ...resto,
       ...(projetos && { projetos: projetos.filter((p) => p.visivel) }),
       ...(partes && { 'privacidade.partes': partes.filter((p) => p.visivel || !p.titulo) }), // das que vêm do código, a página precisa saber que não é para mostrar
+      ...(captchas && { captchas: captchas.filter((c) => c.visivel || !c.titulo) }),
     };
   }
 

@@ -70,14 +70,14 @@ export function montar({ env = {}, provedor = provedorFalso(), banco = abrirBanc
   const limites = criarLimites({ banco, limites: config.limites, agora });
   const llm = criarAtual({ config, banco, simulado: provedor, deps });
   const desejos = criarDesejos({ config, banco, limites, provedor: llm.provedor, agora });
-  const visitantes = criarVisitantes({ banco, limites, desejos, agora });
+  const visitantes = criarVisitantes({ banco, limites, desejos, maximo: config.limites.objetosPorPessoa, agora });
   const vigia = criarVigia({ desejos, limites, visitantes, copias, provedor: llm.provedor, provar: true, agora });
   const painel = criarPainel({ config, banco, limites, desejos, visitantes, vigia, copias, llm, agora, deps });
   const criar = async (texto, ip = '203.0.113.1', idioma = 'pt') => {
     const r = await desejos.normalizar({ texto, idioma, ip });
     return r.pedido ? { ...r, objeto: await desejos.gerar(r.pedido) } : r;
   };
-  return { config, banco, limites, llm, desejos, visitantes, vigia, painel, provedor, relogio, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
+  return { config, banco, limites, llm, desejos, visitantes, vigia, painel, provedor, relogio, agora, criar, vivos: () => JSON.parse(desejos.universo().corpo) };
 }
 
 /** O servidor na porta do dono, com o painel. `pedir` devolve [código, resposta, resposta inteira]. */

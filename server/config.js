@@ -33,8 +33,10 @@ function lerPainel(env, portaDoSite) {
     endereco: env.PAINEL_ENDERECO?.trim() || '127.0.0.1',
     redes: separar(env.PAINEL_REDES),
     nomes: separar(env.PAINEL_NOMES),
+    ia: { chave: env.PAINEL_LLM_API_KEY?.trim() || '', modelo: env.PAINEL_LLM_MODELO?.trim() || undefined }, // a do OpenCode Go (ver server/painel/ia.js)
   };
   if (painel.porta === portaDoSite) throw new ErroDeConfig(`PAINEL_PORTA=${painel.porta} já é a porta do site: o painel precisa de outra, que não fique pública.`);
+  if (painel.ia.modelo && !precoDe(painel.ia.modelo)) throw new ErroDeConfig(`Não sei o preço de ${painel.ia.modelo}: deixe PAINEL_LLM_MODELO vazio e escolha o modelo no painel.`);
   try { criarPorteiro(painel); } catch (e) { throw new ErroDeConfig(`PAINEL_REDES: ${e.message}`); }
   return painel;
 }
@@ -96,6 +98,7 @@ export function lerConfig(env = process.env) {
       criacoesPorHora: numero(env, 'CRIACOES_POR_HORA', 3, { inteiro: true }),
       desejosPorHora: numero(env, 'DESEJOS_POR_HORA', 30, { inteiro: true }),
       tetoDiarioUsd: numero(env, 'TETO_DIARIO_USD', 2),
+      objetosPorPessoa: numero(env, 'OBJETOS_POR_PESSOA', 5, { min: 1, max: 20, inteiro: true }),
       maxObjetos: numero(env, 'MAX_OBJETOS', 100, { min: 1, max: 500, inteiro: true }),
       vidaMs: numero(env, 'DIAS_DE_VIDA', 7, { min: 0.01, max: 365 }) * 24 * 3600 * 1000,
     },

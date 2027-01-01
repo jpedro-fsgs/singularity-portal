@@ -3,7 +3,7 @@ import './app/base.js';
 import './app/estilo.css';
 
 import { observarBordas } from './alvorada/js/alvorada.js';
-import { idioma, identidade, previa, t } from './app/abrir.js';
+import { captchas, idioma, identidade, previa, t } from './app/abrir.js';
 import { ligarTema } from './app/tema.js';
 import { glitch } from './app/glitch.js';
 import { LIMIARES, decidirModo, propagandaDaLeve, salvarResultado } from './app/capacidade.js';
@@ -13,6 +13,7 @@ import { receber } from './app/recepcao.js';
 import { abrirCaptcha } from './app/captcha.js';
 import { criarLeve } from './app/leve.js';
 import { criarAcompanhar } from './app/acompanhar.js';
+import { celebrar } from './app/ritual.js';
 
 const $ = (s) => document.querySelector(s);
 const endereco = new URLSearchParams(location.search);
@@ -80,7 +81,8 @@ function linhasDe(bloco) {
 const comZona = [...document.querySelectorAll('[data-zona]')];
 function zonasDeTexto() {
   const fim = innerHeight - barra.offsetHeight;
-  return comZona.map((bloco) => {
+  const ritual = document.documentElement.classList.contains('em-ritual'); // a página está escondida
+  return comZona.filter((bloco) => !!bloco.closest('dialog') === ritual).map((bloco) => {
     const r = [...bloco.children].map((f) => f.getBoundingClientRect()).filter((f) => f.width && f.height); // o bloco é mais largo que o texto
     return { opaca: bloco.dataset.zona === 'opaca', discreta: bloco.dataset.zona === 'discreta', linhas: linhasDe(bloco), left: Math.min(...r.map((f) => f.left)), right: Math.max(...r.map((f) => f.right)), top: Math.max(0, Math.min(...r.map((f) => f.top))), bottom: Math.min(fim, Math.max(...r.map((f) => f.bottom))) };
   }).filter((z) => z.bottom > z.top).sort((a, b) => (b.bottom - b.top) - (a.bottom - a.top));
@@ -126,9 +128,10 @@ function mostrarPropaganda(caso, { focar = true } = {}) {
   propagandaTexto.textContent = t.propaganda[chave];
   form.hidden = true;
   propaganda.hidden = false;
+  $('#criar-outro').hidden = modo === 'leve' || chave.startsWith('limite_') || chave === 'teto_diario';
   if (focar) { propagandaTexto.focus({ preventScroll: true }); aVista(propaganda); }
 }
-/** Alinha a 2ª tela se o texto novo ficou cortado, mas só se o visitante ainda está por ali. */
+/** Alinha a 2ª tela se o bloco que apareceu ficou cortado, mas só se o visitante ainda está por ali. */
 function aVista(bloco) {
   const r = bloco.getBoundingClientRect();
   if (janelaAtual < 2 && (r.top < 0 || r.bottom > innerHeight - barra.offsetHeight)) $('#que-haja').scrollIntoView({ behavior: pausado() ? 'instant' : 'smooth' });
@@ -152,16 +155,18 @@ function erro(mensagem) {
 /** A API não respondeu: o texto fica no campo, pronto para tentar de novo. */
 function falhou() { ocupado(false); erro(t.erroFalha); entrada.focus({ preventScroll: true }); }
 entrada.addEventListener('input', () => { if (campo.classList.contains('alv-campo--erro')) erro(null); });
+$('#criar-outro').addEventListener('click', () => { mostrarCampo(); entrada.focus({ preventScroll: true }); aVista(form); });
 $('#dispensar').addEventListener('click', () => mostrarPropaganda('dismiss'));
 
 // na 1ª tela, o objeto da pessoa: "em órbita · melancia" leva a câmera até ele (ver acompanhar.js); "trazer de volta · melancia", quando ele saiu
 const botaoSessao = $('#status-sessao'), avisoDoSistema = $('#sistema-aviso');
 let foraDeOrbita = false;
-function statusSessao(rotulo, { fora = false } = {}) {
+/** `outros`: quantos mais ela tem em órbita. */
+function statusSessao(rotulo, { fora = false, outros = 0 } = {}) {
   foraDeOrbita = fora;
   botaoSessao.hidden = !rotulo;
   $('#status-ponto').hidden = fora;
-  $('#status-texto').textContent = rotulo ? `${fora ? t.trazerDeVolta : t.emOrbita} · ${rotulo}` : '';
+  $('#status-texto').textContent = rotulo ? `${fora ? t.trazerDeVolta : t.emOrbita} · ${rotulo}${outros ? ` +${outros}` : ''}` : '';
 }
 
 // ── modos: completa ou leve ──────────────────────────────────────────────
@@ -247,49 +252,58 @@ async function montarCompleta({ medir = false, ajustes = false, forcado = false 
 
 // ── universo e sessão ────────────────────────────────────────────────────
 const lembrado = receber({ t, idioma, simulada, aoEsquecer: esquecerObjeto }); // o que a pessoa criou, como o servidor lembra
-let materializados = 0;
+let materializados = 0, noCeu = new Map(); // os objetos em órbita, da última vez que o site perguntou
 
 async function sincronizarUniverso({ inicial = false } = {}) {
   if (!cena) return;
   const antes = materializados;
-  let lista;
-  try { lista = await api.universo(); } catch { return; }
-  const criou = inicial ? await lembrado : null; // depois da primeira vez, quem sabe é o cookie da sessão
+  let lista, agora;
+  try { ({ objetos: lista, agora } = await api.universo()); } catch { return; }
+  const criou = inicial ? await lembrado : []; // depois da primeira vez, quem sabe é o cookie da sessão
   if (!cena || antes !== materializados) return; // lista pedida antes do objeto novo: apagaria o que acabou de surgir
-  const vivos = new Map(lista.map((o) => [o.id, o]));
-  cena.ids().forEach((id) => { if (!vivos.has(id)) cena.removerObjeto(id); });
+  if (agora) cena.acertarRelogio(agora);
+  noCeu = new Map(lista.map((o) => [o.id, o]));
+  cena.ids().forEach((id) => { if (!noCeu.has(id)) cena.removerObjeto(id); });
   lista.forEach((o) => cena.adicionarObjeto(o, { surgir: !inicial }));
 
-  const sessao = lerSessao(), meu = [sessao, criou?.id].find((id) => vivos.has(id));
-  if (meu) {
-    if (meu !== sessao) gravarSessao(meu);
-    cena.marcarSessao(meu);
-    if (inicial) { cena.focar(meu); mostrarPropaganda('criado', { focar: false }); }
-    statusSessao(vivos.get(meu).rotulos[idioma]);
+  const sessao = lerSessao(), meus = [...new Set([...criou.map((o) => o.id), ...sessao])].filter((id) => noCeu.has(id));
+  if (meus.length) {
+    if (meus.join() !== sessao.join()) gravarSessao(meus);
+    cena.marcarSessao(meus);
+    if (inicial) { cena.focar(meus[0]); mostrarPropaganda('criado', { focar: false }); }
+    mostrarMeus(meus);
     return;
   }
-  if (sessao) esquecerObjeto(); // destruído
-  if (criou) statusSessao(criou.rotulos[idioma], { fora: true });
+  if (sessao.length) esquecerObjeto(); // destruídos
+  if (criou.length) statusSessao(criou[0].rotulos[idioma], { fora: true });
 }
-/** O site não sabe mais qual é o objeto da pessoa, e o campo reaparece. Se ele ainda está em órbita, continua lá, como o de qualquer um. */
+const mostrarMeus = (ids) => statusSessao(noCeu.get(ids[0]).rotulos[idioma], { outros: ids.length - 1 });
+/** O site não sabe mais quais são os objetos da pessoa, e o campo reaparece. Os que ainda estão em órbita continuam lá, como os de qualquer um. */
 function esquecerObjeto() {
-  if (cena?.foco && cena.foco === lerSessao()) cena.focar(null);
-  cena?.marcarSessao(null);
+  if (cena?.foco && lerSessao().includes(cena.foco)) cena.focar(null);
+  cena?.marcarSessao([]);
   limparSessao();
   statusSessao(null);
   if (form.hidden) mostrarCampo();
 }
 setInterval(() => { if (!document.hidden) sincronizarUniverso(); }, 60_000);
 
-function materializar(objeto, caso, opcoes) {
+/** O objeto é da pessoa. Se ainda não estava em órbita, passa pelo ritual (ver ritual.js) antes de chegar a ela. */
+async function materializar(objeto, caso, opcoes) {
   materializados++;
+  const meus = [objeto.id, ...lerSessao().filter((id) => id !== objeto.id && noCeu.has(id))], novo = !cena?.temObjeto(objeto.id);
+  noCeu.set(objeto.id, objeto);
+  gravarSessao(meus);
   if (cena) {
-    cena.adicionarObjeto(objeto, { sessao: true, surgir: true });
-    cena.marcarSessao(objeto.id);
-    cena.focar(objeto.id);
+    cena.marcarSessao(meus);
+    if (novo && cena.adicionarObjeto(objeto)) {
+      const ritual = celebrar({ cena, objeto, t, idioma });
+      aoRolar(); // as zonas de texto agora são as da tela do ritual
+      await ritual;
+      aoRolar();
+    } else cena.focar(objeto.id);
   }
-  gravarSessao(objeto.id);
-  statusSessao(objeto.rotulos[idioma]);
+  mostrarMeus(meus);
   mostrarPropaganda(caso, opcoes);
 }
 
@@ -299,7 +313,7 @@ botaoSessao.addEventListener('click', async () => {
   avisoDoSistema.textContent = '';
   try {
     const r = await api.trazerDeVolta();
-    if (r.objeto) materializar(r.objeto, 'criado', { focar: false }); // quem clicou está na 1ª tela: a página não sai dali
+    if (r.objeto) await materializar(r.objeto, 'criado', { focar: false }); // quem clicou está na 1ª tela: a página não sai dali
     else avisoDoSistema.textContent = t.propaganda[r.status];
   } catch { avisoDoSistema.textContent = t.erroFalha; }
   botaoSessao.removeAttribute('aria-busy');
@@ -322,7 +336,7 @@ form.addEventListener('submit', async (ev) => {
   if (r.status !== 'ok') { ocupado(false); mostrarPropaganda(r.status in t.propaganda ? r.status : 'gibberish'); return; }
 
   const pronto = api.gerar(r.pedido);
-  const captcha = abrirCaptcha({ dialogo: $('#captcha'), t, curto: identidade.curto, pronto, rotuloObjeto: r.rotulos[idioma] });
+  const captcha = abrirCaptcha({ dialogo: $('#captcha'), captchas, t, curto: identidade.curto, pronto, rotuloObjeto: r.rotulos[idioma] });
   const [resultado] = await Promise.allSettled([pronto, captcha]);
   if (resultado.status === 'rejected') { falhou(); return; }
   ocupado(false);

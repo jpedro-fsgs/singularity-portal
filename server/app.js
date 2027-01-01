@@ -47,7 +47,7 @@ const guardarCodigo = (req, resposta, valor) => gravarCookie(req, resposta, { no
  * O site, para todos, ou com `comPainel` o site e o painel do dono, para a porta que só ele alcança (ver server/index.js).
  * O site vai junto lá porque a prévia lê o rascunho que o painel deixou no navegador, e isso só se vê na mesma origem.
  */
-export async function criarApp({ config, llm, desejos, visitantes, vigia, painel, dist, comPainel = false, logger = false }) {
+export async function criarApp({ config, llm, desejos, visitantes, vigia, painel, dist, comPainel = false, logger = false, agora = Date.now }) {
   const privacidade = criarPrivacidade({ config, llm, visitantes, pagina: painel.pagina });
   const app = Fastify({
     logger,
@@ -105,13 +105,14 @@ export async function criarApp({ config, llm, desejos, visitantes, vigia, painel
 
     api.get('/universo', async (req, resposta) => {
       const { corpo, etag } = desejos.universo();
-      resposta.header('Cache-Control', 'no-cache').header('ETag', etag);
+      resposta.header('Cache-Control', 'no-cache').header('ETag', etag).header('sp-agora', agora()); // a hora que move as órbitas, igual para todos. Vai também no 304
       if (req.headers['if-none-match'] === etag) return resposta.code(304).send();
       return resposta.type('application/json; charset=utf-8').send(corpo);
     });
 
     api.post('/normalizar', { schema: { body: corpoNormalizar } }, async (req) => {
       const inicio = performance.now();
+      if (!visitantes.cabeMais(codigoDe(req))) return { status: 'limite_objetos' };
       const r = await desejos.normalizar({ texto: req.body.texto, idioma: req.body.idioma, ip: req.ip });
       req.log.info({ status: r.status, ms: Math.round(performance.now() - inicio) }, 'desejo'); // sem texto e sem IP
       if (r.objeto) visitantes.criou(codigoDe(req), r.objeto.conceito);
@@ -124,7 +125,7 @@ export async function criarApp({ config, llm, desejos, visitantes, vigia, painel
       return objeto ?? resposta.code(404).send({ erro: 'pedido_vencido' });
     });
 
-    // ── quem volta: quantas vezes já veio e o objeto que criou ──
+    // ── quem volta: quantas vezes já veio e os objetos que criou ──
     api.post('/visita', { schema: { body: corpoVisita } }, async (req, resposta) => {
       const { codigo, ...visita } = visitantes.chegou({ codigo: codigoDe(req), ip: req.ip, contar: req.body.contar });
       if (codigo) guardarCodigo(req, resposta, codigo);

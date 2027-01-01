@@ -19,7 +19,7 @@ const sugerir = ({ modelo, vetorModelo }) => (modelo ? { modelo, vetorModelo, pr
 const comPreco = (endereco) => (modelo) => (endereco.startsWith('http:') ? { ...modelo, precos: { entrada: 0, saida: 0 } } : modelo);
 const mesmaOrigem = (a, b) => new URL(a).origin === new URL(b).origin;
 /** O fim da chave, para o dono reconhecer qual é. De uma curta, nada. */
-const fimDa = (chave) => (chave.length >= 12 ? chave.slice(-4) : '');
+export const fimDa = (chave) => (chave.length >= 12 ? chave.slice(-4) : '');
 
 /** Por que o LLM não serviu, em uma palavra; o texto para o dono está em src/admin/llm.js. */
 function porque({ name, etapa, status, motivo }) {

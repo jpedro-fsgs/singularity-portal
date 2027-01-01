@@ -1,7 +1,7 @@
 // Quem chega: a frase conforme as visitas, o objeto de que o site se lembra e a saída para quem não quer ser contado.
 import { DIA } from '../../server/testes/apoio.js';
 import { textos } from '../../src/app/i18n.js';
-import { chegar, cookies, desejar, esperarCriado, expect, pt, quemJaVeio, recarregar, responder, test } from './apoio.js';
+import { chegar, cookies, desejar, esperarCriado, expect, pt, pularRitual, quemJaVeio, recarregar, responder, test } from './apoio.js';
 
 const MEIA_HORA = 31 * 60 * 1000; // passou disso, é outra visita
 const frase = (page) => page.locator('#recepcao');
@@ -113,6 +113,7 @@ test('o que saiu de órbita volta com um clique, e quem clicou continua onde est
   expect(servidor.vivos()).toEqual([]);
 
   await apertar(page, meu(page));
+  await pularRitual(page); // ele surge de novo, como da primeira vez
   await expect(meu(page)).toHaveText(`${pt.emOrbita} · melancia`);
   await expect(meu(page)).toBeFocused();
   await expect(page.locator('#orbita-nome')).toHaveText(`${pt.orbita.acompanhando} · melancia · ${pt.seuObjeto}`);
@@ -142,6 +143,7 @@ test('se não deu para trazer de volta, a página diz o motivo, e dá para tenta
 
   servidor.relogio.t += DIA;
   await meu(page).click();
+  await pularRitual(page);
   await expect(meu(page)).toHaveText(`${pt.emOrbita} · melancia`);
   await expect(motivo).toBeEmpty();
 });
@@ -156,6 +158,7 @@ test('clicar duas vezes seguidas não pede duas vezes', async ({ page, context, 
     await alvo.dblclick();
     await expect(alvo).toHaveAttribute('aria-busy', 'true');
     soltar();
+    if (!pedidos.includes('DELETE')) await pularRitual(page);
     await expect(dito).toHaveText(texto);
     await page.unroute('**/api/visita**');
   }

@@ -84,7 +84,7 @@ test('sem dinheiro no dia ou sem LLM, nada é pedido', async () => {
   for (const r of [await semTeto.traduzir(TAGLINE), await semTeto.sugerir()]) assert.deepEqual(r, [409, { erro: 'teto' }]);
   assert.equal(semTeto.perguntas.length, 0);
   const semLlm = await subirPainel({ env: { PROVEDOR: undefined, NODE_ENV: 'production' } });
-  for (const [rota, corpo] of [['traduzir', { textos: [TAGLINE] }], ['sugerir', { campo: 'tagline', linhas: [] }]]) assert.deepEqual((await semLlm.pedir('POST', `/textos/${rota}`, corpo)).slice(0, 2), [409, { erro: 'sem_llm' }]);
+  for (const [rota, corpo] of [['traduzir', { textos: [TAGLINE] }], ['sugerir', { campo: 'tagline', linhas: [] }]]) assert.deepEqual((await semLlm.pedir('POST', `/textos/${rota}`, corpo)).slice(0, 2), [409, { erro: 'sem_ia' }]);
 });
 
 test('o que não é texto da página, ou não se traduz, não passa', async () => {

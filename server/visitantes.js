@@ -1,4 +1,4 @@
-// Quem já veio ao site: quantas vezes, e o último objeto que criou. É com isso que a página recebe cada pessoa.
+// Quem já veio ao site: quantas vezes, e os últimos objetos que criou. É com isso que a página recebe cada pessoa.
 // Cada navegador guarda um código sorteado num cookie. No banco fica o HMAC do código, e nada sobre quem é: nem nome, nem
 // endereço, nem o que a pessoa escreveu.
 import { randomBytes } from 'node:crypto';
@@ -10,36 +10,47 @@ const MAXIMO = 100_000;              // inventar visitantes não enche o disco
 const TOPO = { visitas: 10, lugares: 3 }; // os que mais vieram, a partir de quantas visitas
 export const NAO_CONTAR = 'nao';     // no lugar do código, para quem pediu para ser esquecido
 
-export function criarVisitantes({ banco, limites, desejos, agora = Date.now }) {
+/** `maximo`: quantos objetos de uma pessoa podem estar em órbita ao mesmo tempo. O site lembra outros tantos. */
+export function criarVisitantes({ banco, limites, desejos, maximo, agora = Date.now }) {
   const id = (codigo) => limites.anonimo(codigo ?? '');
-  const ver = ({ visitas, conceito }) => ({
-    contando: true, visitas,
-    topo: visitas >= TOPO.visitas && banco.vieramMais(visitas) < TOPO.lugares,
-    objeto: conceito && desejos.ondeEsta(conceito),
+  const conceitosDe = (visitante) => JSON.parse(visitante?.conceitos ?? '[]');
+  /** [{ id, rotulos }], do mais novo ao mais antigo, com id null nos que saíram de órbita. Sem os que o dono apagou ou bloqueou. */
+  const objetosDe = (visitante) => conceitosDe(visitante).map(desejos.ondeEsta).filter(Boolean);
+  const ver = (visitante) => ({
+    contando: true, visitas: visitante.visitas,
+    topo: visitante.visitas >= TOPO.visitas && banco.vieramMais(visitante.visitas) < TOPO.lugares,
+    objetos: objetosDe(visitante),
   });
 
   return {
     /**
      * Alguém abriu a página. `contar`: quem tinha pedido para ser esquecido mudou de ideia.
-     * Devolve { codigo, contando, visitas, topo, objeto }: o código a guardar no cookie (null: nenhum) e o que a página mostra.
-     * `objeto` é { id, rotulos }, com id null se saiu de órbita, ou null.
+     * Devolve { codigo, contando, visitas, topo, objetos }: o código a guardar no cookie (null: nenhum) e o que a página mostra (ver objetosDe).
      */
     chegou({ codigo, ip, contar = false }) {
-      if (codigo === NAO_CONTAR && !contar) return { codigo, contando: false, visitas: 0, topo: false, objeto: null };
+      if (codigo === NAO_CONTAR && !contar) return { codigo, contando: false, visitas: 0, topo: false, objetos: [] };
       const conhecido = banco.visitar(id(codigo), { agora: agora(), saiuAte: agora() - PAUSA });
       if (conhecido) return { codigo, ...ver(conhecido) };
-      if (!limites.podeIp(ip, 'visitante')) return { codigo: null, ...ver({ visitas: 1, conceito: null }) };
+      if (!limites.podeIp(ip, 'visitante')) return { codigo: null, ...ver({ visitas: 1 }) };
       limites.usarIp(ip, 'visitante');
       const novo = randomBytes(18).toString('base64url'); // nunca o que o navegador mandou
       return { codigo: novo, ...ver(banco.chegar(id(novo), agora())) };
     },
-    criou: (codigo, conceito) => banco.criou(id(codigo), conceito),
-    /** O último objeto que a pessoa criou volta à órbita: { status, objeto? }, ou null se não há o que trazer. */
-    trazerDeVolta: ({ codigo, ip }) => desejos.trazerDeVolta({ conceito: banco.visitante(id(codigo))?.conceito ?? null, ip }),
-    /** Tudo o que o site lembra de quem tem este código, sem contar visita nem adiar o esquecimento: { contando, visitas, vistoEm, objeto }. */
+    criou(codigo, conceito) {
+      const visitante = banco.visitante(id(codigo));
+      if (visitante) banco.criou(id(codigo), [conceito, ...conceitosDe(visitante).filter((c) => c !== conceito)].slice(0, maximo));
+    },
+    /** A pessoa ainda pode pôr mais um em órbita? Quem não deixa o site contar só tem o limite por hora (server/limites.js). */
+    cabeMais: (codigo) => objetosDe(banco.visitante(id(codigo))).filter((o) => o.id).length < maximo,
+    /** O último objeto da pessoa que saiu de órbita volta a ela: { status, objeto? }, ou null se não há o que trazer. */
+    trazerDeVolta({ codigo, ip }) {
+      const seus = conceitosDe(banco.visitante(id(codigo))).map((conceito) => ({ conceito, onde: desejos.ondeEsta(conceito) })).filter((c) => c.onde);
+      return desejos.trazerDeVolta({ conceito: (seus.find((c) => !c.onde.id) ?? seus[0])?.conceito ?? null, ip });
+    },
+    /** Tudo o que o site lembra de quem tem este código, sem contar visita nem adiar o esquecimento: { contando, visitas, vistoEm, objetos }. */
     lembrado(codigo) {
-      const { visitas, vistoEm, conceito } = banco.visitante(id(codigo)) ?? { visitas: 0, vistoEm: null, conceito: null };
-      return { contando: codigo !== NAO_CONTAR, visitas, vistoEm, objeto: conceito && desejos.ondeEsta(conceito) };
+      const visitante = banco.visitante(id(codigo));
+      return { contando: codigo !== NAO_CONTAR, visitas: visitante?.visitas ?? 0, vistoEm: visitante?.vistoEm ?? null, objetos: objetosDe(visitante) };
     },
     esquecer: (codigo) => banco.esquecerVisitante(id(codigo)),
 

@@ -119,7 +119,7 @@ test('um banco de quando o painel tinha senha abre sem ela, e sem perder o resto
   const caminho = join(raiz, 'antigo.db'), novo = abrirBanco(caminho);
   novo.bloquear('fulano', 1); novo.fechar();
   const db = new DatabaseSync(caminho);
-  db.exec("CREATE TABLE sessoes (id TEXT PRIMARY KEY, criada_em INTEGER NOT NULL) STRICT; INSERT INTO sessoes VALUES ('x', 1); INSERT INTO ajustes VALUES ('senha', 'resumo-da-senha'); PRAGMA user_version = 4;");
+  db.exec("CREATE TABLE sessoes (id TEXT PRIMARY KEY, criada_em INTEGER NOT NULL) STRICT; INSERT INTO sessoes VALUES ('x', 1); INSERT INTO ajustes VALUES ('senha', 'resumo-da-senha'); ALTER TABLE visitantes RENAME COLUMN conceitos TO conceito; PRAGMA user_version = 4;");
   db.close();
   const banco = abrirBanco(caminho);
   assert.deepEqual(banco.listarModelos().map((m) => m.conceito), ['fulano']);

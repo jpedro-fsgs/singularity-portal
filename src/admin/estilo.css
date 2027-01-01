@@ -105,6 +105,11 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
 .llm__desenho { width: 160px; aspect-ratio: 1; }
 @media (min-width: 900px) { .llm { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; } }
 
+/* ── CAPTCHAs ── */
+.ligados { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.ligados .marcar { padding: var(--space-1) 0; cursor: pointer; }
+.sugestoes > .alv-btn { align-self: flex-start; }
+
 /* ── página ── */
 .edicao { display: flex; flex-direction: column; gap: var(--space-6); }
 .edicao__campos { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
@@ -172,3 +177,4 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-2); }
   .desenho { stroke: CanvasText; }
   .partes__link[aria-current], .orbitas .alv-tag--filtro[aria-current] { text-decoration: underline; }
 }
+.ligados input { flex: none; } /* com o nome em duas linhas, a caixa encolhia */

@@ -105,14 +105,13 @@ export function criarDesejos({ config, banco, limites, provedor, agora = Date.no
   }
 
   return {
-    /** `ip` null é o dono, pelo painel: sem limite por visitante, mas com o teto do dia.
+    /** `ip` null é o dono, pelo painel: sem limite por visitante, mas com o teto do dia. `llm`: no lugar do que atende os visitantes.
      * @returns {Promise<{status: string, objeto?: object, pedido?: string, rotulos?: object}>} */
-    async normalizar({ texto: bruto, idioma, ip }) {
+    async normalizar({ texto: bruto, idioma, ip, llm = provedor() }) {
       const texto = limparTexto(bruto);
       if (!texto) return { status: 'gibberish' };
       if (!limites.podeIp(ip, 'desejo')) return { status: 'limite_ip' };
       limites.usarIp(ip, 'desejo');
-      const llm = provedor();
       try {
         const desejo = await interpretar(llm, texto, idioma, ip);
         if (desejo.status !== 'ok') return { status: desejo.status };

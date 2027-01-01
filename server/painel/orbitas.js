@@ -6,7 +6,7 @@ import { IDIOMAS, limparRotulo } from '../desejos.js';
 const POR_VEZ = 24;
 const DESFAZERES = 100;
 
-export function criarOrbitas({ banco, desejos, limites: { vidaMs, maxObjetos }, agora = Date.now, log = { info() {} } }) {
+export function criarOrbitas({ banco, desejos, ia, limites: { vidaMs, maxObjetos }, agora = Date.now, log = { info() {} } }) {
   const maxFixados = Math.floor(maxObjetos / 2); // a outra metade da órbita é sempre dos visitantes
   const prazo = () => ({ agora: agora(), vidaMs, maxObjetos });
   const feitos = new Map(); // conceito → { id, retrato } de antes da última mudança
@@ -83,9 +83,11 @@ export function criarOrbitas({ banco, desejos, limites: { vidaMs, maxObjetos }, 
       return { item: ver(conceito) };
     },
 
-    /** O dono também completa a frase, sem o limite por visitante. O teto do dia vale para todos. */
+    /** O dono também completa a frase, com a IA do painel e sem o limite por visitante. O teto do dia vale para todos. */
     async criar(texto) {
-      const r = await desejos.normalizar({ texto, idioma: 'pt', ip: null });
+      const llm = ia();
+      if (llm.nome === 'nenhum') return { erro: 'sem_ia' };
+      const r = await desejos.normalizar({ texto, idioma: 'pt', ip: null, llm });
       const objeto = r.pedido ? await desejos.gerar(r.pedido) : r.objeto;
       return { status: r.status, item: objeto ? ver(objeto.conceito) : null };
     },

@@ -5,6 +5,7 @@ import { RASCUNHO } from '../app/conteudo.js';
 import { IDIOMAS, textos } from '../app/i18n.js';
 import { pedir } from './api.js';
 import { criarAssistente } from './assistente.js';
+import { criarCaptchas } from './captchas.js';
 import { FORMATOS, nomearLugar, quebraLinha } from './fichas.js';
 import { criarPartes } from './partes.js';
 import { agrupar, anunciar, cabecalho, campoDeTexto, carregando, discreto, mudancasNoTexto, naoCarregou, NOMES, ocupar, principal, quando, secundario, subtitulo } from './pecas.js';
@@ -124,7 +125,7 @@ export function telaPagina(rota) {
     vivos.clear();
     links.forEach(({ grupo: g, link }) => (g.id === aberto ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current')));
     const titulo = subtitulo(grupo.titulo, { id: 'parte-titulo' });
-    meio.replaceChildren(titulo, ...(aberto === HISTORICO ? [criarHistorico()] : grupo.secoes.filter((s) => !s.parte).map((s) => criarSecao(s))));
+    meio.replaceChildren(titulo, ...(aberto === HISTORICO ? [criarHistorico()] : grupo.secoes.filter((s) => !s.parte && !s.captcha).map((s) => criarSecao(s))));
     atualizar();
     if (focar) { scrollTo(0, 0); titulo.focus({ preventScroll: true }); }
   }
@@ -133,7 +134,7 @@ export function telaPagina(rota) {
     return el('div', { class: 'secao' }, titulo && el(nivel, { class: 'alv-title', text: titulo }), ajuda && el('p', { class: 'alv-campo__ajuda', text: ajuda }), ...campos.map((c) => (c.id in LISTAS ? criarLista(c) : criarCampo(c))));
   }
   function criarLista(campo) {
-    const lista = { projetos: criarProjetos, partes: criarPartes }[campo.tipo]({ rascunho, mudou, exigir: () => tentou, assistente, criarSecao });
+    const lista = { projetos: criarProjetos, partes: criarPartes, captchas: criarCaptchas }[campo.tipo]({ rascunho, mudou, exigir: () => tentou, assistente, criarSecao });
     vivos.set(campo.id, lista);
     return agrupar({ ...campo, titulo: true, aoLado: [criarEstado(campo)] }, lista.elemento);
   }

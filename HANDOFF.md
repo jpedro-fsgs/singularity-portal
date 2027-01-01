@@ -1,16 +1,16 @@
 # HANDOFF — Singularity Portal
 
-Estado em 30/12/2026. Este arquivo é para quem vai continuar o projeto, em outra sessão, em outro ambiente ou em outra máquina: onde ele está, como retomar, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
+Estado em 01/01/2027. Este arquivo é para quem vai continuar o projeto, em outra sessão, em outro ambiente ou em outra máquina: onde ele está, como retomar, o que vem a seguir e o que não se vê no código. Como rodar, publicar e moderar, a estrutura e o contrato da API estão no [README](README.md).
 
 ## Onde estamos
 
 O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **ainda não está no ar**. O que falta para publicar depende quase todo do dono do projeto: contato, textos, chave do LLM, servidor e domínio.
 
-- **Site:** dá para ver o nome de cada objeto, ir até ele e acompanhar a órbita. Quem volta é recebido conforme o número de visitas, e o site lembra o objeto da pessoa.
-- **Painel do dono:** pronto, numa porta só dele, sem senha: só abre na própria máquina e pelo Tailscale. Cuida dos objetos em órbita, escolhe o LLM (serviço, chave e modelo) e muda o nome do dono, os textos, os projetos e os contatos sem mexer no código. Nos textos, a IA sugere o que dizer e traduz para os outros idiomas. O README explica em "Abrir o painel".
+- **Site:** o objeto novo surge numa tela só dele, se apresenta e vai até a órbita. Cada pessoa pode ter até 5 em órbita. Todos veem as mesmas órbitas, cada um de um ponto sorteado. Dá para ver o nome de cada objeto, ir até ele e acompanhar a órbita. Quem volta é recebido conforme o número de visitas, e o site lembra o objeto da pessoa.
+- **Painel do dono:** pronto, numa porta só dele, sem senha: só abre na própria máquina e pelo Tailscale. Cuida dos objetos em órbita, escolhe o LLM (serviço, chave e modelo) e muda o nome do dono, os textos, os projetos e os contatos sem mexer no código. Nos textos, a IA sugere o que dizer e traduz para os outros idiomas. Também liga e desliga os CAPTCHAs, e a IA cria outros a partir de uma descrição. Essa IA usa a chave do OpenCode Go, que **falta pôr** (README, "A IA do painel"). O README explica em "Abrir o painel".
 - **Aviso de privacidade:** pronto, em `/privacidade`, nos 4 idiomas. Diz o que o site guarda, por quanto tempo e para onde vai, e mostra e apaga o que ele lembra de quem está lendo. No painel, o dono muda os textos e a ordem, esconde seções e cria outras. Falta ele ler e decidir três coisas, listadas em "Conteúdo".
 - **Buscadores:** o servidor entrega cada página já escrita, num endereço por idioma (`/`, `/en`, `/es`, `/zh`), com `hreflang`, `robots.txt` e mapa do site. O que o dono publica entra na hora.
-- **Testes:** 212 automáticos e 248 de navegador, todos passando no GitHub.
+- **Testes:** 227 automáticos e 288 de navegador, todos passando no GitHub.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
 - **Branches:** desde 30/12/2026, o trabalho acontece na `develop`, e a `main` recebe cada etapa pronta, depois que os testes passam no GitHub e com o ok do dono. A `main` é a padrão no GitHub: uma sessão nova parte dela, e precisa trocar para a `develop`. Para começar, e para ver o que ainda não foi à `main`:
 
@@ -103,6 +103,7 @@ Nome, contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer
   - **Mostrar o nome do serviço de LLM.** O aviso diz "Quem lê hoje: OpenAI", por exemplo. O modelo e o endereço não aparecem.
   - Nada disso é parecer jurídico. Os sites do governo não abrem no ambiente de desenvolvimento: a lei e as normas foram lidas por resultados de busca. Antes de publicar, vale conferir na fonte ou com um advogado.
 - **Frases de recepção:** as do pedido do dono estão lá, e as que completam cada lista foram escritas aqui. Ele muda em Página → Recepção, com prévia de qualquer visita.
+- **CAPTCHAs e ritual:** os textos novos (`CAPTCHA`, `ritual`, `gestos` e a resposta aos proibidos, em `src/app/i18n.js`) foram escritos aqui. O dono pode mudar todos no painel.
 - **Chinês:** revisão por quem fala a língua, em todos os blocos `zh-Hans` de `src/app/i18n.js`. O que vem depois de `// extra` foi escrito aqui e nem estava na nota de textos. O aviso de privacidade, inteiro, também foi. As correções podem entrar pelo painel, e o que a IA traduzir lá pede a mesma revisão.
 - **Vitrine no GitHub:** faltam descrição, link do site e licença, e o README só existe em português.
 
@@ -186,7 +187,8 @@ Nome, contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer
 - **A chave do LLM só vai para o servidor a que pertence.** Mudar o endereço pede a chave de novo. Ela fica no banco, como ficaria no `.env`: quem entra no servidor consegue lê-la, e cifrá-la com outra chave guardada ao lado não mudaria isso.
 - **Fora da rede local, só endereço com HTTPS**, para a chave e o pedido do visitante não viajarem abertos.
 - **Quatro formatos de API, sem biblioteca** (`server/llm/protocolos.js`): Chat Completions, Responses, Anthropic e Gemini. Com eles entra quase todo serviço que existe. Cada um aceita uma parte diferente do pedido, e o teste descobre qual.
-- **OpenCode Go só para desenvolver.** Os [termos](https://opencode.ai/legal/terms-of-service) dizem "You will only use the Services for your own internal use". Produção usa outro serviço, como a OpenAI.
+- **OpenCode Go só para desenvolver e para o painel.** Os [termos](https://opencode.ai/legal/terms-of-service) dizem "You will only use the Services for your own internal use". O painel é de uso interno do dono. Quem atende os visitantes é outro serviço, como a OpenAI.
+- **A IA do painel nunca usa a chave do site** (`server/painel/ia.js`), por decisão do dono em 31/12/2026: tudo o que a IA faz no painel vai ao OpenCode Go. As exceções são o site que já usa o OpenCode Go e o modo simulado.
 - **O LLM diz do que o pedido trata, e o servidor decide o que passa** (`ASSUNTOS`, em `server/llm/prompts.js`). Só com a opção "impróprio", ele punha espada, vampiro e beijo ali. Com nome também para os assuntos permitidos, cada um vai para o seu lugar.
 - **Sinônimos com semelhança mínima de 0,86**, medida com vetores reais: junta traduções e sinônimos, separa vizinhos como *gato* e *cachorro*.
 - **Quem decide que o LLM parou é uma prova feita pelo servidor**, e não o erro de um visitante: um soluço não vira e-mail.
@@ -208,6 +210,17 @@ Nome, contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer
 - **A câmera anda junto com o objeto acompanhado**, e o deixa no meio do espaço que o texto não ocupa. Só correndo atrás dele, ficava sempre um pouco para trás, e no computador o objeto que a pessoa acabava de criar podia passar o tempo todo apagado atrás do texto. Onde há pouco espaço, ela se afasta, e ele aparece menor.
 - **Nos projetos, a câmera se afasta do objeto acompanhado**, que senão passaria grande por trás do texto.
 - **A luz da singularidade baixa quando passa atrás do texto.** No vídeo da versão leve isso não dá: ele cresce até ela sair de trás.
+
+- **O lugar de cada objeto é uma conta: órbita (pelo id) e hora do servidor.** Não há nada para sincronizar além do relógio. Se ele ficou para trás, na pausa ou com a aba escondida, a cena alcança aos poucos, ou salta quando passa de 20 s. A rotação do objeto em torno de si é de cada tela, para quem o acompanha ver a frente.
+- **O ponto de vista vai de 35° abaixo a 50° acima do plano.** Mais que isso, só se veria o topo dos objetos.
+- **No ritual, o resto do sistema quase some,** e o objeto espera fora da última órbita, para nenhum outro passar na frente.
+- **Cinco objetos por pessoa**, além das 3 criações por hora. Conta quem tem cookie; quem pediu para não ser contado fica só com o limite por IP.
+
+### CAPTCHAs
+
+- **Um CAPTCHA é um gesto e os textos dele** (`src/app/captchas.js`). A IA escolhe um dos 12 gestos que o site já sabe fazer e escreve o resto, com um desenho de linhas, se couber. Nunca código.
+- **Os de só ler e escolher começam desligados** (Teseu, Quarto Chinês, Sonho, Berkeley e Morcego), e os que imitam um CAPTCHA de verdade, ligados.
+- **Todo gesto tem um caminho curto:** quem não consegue segurar o botão responde com um toque, e os controles funcionam pelo teclado.
 
 ### Visitas
 
@@ -250,8 +263,8 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 
 O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 12 minutos.
 
-- **212 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API, textos, o aviso de privacidade e o que os buscadores leem.
-- **248 testes de navegador** (`npm run test:navegador`): os estados do campo, as 10 perguntas do CAPTCHA, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado, o aviso de privacidade, o painel e as páginas sem JavaScript. O Chromium roda todos. O Firefox pula 43 e o WebKit, 49: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **227 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API, textos, o aviso de privacidade e o que os buscadores leem.
+- **288 testes de navegador** (`npm run test:navegador`): os estados do campo, os 17 CAPTCHAs, o ritual, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado, o aviso de privacidade, o painel e as páginas sem JavaScript. O Chromium roda todos. O Firefox pula 43 e o WebKit, 49: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Painel:** quem pode chegar a ele, a porta pública sem ele, criar e cuidar dos objetos, escolher o LLM, traduzir e sugerir textos, rascunho, prévia, publicação, histórico, projetos, duas abas ao mesmo tempo, os dois temas e telas de 320 px. Foi conferido ao contrário também: 131 defeitos postos de propósito, 131 acusados.
 - **Novidades de 25/12** (LLM e IA no painel, nomes e órbitas, recepção e visitas): mais 194 defeitos postos de propósito, 194 acusados. Na primeira rodada, 15 passaram sem ninguém perceber, e cada um ganhou o seu teste.
 - **Aviso de privacidade:** 104 defeitos postos de propósito, 104 acusados: prazo que não bate, dado a mais no pedido ao LLM, cookie fora da lista, olhar que conta visita, botão que não apaga, seção escondida que vaza no código da página. Na primeira rodada, 4 passaram sem ninguém perceber, e cada um ganhou o seu teste. O WebKit do GitHub ainda achou um defeito de verdade, já corrigido: quem voltava do aviso pela barra não chegava à parte escolhida do site.
@@ -283,7 +296,9 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 - **Texto que fica sobre a cena leva `data-zona`**, para o que passa atrás dele esmaecer. Sem valor, a singularidade também sai de trás dele. `opaca` é para quem tem fundo próprio: a singularidade sai, e nada esmaece. `discreta` esmaece só atrás de cada linha, sem mudar o enquadramento. Na nave também: para letra miúda, o vidro não basta.
 - **As medidas do vídeo da versão leve estão em três lugares:** `FORMATOS`, em `scripts/gravar-leve.js` e em `src/app/leve.js`, e o `object-position` de `.leve__video`, em `src/app/estilo.css`. Mudou um, mude os três, ou a singularidade volta para trás do texto.
 - **O grão de poeira tem um teto de tamanho** (`TETO_DO_GRAO`, em `src/app/palco.js`). Sem ele, o que passa rente à câmera vira um quadrado cinza na tela.
-- **É o id do objeto que decide a órbita dele.** Por isso alguns testes usam ids como `corpo469`: foram escolhidos pelo lugar por onde passam.
+- **É o id do objeto que decide a órbita dele.** Por isso alguns testes usam ids como `corpo82`: foram escolhidos pelo lugar por onde passam. Mudar essa conta, ou a `EPOCA`, em `src/app/cena.js`, muda o lugar de tudo o que já existe.
+- **A linha e o objeto usam a mesma inclinação, na mesma ordem** (`noPlano`, em `src/app/palco.js`). O three.js gira em X, Y e Z: com o giro do objeto no mesmo nó da inclinação, a linha não passava por ele.
+- **O primeiro quadro pode ter uma hora anterior à de `performance.now()`.** Toda animação precisa aceitar um intervalo negativo: no CAPTCHA da pontuação, ele virava `NaN`.
 - **O HTTPS não tem volta fácil.** Quem já abriu o site só consegue abri-lo com HTTPS durante um ano. Se um dia o certificado faltar, essas pessoas ficam de fora.
 - **O provedor simulado usa outro banco** (`dados/simulado.db`), para receita de mentira não virar cache de produção.
 - **Mudou o visual da cena?** O vídeo da versão leve e a prévia de link são gravações: rode `npm run gravar-leve`.
@@ -326,6 +341,9 @@ O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotec
 
 ## Armadilhas dos testes de navegador
 
+- **O ponto de vista e a hora são fixos nos testes** (`pontoFixo` e `universoCom`, em `apoio.js`). Resposta de `/api/universo` feita à mão precisa do `sp-agora`, senão os objetos mudam de lugar a cada dia.
+- **Criar termina no ritual.** `esperarCriado` o pula; se o objeto já estava na tela, passe `{ ritual: false }`.
+- **`sortear` escolhe o CAPTCHA pelo nome, entre os ligados.** O mesmo não sai duas vezes seguidas na mesma página: sai o seguinte.
 - **O `@playwright/test` fica na versão exata 1.63.0**, a do Chromium que já vem nas sessões na nuvem do Claude Code. Se um dia a nuvem trocar de versão, os testes acusam "Executable doesn't exist": ponha no `package.json` a versão que `cd / && node -p "require('playwright/package.json').version"` responder. Num computador, qualquer versão serve, com `npx playwright install` depois de trocar.
 - **Abra páginas com `chegar`, `abrir` e `recarregar`** (`testes/navegador/apoio.js`), nunca com `page.goto`. O Playwright perde algumas navegações do Firefox com a página já pronta na tela, e essas funções tentam de novo depois de 10 s. Quem confere algo sem esperar por elas precisa de um prazo maior.
 - **O teste do painel usa `comPainel: true`**, que sobe o servidor da porta do dono. Sem isso, é o público. Para muitos objetos, ou para o teto do dia, troque o LLM por `provedorFalso()`: o simulado junta nomes parecidos e não gasta nada.

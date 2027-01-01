@@ -37,11 +37,11 @@ const objeto = (properties, required) => corpo(properties, required).body;
 const paraEscrever = { campo: um([...TEXTOS.keys()]), linhas: varios(texto(4000), 20), vizinhos: varios(objeto({ nome: texto(200), texto: texto(4000) }), 12) };
 const paraTraduzir = objeto({ ...paraEscrever, item: texto(100), para: { ...varios(um(IDIOMAS.slice(1)), 3, 1), uniqueItems: true } }, ['campo', 'linhas', 'para']);
 
-const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, tarde_demais: 410, teto: 409, sem_llm: 409, llm: 502 };
+const STATUS = { nao_encontrado: 404, bloqueado: 409, muitos_fixados: 409, tarde_demais: 410, teto: 409, sem_ia: 409, llm: 502 };
 const responder = (resposta, r) => (r.erro ? resposta.code(STATUS[r.erro] ?? 400).send(r) : r);
 
 /** @param {ReturnType<import('./index.js').criarPainel>} painel */
-export const rotasDoPainel = ({ orbitas, pagina, llm, assistente, resumo }) => async (api) => {
+export const rotasDoPainel = ({ orbitas, pagina, llm, ia, assistente, resumo }) => async (api) => {
   api.addHook('onRequest', async (req, resposta) => { // antes de ler o corpo do pedido
     if (deOutroSite(req)) return resposta.code(403).send({ erro: 'outro_site' });
   });
@@ -51,7 +51,7 @@ export const rotasDoPainel = ({ orbitas, pagina, llm, assistente, resumo }) => a
   // ── órbitas ──
   api.get('/orbitas', { schema: busca }, async ({ query }) => orbitas.listar({ ...query, antes: query.em === undefined ? null : { em: query.em, conceito: query.conceito ?? '' } }));
   api.get('/orbitas/:conceito', { schema: conceito }, async (req, resposta) => responder(resposta, orbitas.abrir(req.params.conceito)));
-  api.post('/orbitas', { schema: corpo({ texto: texto(200, 1) }) }, async (req) => orbitas.criar(req.body.texto));
+  api.post('/orbitas', { schema: corpo({ texto: texto(200, 1) }) }, async (req, resposta) => responder(resposta, await orbitas.criar(req.body.texto)));
   for (const acao of orbitas.acoes) {
     api.post(`/orbitas/:conceito/${acao}`, { schema: conceito }, async (req, resposta) => responder(resposta, orbitas.agir(req.params.conceito, acao)));
   }
@@ -67,6 +67,11 @@ export const rotasDoPainel = ({ orbitas, pagina, llm, assistente, resumo }) => a
   api.post('/llm/desfazer', { schema: corpo({ id: texto(36, 36) }) }, async (req, resposta) => responder(resposta, llm.desfazer(req.body.id)));
   api.delete('/llm', async () => llm.voltarAoEnv());
 
+  // ── a IA do painel ──
+  api.get('/ia', async () => ia.estado());
+  api.put('/ia', { bodyLimit, schema: corpo({ chave: servico.chave, modelo: texto(200, 1) }, ['modelo']) }, async (req, resposta) => responder(resposta, await ia.usar(req.body)));
+  api.delete('/ia', async () => ia.esquecer());
+
   // ── página ──
   const verPagina = () => ({ ...pagina.noAr(), versoes: pagina.versoes() });
   api.get('/pagina', async () => verPagina());
@@ -79,9 +84,10 @@ export const rotasDoPainel = ({ orbitas, pagina, llm, assistente, resumo }) => a
     return verPagina();
   });
 
-  // ── a ajuda do LLM com os textos: só escreve no rascunho de quem pediu ──
+  // ── a ajuda da IA com a página: só escreve no rascunho de quem pediu ──
   const grande = 128 * 1024; // textos nos 4 idiomas, com o que há em volta deles
   api.post('/textos/traduzir', { bodyLimit: grande, schema: corpo({ textos: varios(paraTraduzir, 12, 1) }) }, async (req, resposta) => responder(resposta, await assistente.traduzir(req.body.textos)));
   api.post('/textos/sugerir', { bodyLimit: grande, schema: corpo({ ...paraEscrever, pedido: texto(300) }, ['campo', 'linhas']) },
     async (req, resposta) => responder(resposta, await assistente.sugerir(req.body)));
+  api.post('/captcha/criar', { schema: corpo({ descricao: texto(600, 1) }) }, async (req, resposta) => responder(resposta, await assistente.criarCaptcha(req.body.descricao)));
 };

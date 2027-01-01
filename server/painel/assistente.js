@@ -1,7 +1,8 @@
-// A ajuda do LLM com os textos da página: traduz o português para os outros idiomas e sugere o que escrever.
+// A ajuda da IA do painel (ver ia.js) com a página: traduz o português para os outros idiomas, sugere o que escrever e cria CAPTCHAs.
 // Nada daqui vai ao ar sozinho. A resposta vira rascunho no navegador do dono, e quem publica é ele.
 import { igual, lerCampo, lugarDoCampo, original, TEXTOS, umaLinha } from '../../src/app/catalogo.js';
 import { falhaDoLlm } from '../desejos.js';
+import { criarCaptcha } from './captcha.js';
 import { falha } from './llm.js';
 
 const PRAZO = 60_000, PRAZO_LENTO = 85_000; // para tudo, com as correções. Há proxies que desistem em 100 s
@@ -42,7 +43,7 @@ Reply with one JSON object {"options":[{"lines":[…]},{"lines":[…]},{"lines":
 
 - "request" comes first. Without one, look for better ways to say the same thing.
 - Labels are notes to the owner, and visitors never see them: a text never starts with its label, nor quotes one.
-- "lines": one, when "kind" is "text". When it is "paragraphs", "tags" or "greetings", one of them in each: about as many as in "current", or 3 if it is empty, unless "request" wants more. Never more than "maxLines".
+- "lines": one, when "kind" is "text". When it is "paragraphs", "tags", "answers" or "greetings", one of them in each: about as many as in "current", or 3 if it is empty, unless "request" wants more. Never more than "maxLines".
 - "greetings" welcome whoever arrives. The page shows only one of them at each visit, right above "${quem.saudacao} ${quem.nome}.", so each one stands on its own, and every one has to be true for its "reader".
 - In "greetings", the page puts how many times the person has been here where it finds {n}, and the name of what they created where it finds {objeto}. Write the mark itself, never an example in its place. Nothing else goes in braces. That name can be of any gender: no article or possessive goes before {objeto}, nor anything that has to agree with it.
 - Not everyone has created something, and the page shows the greetings with {objeto} only to those who have. So a greeting that speaks of their creation always has {objeto}, and in every option at least one speaks of something else, even if "request" is about it.
@@ -57,10 +58,10 @@ const objeto = (properties) => ({ type: 'object', additionalProperties: false, r
 const ESQUEMA_TRADUZIR = objeto({ texts: { type: 'array', items: objeto({ id: { type: 'integer' }, lines: linhas }) } });
 const ESQUEMA_SUGERIR = objeto({ options: { type: 'array', items: objeto({ lines: linhas }) } });
 
-const TIPOS = { texto: 'text', paragrafos: 'paragraphs', etiquetas: 'tags', frases: 'greetings' };
+const TIPOS = { texto: 'text', paragrafos: 'paragraphs', etiquetas: 'tags', frases: 'greetings', opcoes: 'answers' };
 // Textos que mostram o vocabulário do site a quem traduz, e o jeito de escrever a quem sugere
 const REFERENCIA = ['campo', 'emOrbita', 'tagline', 'secoes.projetos', 'secoes.sobre', 'erroFalha', 'propaganda.dismiss'];
-const JEITO = ['captchaTitulo', 'captcha.1.comentario', 'propaganda.gibberish', 'propaganda.meta', 'erroVazio', 'erroFalha'];
+const JEITO = ['captchaTitulo', 'captcha.checkbox.comentario', 'propaganda.gibberish', 'propaganda.meta', 'erroVazio', 'erroFalha'];
 const FATOS = ['tagline', 'sobre', 'stack'];
 // Quem lê cada frase de recepção (ver escolherFrase, em recepcao.js): sem isto, a de quem chega pela primeira vez diz "você voltou"
 const LEITOR = {
@@ -89,7 +90,7 @@ function lerTraducao({ campo, linhas: originais }, devolvidas) {
   return { linhas: lidas, problema };
 }
 
-/** @param {{ llm: () => object, limites: object, pagina: { noAr: () => { mudancas: object } } }} o `llm`: o que está em uso */
+/** @param {{ llm: () => object, limites: object, pagina: { noAr: () => { mudancas: object } } }} o `llm`: a IA do painel */
 export function criarAssistente({ llm, limites, pagina }) {
   const noAr = (chave) => pagina.noAr().mudancas[chave] ?? original(chave);
   const quem = () => ({ nome: noAr('identidade.nome'), completo: noAr('identidade.completo'), saudacao: noAr('saudacao.pt') });
@@ -99,7 +100,7 @@ export function criarAssistente({ llm, limites, pagina }) {
   }
   const lugar = (campo) => `${lugarDoCampo(campo).join(' › ')}.${campo.ajuda ? ` ${campo.ajuda}` : ''}`;
 
-  /** Pergunta ao LLM em uso, dentro do teto do dia. `letrasDeVolta`: o tamanho da maior resposta possível. */
+  /** Pergunta à IA, dentro do teto do dia. `letrasDeVolta`: o tamanho da maior resposta possível. */
   function perguntar(modelo, { sistema, dados, esquema, nome, letrasDeVolta, ate }) {
     const usuario = JSON.stringify(dados), maxTokens = Math.ceil(300 + letrasDeVolta); // em chinês, um token por letra, e às vezes mais
     return limites.pagar(modelo.quanto({ entrada: (sistema.length + usuario.length) / 2, saida: maxTokens }),
@@ -144,13 +145,20 @@ export function criarAssistente({ llm, limites, pagina }) {
   }
 
   return {
+    /** Um CAPTCHA a partir da descrição: { captcha, custo } ou { erro }. Ele só vai ao ar se o dono publicar. */
+    async criarCaptcha(descricao) {
+      const modelo = llm(), querem = umaLinha(descricao);
+      if (modelo.nome === 'nenhum') return { erro: 'sem_ia' };
+      return querem ? criarCaptcha({ modelo, perguntar, prazo, motivo }, querem) : { erro: 'pedido_invalido' };
+    },
+
     /**
      * Cada texto diz para que idiomas quer ir. Um pedido ao LLM por idioma, todos ao mesmo tempo: se um falha, os outros valem.
      * Devolve { textos: [{ n, idioma, linhas }], custo, falha }, com `n` a posição no pedido, ou { erro } se não saiu nenhum.
      */
     async traduzir(pedidos) {
       const modelo = llm();
-      if (modelo.nome === 'nenhum') return { erro: 'sem_llm' };
+      if (modelo.nome === 'nenhum') return { erro: 'sem_ia' };
       const textos = pedidos.map(({ campo, ...p }, n) => ({ ...p, n, campo: TEXTOS.get(campo) }));
       if (!textos.every(({ campo, linhas: l }) => campo?.traduz && l.some((t) => umaLinha(t)))) return { erro: 'pedido_invalido' };
       const porIdioma = [...new Set(textos.flatMap((t) => t.para))];
@@ -162,7 +170,7 @@ export function criarAssistente({ llm, limites, pagina }) {
     /** Até três jeitos de escrever um texto, em português: { opcoes: [[linha, …], …], custo }. */
     async sugerir({ campo: id, linhas: atuais, pedido = '', vizinhos }) {
       const modelo = llm(), campo = TEXTOS.get(id);
-      if (modelo.nome === 'nenhum') return { erro: 'sem_llm' };
+      if (modelo.nome === 'nenhum') return { erro: 'sem_ia' };
       if (!campo) return { erro: 'pedido_invalido' };
       const ate = prazo(modelo), opcoes = new Map(), igualAoAtual = JSON.stringify(atuais.map(umaLinha)), querem = umaLinha(pedido);
       const itens = !campo.itens ? 1 : querem ? campo.itens : Math.min(campo.itens, atuais.length || 3); // sem pedido, tantas linhas quantas já há
