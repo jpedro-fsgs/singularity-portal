@@ -208,3 +208,31 @@ test('um endereço que não existe responde 404 e mostra o portfólio funcionand
   expect(erros.filter((e) => !/404/.test(e))).toEqual([]);
   erros.length = 0; // o próprio 404 da página aparece no console
 });
+
+// ── tema ─────────────────────────────────────────────────────────────────
+test.describe('com o sistema no claro', () => {
+  test.use({ colorScheme: 'light', tema: null, modo: 'leve' });
+  const fundo = (page) => page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.documentElement).colorScheme]);
+  for (const endereco of ['/', '/privacidade']) test(`${endereco} abre no tema escuro, e o claro só vem se a pessoa escolher`, async ({ page }) => {
+    await abrir(page, endereco);
+    expect(await fundo(page)).toEqual(['noite', 'dark']);
+    await expect(page.locator('#tema')).toHaveText(pt.tema.noite);
+    await page.locator('#tema').click();
+    expect(await fundo(page)).toEqual(['dia', 'light']);
+    await page.reload();
+    expect(await fundo(page), 'a escolha fica').toEqual(['dia', 'light']);
+    await expect(page.locator('#tema')).toHaveText(pt.tema.dia);
+    await page.locator('#tema').click();
+    await page.reload();
+    expect(await fundo(page), 'e dá para voltar').toEqual(['noite', 'dark']);
+  });
+
+  test.describe('no painel', () => {
+    test.use({ comPainel: true });
+    test('também', async ({ page }) => {
+      await page.goto('/admin');
+      await expect(page.locator('#tema')).toHaveText(pt.tema.noite);
+      expect(await fundo(page)).toEqual(['noite', 'dark']);
+    });
+  });
+});

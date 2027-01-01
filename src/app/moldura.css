@@ -8,7 +8,6 @@ html { --barra: 40px; /* altura de .alv-barra */ scroll-padding-bottom: var(--ba
 
 .logo-noite { display: block; } .logo-dia { display: none; }
 [data-theme="dia"] .logo-noite { display: none; } [data-theme="dia"] .logo-dia { display: block; }
-@media (prefers-color-scheme: light) { :root:not([data-theme]) .logo-noite { display: none; } :root:not([data-theme]) .logo-dia { display: block; } }
 
 /* a assinatura: a Lente e o nome, na letra e nas proporções dos desenhos de alvorada/assets/logos/ */
 .assinatura { display: inline-flex; align-items: center; gap: 0.19em; font-family: var(--font-display); font-weight: 800; font-size: 22px; line-height: 0.95; color: var(--texto); text-decoration: none; }

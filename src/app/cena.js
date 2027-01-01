@@ -157,9 +157,6 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
   const aplicarCores = () => { palco.aplicarCores(); sujo = true; };
   const mo = new MutationObserver(aplicarCores);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  const mq = matchMedia('(prefers-color-scheme: light)');
-  const mqFn = () => { if (!document.documentElement.hasAttribute('data-theme')) aplicarCores(); };
-  mq.addEventListener('change', mqFn);
 
   // ── tamanho ──────────────────────────────────────────────────────────────
   let largura = 1, altura = 1, recuo = 1, enquadrar = true;
@@ -482,7 +479,7 @@ export function criarCena(box, { rotulo, ajustes = false, pausada = false, aoReb
     _debug: { scene, camera, renderer },
     destroy() {
       cancelAnimationFrame(raf); clearTimeout(esperando); vida.abort();
-      ro.disconnect(); mo.disconnect(); mq.removeEventListener('change', mqFn);
+      ro.disconnect(); mo.disconnect();
       for (const o of objetos.values()) o.nascimento?.avisar(); // quem espera o fim do ritual segue sem ele
       palco.dispose();
       renderer.dispose();

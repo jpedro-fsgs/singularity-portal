@@ -1,4 +1,4 @@
-// O botão que troca entre os temas Noite e Dia, no site e no painel. Quem aplica o tema salvo antes da pintura é public/tema.js.
+// O botão que troca entre os temas Noite e Dia, no site e no painel. Quem aplica o tema salvo antes da pintura é public/tema.js. O padrão é o Noite, que já vem no HTML: o do sistema não conta.
 import { definirTema, temaAtual } from '../alvorada/js/alvorada.js';
 
 /** @param {{ noite: string, dia: string }} nomes o que o botão diz em cada tema */
@@ -10,6 +10,5 @@ export function ligarTema(botao, nomes, aoMudar = () => {}) {
     try { localStorage.setItem('sp:tema', novo); } catch { /* segue sem lembrar */ }
     rotular();
   });
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change', rotular);
   rotular();
 }
