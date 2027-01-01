@@ -124,7 +124,7 @@ O que há nele:
 - **Nome** (em Página): o da saudação, o completo e a forma curta. O completo vira a assinatura e entra nos textos que têm `{nome}` ou `{assinatura}`. A imagem da prévia de link tem a assinatura original desenhada: se trocar o nome, ponha o endereço de outra em "Busca e prévia".
 - **Traduzir:** mudou o português? Um clique traduz para os outros três idiomas o que ficou para trás. O que você escreveu à mão não é tocado, e o que veio da IA fica marcado até alguém mexer.
 - **Sugerir:** ao lado de cada texto, a IA propõe três jeitos de dizer, a partir do que você pedir. O escolhido entra no rascunho já traduzido.
-- **CAPTCHA** (em Página): marque os que entram no sorteio. Cinco dos 17 começam desligados. Descreva um novo, e a IA o cria nos 4 idiomas; "Experimentar" mostra como fica, e ele só vai ao ar quando você publicar.
+- **CAPTCHA** (em Página): marque os que entram no sorteio. Cinco dos 25 começam desligados. Descreva um novo, e a IA o cria nos 4 idiomas; "Experimentar" mostra como fica, e ele só vai ao ar quando você publicar.
 - **Recepção** (em Página): as frases que recebem quem chega, uma lista para cada caso. `{n}` vira o número de visitas e `{objeto}`, o nome do que a pessoa criou. A prévia mostra a frase de qualquer visita.
 - **Privacidade** (em Página): o aviso, seção por seção. Abra uma para mudar o texto, esconda a que não servir, mude a ordem e crie até 12 suas. As que vêm com o site dá para esconder, mas não remover. A data no alto do aviso muda sozinha quando você publica, e o nome do serviço de LLM acompanha o que está em uso.
 - **O banco guarda só o que você mudou.** Os originais continuam no código, e um texto em que ninguém mexeu acompanha as versões novas dele.

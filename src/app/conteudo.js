@@ -1,7 +1,7 @@
 // O conteúdo da página: os textos do código, com o que o dono mudou pelo painel por cima.
 // Cada mudança é um caminho e um valor: { "tagline.pt": "…", "contato.email": "…", "projetos": […] }.
 // O que pode mudar, e quanto cabe em cada campo, está em catalogo.js.
-import { CAPTCHAS } from './captchas.js';
+import { CAPTCHAS, DESENHOS } from './captchas.js';
 import { CONTATO, IDENTIDADE, LINKS_PROJETOS, PAGINA } from './config.js';
 import { IDIOMAS, textos } from './i18n.js';
 
@@ -68,7 +68,7 @@ export function montarConteudo(mudancas, idioma) {
     .map(({ slug, titulo, texto }) => (titulo ? { slug, titulo: titulo[idioma], texto: texto[idioma] } : { slug, ...t.privacidade[slug] }));
   // idem. Uma lista publicada por uma versão antiga pode citar um que o código não tem mais
   const captchas = (mudancas.captchas ?? CAPTCHAS.map(({ slug, ligado }) => ({ slug, visivel: ligado }))).filter((c) => c.visivel).map((c) => {
-    if (!c.titulo) { const doCodigo = CAPTCHAS.find(({ slug }) => slug === c.slug); return doCodigo && { slug: c.slug, gesto: doCodigo.gesto, ...t.captcha[c.slug] }; }
+    if (!c.titulo) { const doCodigo = CAPTCHAS.find(({ slug }) => slug === c.slug); return doCodigo && { slug: c.slug, gesto: doCodigo.gesto, desenho: DESENHOS[c.slug], ...t.captcha[c.slug] }; }
     return { slug: c.slug, gesto: c.gesto, desenho: c.desenho, titulo: c.titulo[idioma], pergunta: c.pergunta[idioma], opcoes: c.opcoes[idioma], comentario: c.comentario[idioma] };
   }).filter(Boolean);
   return { t, identidade, contato, pagina, projetos, partes, captchas };

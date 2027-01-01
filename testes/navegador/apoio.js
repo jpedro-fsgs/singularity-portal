@@ -290,7 +290,8 @@ export const sortear = (page, slug, ligados = LIGADOS) => page.evaluate((v) => {
 export async function responder(page) {
   const captcha = page.locator('#captcha');
   await expect(captcha).toBeVisible();
-  await captcha.locator('.captcha__agir, button[type=submit]').click();
+  const botao = captcha.locator('.captcha__agir, button[type=submit]');
+  for (let vezes = Number(await botao.getAttribute('data-vezes') ?? 1); vezes; vezes--) await botao.click(); // o da linha de base repete a palavra
 }
 
 /** O LLM só termina a etapa ('normalizar' ou 'gerar') quando o teste chama `provedor.terminar()`. Com um prazo fixo, a espera acabaria antes de uma máquina lenta olhar. */

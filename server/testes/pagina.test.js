@@ -33,7 +33,7 @@ const projetos = (mudar) => { const lista = projetosOriginais(); mudar(lista); r
 test('todo texto do site está no painel, menos os que são fixos de propósito', () => {
   const caminhos = (v, p) => (typeof v !== 'object' || CHAVES.has(`${p}.pt`) ? [p] : Object.keys(v).flatMap((k) => caminhos(v[k], p ? `${p}.${k}` : k)));
   const fora = caminhos(textos('pt'), '').filter((c) => !CHAVES.has(`${c}.pt`) && !c.startsWith('projetos.'));
-  assert.deepEqual([...new Set(fora.map((c) => c.split('.')[0]))].sort(), ['graos', 'htmlLang', 'ponto', 'quarto', 'tabua']);
+  assert.deepEqual([...new Set(fora.map((c) => c.split('.')[0]))].sort(), ['graos', 'htmlLang', 'ovelha', 'ponto', 'quarto', 'tabua']);
 });
 
 test('o que está no código cabe nos limites do painel, e voltar a ele não muda uma letra', () => {

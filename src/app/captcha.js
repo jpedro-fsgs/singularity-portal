@@ -32,6 +32,8 @@ const tabua = (i) => {
   return `<rect x="8" y="16" width="64" height="30" class="tr-acento" fill="none"/>${veios}<circle cx="${14 + (i * 7) % 52}" cy="${24 + (i * 5) % 16}" r="2" class="tr-acento" fill="none"/>`;
 };
 const foto = (i) => `<rect x="10" y="8" width="60" height="44" class="tr-acento" fill="none"/><line x1="10" y1="${34 + (i % 3) * 3}" x2="70" y2="${34 + (i % 3) * 3}" class="tr-grade"/><circle cx="${22 + (i * 9) % 40}" cy="${20 + (i % 2) * 4}" r="${3 + (i % 3)}" class="tr-acento" fill="none"/>`;
+/** Todas parecem iguais. Uma tem um fio. */
+const ovelha = (i) => `<g${i % 2 ? ' transform="translate(80 0) scale(-1 1)"' : ''} fill="none"><path d="M18 30 L22 18 L34 13 L48 13 L60 19 L63 31 L56 40 L24 40 Z M22 18 L34 26 L48 13 M34 26 L24 40 M34 26 L63 31 M34 26 L56 40" class="tr-acento"/><path d="M60 19 L68 15 L75 23 L70 29 L63 28 M68 15 L65 11 M28 40 L28 52 M34 40 L34 52 M48 40 L48 52 M54 40 L54 52" class="tr-acento"/>${i === 6 ? '<path d="M18 30 L11 34 L11 48 L5 48 M5 45 L5 51" class="tr-sinal"/>' : ''}</g><line x1="8" y1="52" x2="72" y2="52" class="tr-grade"/>`;
 const ANOS = ['1839', '1888', '1927', '1969', '1977', '1990', '2001', '2019', null];
 
 /** Linhas de um quadro de 100 por 100 (ver lerDesenho, em captchas.js). */
@@ -118,6 +120,7 @@ const GESTOS = {
     if (slug === 'qualia') return grade(QUALIA.map((q) => ({ rotulo: q.rot, desenho: q.d })), { repor: true });
     if (slug === 'teseu') return grade(Array.from({ length: 9 }, (_, i) => ({ rotulo: t.tabua(i + 1), desenho: tabua(i) })));
     if (slug === 'russell') return grade(ANOS.map((a, i) => ({ rotulo: a || t.agoraMenos, desenho: foto(i) })));
+    if (slug === 'ovelhas') return grade(Array.from({ length: 9 }, (_, i) => ({ rotulo: t.ovelha(i + 1), desenho: ovelha(i) })));
     return grade(opcoes.map((rotulo) => ({ rotulo })));
   },
   palavra({ opcoes: [palavra] }, { t }) {
@@ -205,6 +208,55 @@ const GESTOS = {
     return comControle(monte, { rotulo: doCodigo ? t.graosRotulo : pergunta, max: MAX, valor: MAX, mover, dizer: doCodigo ? t.graos : (n) => `${n} ${opcoes[0]}` });
   },
   escolha({ slug, pergunta, opcoes }, { t }) { return escolha('escolha', slug === 'quarto' ? t.quarto : slug === 'berkeley' ? [t.sim, t.nao] : opcoes, pergunta); },
+  olho({ pergunta, opcoes }) {
+    // um olho de arestas. A pupila respira e, a cada resposta, se abre de repente; a agulha ao lado mede isso
+    const LADOS = 12, volta = (raio) => Array.from({ length: LADOS + 1 }, (_, i) => { const a = (i / LADOS) * Math.PI * 2; return [150 + Math.cos(a) * raio, 60 + Math.sin(a) * raio]; });
+    const palpebra = (lado) => Array.from({ length: 21 }, (_, i) => [50 + i * 10, 60 + lado * Math.sin((i / 20) * Math.PI) * 46]);
+    const iris = criarSvg('path', { class: 'tr-acento', fill: 'none' }), pupila = criarSvg('polygon', { class: 'tr-sinal captcha__pupila' }), agulha = criarSvg('path', { d: 'M 272 0 L 284 -5 L 284 5 Z', class: 'tr-sinal', fill: 'none' });
+    const fora = volta(38), MENOR = 9, MAIOR = 28;
+    let raio = 13, alvo = 13, susto = 0, tempo = 0;
+    function por(n) {
+      const dentro = volta(n);
+      raio = n;
+      pupila.setAttribute('points', dentro.slice(0, -1).map((p) => p.join(',')).join(' '));
+      iris.setAttribute('d', dentro.slice(0, -1).map((p, i) => `M ${p} L ${fora[i]} L ${dentro[i + 1]}`).join(' '));
+      agulha.setAttribute('transform', `translate(0 ${100 - 80 * ((n - MENOR) / (MAIOR - MENOR))})`);
+    }
+    por(raio);
+    const respostas = escolha('olho', opcoes, pergunta);
+    respostas.addEventListener('change', (ev) => { alvo = 15 + (Number(ev.target.value) * 5) % 9; susto = 500; if (parado()) por(alvo); });
+    const marcas = Array.from({ length: 9 }, (_, i) => [[264 - (i % 4 ? 5 : 10), 20 + i * 10], [264, 20 + i * 10]]);
+    const elemento = el('div', { class: 'captcha__coluna captcha__olho' }, comSvg('0 0 300 120', tracar([palpebra(-1), palpebra(1), fora]), iris, pupila, tracar([[[264, 20], [264, 100]], ...marcas], 'tr-grade'), agulha), respostas);
+    requestAnimationFrame(() => { // já na tela
+      if (!parado()) animar(elemento, (ms) => {
+        tempo += ms; susto = Math.max(0, susto - ms);
+        const para = susto ? MAIOR - 1 : alvo + Math.sin(tempo / 700) * 1.2;
+        por(raio + (para - raio) * Math.min(1, ms / (susto ? 90 : 400)));
+        return true;
+      });
+    });
+    return elemento;
+  },
+  repetir({ opcoes: [palavra, ...perguntas] }, { responder }) {
+    // a cada pergunta, a mesma palavra. A demora de cada resposta é um desvio na linha de base
+    const PASSO = 260 / perguntas.length, LENTO = 4000; // ms
+    const traco = criarSvg('polyline', { class: 'tr-sinal', fill: 'none' }), pontos = [[20, 62]];
+    const dita = el('p', { class: 'captcha__dita', 'aria-live': 'polite', text: perguntas[0] });
+    const saida = el('p', { class: 'alv-meta captcha__saida', text: `0/${perguntas.length}` });
+    const botao = botaoComBorda(palavra, { class: 'captcha__agir', 'data-vezes': String(perguntas.length) });
+    let feitas = 0, desde = performance.now();
+    botao.addEventListener('click', () => {
+      if (feitas === perguntas.length) return;
+      const agora = performance.now(), demora = Math.round(agora - desde), x = 20 + PASSO * feitas, alto = 62 - 6 - 46 * Math.min(1, demora / LENTO);
+      desde = agora; feitas++;
+      pontos.push([x + PASSO * 0.35, 62], [x + PASSO * 0.45, alto], [x + PASSO * 0.55, 62 + (62 - alto) * 0.25], [x + PASSO * 0.65, 62], [x + PASSO, 62]);
+      traco.setAttribute('points', pontos.map((p) => p.join(',')).join(' '));
+      saida.textContent = `${feitas}/${perguntas.length} · ${demora} ms`;
+      if (feitas === perguntas.length) responder(); else dita.textContent = perguntas[feitas];
+    });
+    botao.addEventListener('keydown', (ev) => { if (ev.repeat) ev.preventDefault(); }); // tecla presa não responde a tudo de uma vez
+    return el('div', { class: 'captcha__coluna' }, comSvg('0 0 300 80', tracar([[[20, 62], [280, 62]]], 'tr-grade'), traco), dita, botao, saida);
+  },
   audio(_item, { t }) {
     const DURA = 3500, agulha = criarSvg('line', { x1: '10', y1: '10', x2: '10', y2: '50', class: 'tr-sinal' });
     const onda = Array.from({ length: 141 }, (_, i) => [10 + i * 2, 30 + (i % 47 === 20 ? 1.5 : 0)]); // quase nada

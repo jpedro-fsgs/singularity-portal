@@ -32,7 +32,7 @@ async function arrastar(captcha, page, ate) {
 const g = pt.gestos;
 const GESTOS = {
   checkbox: escolherOpcao, sonho: escolherOpcao, quarto: escolherOpcao, berkeley: escolherOpcao,
-  teseu: marcarLadrilhos, russell: marcarLadrilhos,
+  teseu: marcarLadrilhos, russell: marcarLadrilhos, babel: marcarLadrilhos, ovelhas: marcarLadrilhos,
   async qualia(captcha) {
     await marcarLadrilhos(captcha);
     await expect(captcha.locator('[aria-pressed="true"]'), 'outra cor entra no lugar da que foi escolhida').toHaveCount(0);
@@ -80,6 +80,32 @@ const GESTOS = {
     await expect(captcha.locator('.captcha__comentario')).not.toBeEmpty();
     await page.mouse.up();
   },
+  async voight(captcha) { // a pupila se abre com a resposta
+    const largura = () => captcha.locator('.captcha__pupila').evaluate((p) => p.getBBox().width), antes = await largura();
+    await escolherOpcao(captcha);
+    await expect.poll(largura).toBeGreaterThan(antes * 1.3);
+  },
+  async baseline(captcha) {
+    const [palavra, ...perguntas] = pt.captcha.baseline.opcoes, botao = captcha.getByRole('button', { name: palavra });
+    for (const [n, pergunta] of perguntas.entries()) {
+      await expect(captcha.locator('.captcha__dita')).toHaveText(pergunta);
+      if (n % 2) await botao.press('Enter'); else await botao.click();
+      await expect(captcha.locator('.captcha__saida')).toHaveText(new RegExp(`^${n + 1}/${perguntas.length} · \\d+ ms$`));
+    }
+  },
+  porta: async () => {},
+  async colher(captcha, page) {
+    const n = await arrastar(captcha, page, 0.1);
+    await expect(captcha.locator('output')).toHaveText(`${n}°`);
+  },
+  async resposta(captcha, page) {
+    const n = await arrastar(captcha, page, 0.1);
+    await expect(captcha.locator('output')).toHaveText(`${n} ${pt.captcha.resposta.opcoes[0]}`);
+  },
+  async leis(captcha) {
+    for (const n of [2, 0, 1]) await captcha.locator('.captcha__item').nth(n).click();
+    await expect(captcha.locator('.captcha__item').nth(1)).toContainText('[3]');
+  },
   bonde: (captcha) => expect(captcha.locator('.captcha__vagao-rotulo')).toHaveText('melancia'), // o vagão leva o objeto pedido
 };
 
@@ -97,7 +123,7 @@ for (const slug of SLUGS) {
     await expect(captcha).toContainText(`[${ligados.indexOf(slug) + 1}/${ligados.length}]`);
     await expect(captcha).toContainText(pt.captcha[slug].pergunta);
     await GESTOS[slug](captcha, page);
-    if (slug !== 'instante') await responder(page);
+    if (!['instante', 'baseline'].includes(slug)) await responder(page); // estes o gesto já respondeu
     await expect(captcha.locator('.captcha__comentario')).toHaveText(pt.captcha[slug].comentario);
     await esperarCriado(page);
     await expect(captcha).toBeHidden();
@@ -154,7 +180,7 @@ test.describe('cabem na tela', () => {
 
   for (const [largura, altura] of [[1280, 720], [360, 640]]) {
     for (const idioma of IDIOMAS) {
-      for (const [parte, slugs] of [['os primeiros', SLUGS.slice(0, 9)], ['os últimos', SLUGS.slice(9)]]) test(`${parte}, em ${idioma}, em ${largura}×${altura}`, async ({ page, servidor }) => {
+      for (const [parte, slugs] of [['os primeiros', SLUGS.slice(0, 9)], ['os do meio', SLUGS.slice(9, 17)], ['os últimos', SLUGS.slice(17)]]) test(`${parte}, em ${idioma}, em ${largura}×${altura}`, async ({ page, servidor }) => {
         ligarTodos(servidor);
         const t = textos(idioma);
         await page.setViewportSize({ width: largura, height: altura });

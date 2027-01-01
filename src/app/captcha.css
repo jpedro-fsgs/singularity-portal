@@ -32,6 +32,10 @@
 .captcha__palavra { display: grid; place-items: center; min-height: 3lh; text-align: center; overflow-wrap: anywhere; color: var(--texto-2); }
 .captcha__letra { fill: var(--acento); font-family: var(--font-mono); font-weight: 700; }
 
+.captcha__olho .captcha__svg { max-height: 20vh; } /* o botão "verificar" continua à vista */
+.captcha__pupila { fill: var(--fundo); }
+.captcha__dita { min-height: 2lh; color: var(--texto); } /* a pergunta muda de tamanho, e o botão não sai do lugar */
+
 .captcha__escolhas { display: flex; flex-direction: column; gap: var(--space-2); border: 0; margin: 0; padding: 0; }
 .captcha__opcao { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background-color: var(--superficie-baixa); cursor: pointer; }
 .captcha__opcao--check { padding: var(--space-4); }
@@ -48,7 +52,7 @@
 .captcha__opcao span[lang="zh-Hans"], .captcha__opcao span[lang="hi"] { font-family: var(--font-sans); font-size: 1.1em; }
 
 .captcha__coluna { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
-.captcha__coluna > :is(.captcha__svg, .alv-campo, .captcha__itens) { width: 100%; }
+.captcha__coluna > :is(.captcha__svg, .alv-campo, .captcha__itens, .captcha__escolhas) { width: 100%; }
 .captcha__range { width: 100%; accent-color: var(--acento); }
 .captcha__saida { color: var(--texto-3); }
 
@@ -68,6 +72,7 @@
   .captcha__svg :is(.tr-acento, .tr-sinal, .tr-grade) { stroke: CanvasText; }
   .captcha__svg :is(.pt-acento, .pt-sinal) { fill: CanvasText; }
   .captcha__letra { fill: CanvasText; }
+  .captcha__pupila { fill: Canvas; }
   .captcha__opcao--pensando:has(:focus-visible) .captcha__pensando { outline: 3px solid Highlight; outline-offset: 1px; }
 }
 @media (max-width: 640px) { .captcha__corpo { padding: var(--space-4); } }

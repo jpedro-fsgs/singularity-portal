@@ -42,7 +42,7 @@ for (const [tema, width, height] of [['noite', 1280, 720], ['dia', 390, 844]]) {
       });
     });
 
-    for (const [parte, slugs] of [['primeiros', SLUGS.slice(0, 9)], ['últimos', SLUGS.slice(9)]]) test(`os ${parte} CAPTCHAs`, async ({ page, servidor }) => {
+    for (const [parte, slugs] of [['primeiros', SLUGS.slice(0, 9)], ['do meio', SLUGS.slice(9, 17)], ['últimos', SLUGS.slice(17)]]) test(`os ${parte} CAPTCHAs`, async ({ page, servidor }) => {
       servidor.painel.pagina.publicar({ base: 0, mudancas: { captchas: SLUGS.map((slug) => ({ slug, visivel: true })) } });
       await chegar(page);
       for (const tipo of slugs) {

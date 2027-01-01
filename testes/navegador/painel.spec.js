@@ -842,13 +842,13 @@ test.describe('IA devagar', () => {
 const ligar = (page, nome) => page.getByRole('group', { name: 'Ligados' }).getByRole('checkbox', { name: nome });
 test('os CAPTCHAs: o dono desliga um, cria outro com a IA, experimenta e publica', async ({ page, servidor }) => {
   await abrir(page, '/admin#/pagina/captcha');
-  await expect(page.getByText('12 de 17 ligados.')).toBeVisible();
+  await expect(page.getByText('20 de 25 ligados.')).toBeVisible();
   const caixa = ligar(page, 'Alavanca');
   await caixa.focus();
   await page.keyboard.press('Space');
   await expect(caixa).not.toBeChecked();
   await expect(caixa, 'a lista muda e o foco fica').toBeFocused();
-  await expect(page.getByText('11 de 17 ligados.')).toBeVisible();
+  await expect(page.getByText('19 de 25 ligados.')).toBeVisible();
 
   const descricao = page.getByLabel('Descreva o CAPTCHA');
   await botao(page, 'Criar com IA').click();
@@ -858,7 +858,7 @@ test('os CAPTCHAs: o dono desliga um, cria outro com a IA, experimenta e publica
   const recado = page.locator('.recado', { hasText: '“Empurrar a pedra” está no rascunho' });
   await expect(recado).toBeVisible();
   await expect(descricao).toHaveValue('');
-  await expect(page.getByText('12 de 18 ligados.')).toBeVisible();
+  await expect(page.getByText('20 de 26 ligados.')).toBeVisible();
 
   await botao(page, 'Experimentar', recado).click();
   const captcha = page.locator('dialog.captcha');
@@ -871,7 +871,7 @@ test('os CAPTCHAs: o dono desliga um, cria outro com a IA, experimenta e publica
   await botao(page, 'Publicar').click();
   await expect(faixa(page)).toContainText('Versão 1 no ar.');
   const noAr = servidor.painel.pagina.publicas().captchas.filter((c) => c.visivel).map((c) => c.slug);
-  expect(noAr).toHaveLength(12);
+  expect(noAr).toHaveLength(20);
   expect(noAr).not.toContain('bonde');
   expect(noAr.some((slug) => !CAPTCHAS.some((c) => c.slug === slug)), 'o novo está no ar').toBe(true);
 });
@@ -921,7 +921,7 @@ for (const [tema, width, height] of [['noite', 1280, 800], ['dia', 375, 700], ['
       for (const nome of ['melancia', 'carro']) await servidor.criar(nome);
       servidor.painel.orbitas.agir('car', 'tirar');
       servidor.painel.pagina.publicar({ base: 0, mudancas: { 'tagline.pt': 'No ar' } });
-      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/identidade', 'Nome completo'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', '12 de 17 ligados.'], ['#/pagina/privacidade', 'Seções'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
+      for (const [endereco, pronto] of [['#/', 'Tudo em ordem'], ['#/orbitas', '2 de 2 objetos'], ['#/orbitas?item=car', 'Pôr em órbita'], ['#/pagina/identidade', 'Nome completo'], ['#/pagina/contato', 'E-mail'], ['#/pagina/captcha', '20 de 25 ligados.'], ['#/pagina/privacidade', 'Seções'], ['#/pagina/historico', 'Versão 1'], ['#/llm', 'modo simulado']]) {
         await abrir(page, `/admin${endereco}`);
         await expect(page.getByText(pronto, { exact: true }).filter({ visible: true }).first()).toBeVisible();
         await conferir(endereco);

@@ -10,7 +10,7 @@ O site está pronto e testado, do campo "Que haja…" ao banco de dados, mas **a
 - **Painel do dono:** pronto, numa porta só dele, sem senha: só abre na própria máquina e pelo Tailscale. Cuida dos objetos em órbita, escolhe o LLM (serviço, chave e modelo) e muda o nome do dono, os textos, os projetos e os contatos sem mexer no código. Nos textos, a IA sugere o que dizer e traduz para os outros idiomas. Também liga e desliga os CAPTCHAs, e a IA cria outros a partir de uma descrição. Essa IA usa a chave do OpenCode Go, que **falta pôr** (README, "A IA do painel"). O README explica em "Abrir o painel".
 - **Aviso de privacidade:** pronto, em `/privacidade`, nos 4 idiomas. Diz o que o site guarda, por quanto tempo e para onde vai, e mostra e apaga o que ele lembra de quem está lendo. No painel, o dono muda os textos e a ordem, esconde seções e cria outras. Falta ele ler e decidir três coisas, listadas em "Conteúdo".
 - **Buscadores:** o servidor entrega cada página já escrita, num endereço por idioma (`/`, `/en`, `/es`, `/zh`), com `hreflang`, `robots.txt` e mapa do site. O que o dono publica entra na hora.
-- **Testes:** 227 automáticos e 288 de navegador, todos passando no GitHub.
+- **Testes:** 227 automáticos e 306 de navegador.
 - **Proteção:** pronta no código. O site limita também o bloco de rede, solta o teto aos poucos e o divide entre mais gente quando sobra pouco. Também copia o banco todo dia, avisa quando algo quebra e obriga o HTTPS. Três coisas só o dono pode ligar, e estão em "Publicar".
 - **Branches:** desde 30/12/2026, o trabalho acontece na `develop`, e a `main` recebe cada etapa pronta, depois que os testes passam no GitHub e com o ok do dono. A `main` é a padrão no GitHub: uma sessão nova parte dela, e precisa trocar para a `develop`. Para começar, e para ver o que ainda não foi à `main`:
 
@@ -218,8 +218,9 @@ Nome, contato, projetos e textos o dono já pode mudar sozinho, no painel. Fazer
 
 ### CAPTCHAs
 
-- **Um CAPTCHA é um gesto e os textos dele** (`src/app/captchas.js`). A IA escolhe um dos 12 gestos que o site já sabe fazer e escreve o resto, com um desenho de linhas, se couber. Nunca código.
+- **Um CAPTCHA é um gesto e os textos dele** (`src/app/captchas.js`). A IA escolhe um dos 14 gestos que o site já sabe fazer e escreve o resto, com um desenho de linhas, se couber. Nunca código.
 - **Os de só ler e escolher começam desligados** (Teseu, Quarto Chinês, Sonho, Berkeley e Morcego), e os que imitam um CAPTCHA de verdade, ligados.
+- **Oito vêm da ficção:** Voight-Kampff (*Blade Runner*), linha de base (*Blade Runner 2049*), porta da nave (*2001*), colher (*Matrix*), 42 (*O Guia do Mochileiro*), leis da robótica (Asimov), Biblioteca de Babel (Borges) e ovelhas elétricas (Philip K. Dick). Os textos são nossos: fazem referência às obras e não copiam falas delas.
 - **Todo gesto tem um caminho curto:** quem não consegue segurar o botão responde com um toque, e os controles funcionam pelo teclado.
 
 ### Visitas
@@ -264,7 +265,7 @@ Valem para o design system original também. Se ele for copiado por cima, é pre
 O GitHub roda os testes, a montagem, a imagem Docker e a auditoria das bibliotecas a cada envio, em cerca de 12 minutos.
 
 - **227 testes automáticos** (`npm test`), no Node 22 e no 26: o caminho do desejo, limites, banco, cópia e restauração, avisos, moderação, visitas, painel, escolha do LLM, tradução e sugestão, publicação da página, geometria, os quatro formatos de API, textos, o aviso de privacidade e o que os buscadores leem.
-- **288 testes de navegador** (`npm run test:navegador`): os estados do campo, os 17 CAPTCHAs, o ritual, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado, o aviso de privacidade, o painel e as páginas sem JavaScript. O Chromium roda todos. O Firefox pula 43 e o WebKit, 49: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
+- **306 testes de navegador** (`npm run test:navegador`): os estados do campo, os 25 CAPTCHAs, o ritual, os nomes e a câmera que acompanha um objeto, a recepção, a sessão, falhas da API, versão leve, 3D que não abre ou some no meio, menos movimento, alto contraste, temas, os 4 idiomas, celular, zoom de 400%, só teclado, o aviso de privacidade, o painel e as páginas sem JavaScript. O Chromium roda todos. O Firefox pula 43 e o WebKit, 49: uns medem pixels, e um motor basta; outros pedem o que o motor não tem. Os mais sensíveis foram conferidos ao contrário: com o defeito posto de propósito, acusam.
 - **Painel:** quem pode chegar a ele, a porta pública sem ele, criar e cuidar dos objetos, escolher o LLM, traduzir e sugerir textos, rascunho, prévia, publicação, histórico, projetos, duas abas ao mesmo tempo, os dois temas e telas de 320 px. Foi conferido ao contrário também: 131 defeitos postos de propósito, 131 acusados.
 - **Novidades de 25/12** (LLM e IA no painel, nomes e órbitas, recepção e visitas): mais 194 defeitos postos de propósito, 194 acusados. Na primeira rodada, 15 passaram sem ninguém perceber, e cada um ganhou o seu teste.
 - **Aviso de privacidade:** 104 defeitos postos de propósito, 104 acusados: prazo que não bate, dado a mais no pedido ao LLM, cookie fora da lista, olhar que conta visita, botão que não apaga, seção escondida que vaza no código da página. Na primeira rodada, 4 passaram sem ninguém perceber, e cada um ganhou o seu teste. O WebKit do GitHub ainda achou um defeito de verdade, já corrigido: quem voltava do aviso pela barra não chegava à parte escolhida do site.

@@ -25,8 +25,15 @@ const unico = (id, tipo, rotulo, max, ajuda) => ({ id, tipo, rotulo, max, ajuda,
 /** O nome, no painel, de cada CAPTCHA que vem com o site. */
 export const NOMES_DOS_CAPTCHAS = {
   checkbox: 'Não sou um robô', qualia: 'Qualia', palavra: 'Palavra distorcida', encaixe: 'Peça no mundo', prumo: 'Ficar de pé', instante: 'Momento presente', ordem: 'Ordem das coisas', sorites: 'Monte de areia',
-  silencio: 'Voz do vazio', pontuacao: 'Pontuação de humanidade', bonde: 'Alavanca', russell: 'Os 5 minutos de Russell', teseu: 'Navio de Teseu', quarto: 'Quarto Chinês', sonho: 'Sonho', berkeley: 'Berkeley', morcego: 'Morcego',
+  silencio: 'Voz do vazio', pontuacao: 'Pontuação de humanidade', bonde: 'Alavanca', russell: 'Os 5 minutos de Russell', voight: 'Voight-Kampff', baseline: 'Linha de base', porta: 'Porta da nave', colher: 'Colher', resposta: 'Resposta para tudo', leis: 'Leis da robótica', babel: 'Biblioteca de Babel', ovelhas: 'Ovelhas elétricas',
+  teseu: 'Navio de Teseu', quarto: 'Quarto Chinês', sonho: 'Sonho', berkeley: 'Berkeley', morcego: 'Morcego',
 };
+
+/** O que é cada opção de um CAPTCHA do código. */
+function rotuloDaOpcao(slug, n, quantas) {
+  if (slug === 'baseline') return n ? `Pergunta ${n}` : 'Palavra a repetir';
+  return quantas > 1 ? `Opção ${n + 1}` : { palavra: 'Palavra que aparece torta', resposta: 'O que se conta' }[slug] ?? 'Botão';
+}
 
 export const GRUPOS = [
   { id: 'identidade', titulo: 'Nome', secoes: [
@@ -158,7 +165,7 @@ export const GRUPOS = [
     // o que há dentro de cada um que vem do código: o painel mostra na ficha dele (`captcha`: qual)
     ...SLUGS.map((slug) => ({ captcha: slug, titulo: NOMES_DOS_CAPTCHAS[slug], campos: [
       texto(`captcha.${slug}.pergunta`, 'Pergunta', 160),
-      ...(textos('pt').captcha[slug].opcoes ?? []).map((_, n, { length }) => texto(`captcha.${slug}.opcoes.${n}`, length > 1 ? `Opção ${n + 1}` : slug === 'palavra' ? 'Palavra que aparece torta' : 'Botão', 60)),
+      ...(textos('pt').captcha[slug].opcoes ?? []).map((_, n, { length }) => texto(`captcha.${slug}.opcoes.${n}`, rotuloDaOpcao(slug, n, length), 60)),
       ...({
         encaixe: [texto('gestos.eixo', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],
         prumo: [texto('gestos.giro', 'Nome do controle', 60, 'Quem usa leitor de tela ouve.')],

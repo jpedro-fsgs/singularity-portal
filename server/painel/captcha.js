@@ -19,6 +19,8 @@ const FAZ = { // o que a pessoa vê e faz, para quem nunca viu o site
   audio: 'an audio challenge whose recording is always silence, and a field to type what was heard. No "opcoes"',
   pontuacao: 'an invisible analysis that always gives 0.5 to the person. No "opcoes"',
   relato: 'a free text field. No "opcoes"',
+  olho: 'a wireframe eye whose pupil reacts while the person answers, like a test that measures empathy. "pergunta" is an uncomfortable question or situation. "opcoes": 2 to 4 answers',
+  repetir: 'a test of composure: short personal questions appear one at a time, and the person answers each one by pressing a button with always the same word. "opcoes": first that word, then 2 to 5 questions, in the order they appear',
 };
 const SISTEMA = `You create a CAPTCHA for a personal website. It is a joke about CAPTCHAs: each one looks like a real one, asks for a real gesture, and turns out to be about existence, consciousness, identity, time or free will. Any answer is accepted, and nobody is ever wrong. It is a pause while something else loads.
 
